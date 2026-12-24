@@ -1,0 +1,134 @@
+#include "ui/parts/song_actions.h"
+
+#include "services/library/library.h"
+#include "services/playback/playback.h"
+#include "tk/ui/buttons.h"
+#include "tk/ui/overlays.h"
+#include "tk/ui/style.h"
+
+#include <QClipboard>
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QMenu>
+#include <QToolButton>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+namespace {
+
+QString words(const char* text)
+{
+    return QCoreApplication::translate("olivia::ui::SongMenu", text);
+}
+
+QString linkTo(const core::Song& song)
+{
+    return u"https://music.youtube.com/watch?v="_s + song.id;
+}
+
+} // namespace
+
+LikeButton::LikeButton(const Music& music, const core::Song& song, QToolButton* button)
+    : QObject(button)
+    , m_music(music)
+    , m_song(song)
+    , m_button(button)
+{
+    button->setObjectName(u"likeButton"_s);
+    connect(button, &QToolButton::clicked, this, &LikeButton::toggleLike);
+    connect(&music.library, &services::Library::likedChanged, this, [this](const QString& songId) {
+        if (songId == m_song.id) {
+            refresh();
+        }
+    });
+    refresh();
+}
+
+LikeButton::~LikeButton() = default;
+
+void LikeButton::setSong(const core::Song& song)
+{
+    m_song = song;
+    refresh();
+}
+
+void LikeButton::toggleLike()
+{
+    m_music.library.setLiked(m_song, !m_music.library.isLiked(m_song.id));
+}
+
+void LikeButton::refresh()
+{
+    const bool liked = m_music.library.isLiked(m_song.id);
+    tk::ui::setButtonIcon(m_button, liked ? u"heart-solid"_s : u"heart"_s,
+                          liked ? tk::ui::Tone::Accent : tk::ui::Tone::Muted);
+    const QString name = liked ? tr("Unlike") : tr("Like");
+    m_button->setAccessibleName(name);
+    m_button->setToolTip(tk::ui::tipWithKey(name, m_button->shortcut()));
+}
+
+void turnAway(const Music& music, const core::Song& song, QWidget* window)
+{
+    const bool liked = music.library.isLiked(song.id);
+    music.library.setNotForMe(song);
+    music.playback.turnAway(song);
+    tk::ui::showToast(window, words("Olivia will not pick %1 again").arg(song.title), words("Undo"),
+                      [&library = music.library, song, liked] {
+                          library.takeBackNotForMe(song.id);
+                          library.setLiked(song, liked);
+                      });
+}
+
+void openSongMenu(const Music& music, const core::Song& song, QWidget* button)
+{
+    using tk::ui::addMenuItem;
+    auto* menu = new QMenu(button);
+    QObject::connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    services::Playback& playback = music.playback;
+    const bool plays = playback.player().song().id == song.id;
+    if (!plays) {
+        QObject::connect(addMenuItem(menu, u"skip-forward"_s, words("Play next")), &QAction::triggered,
+                         &playback, [&playback, song] { playback.playNext(song); });
+        QObject::connect(addMenuItem(menu, u"list-plus"_s, words("Add to the queue")), &QAction::triggered,
+                         &playback, [&playback, song] { playback.playLast(song); });
+    }
+    QObject::connect(addMenuItem(menu, u"radio"_s, words("Start radio from this song")), &QAction::triggered,
+                     &playback, [&playback, song] { playback.goOnFrom(song); });
+    menu->addSeparator();
+    const bool liked = music.library.isLiked(song.id);
+    QObject::connect(addMenuItem(menu, u"heart"_s, liked ? words("Unlike") : words("Like")),
+                     &QAction::triggered, &music.library,
+                     [&library = music.library, song, liked] { library.setLiked(song, !liked); });
+    QWidget* window = button->window();
+    QObject::connect(addMenuItem(menu, u"ban"_s, words("Not for me")), &QAction::triggered, window,
+                     [music, song, window] { turnAway(music, song, window); });
+    menu->addSeparator();
+    QObject::connect(addMenuItem(menu, u"copy"_s, words("Copy link")), &QAction::triggered, window,
+                     [song, window] {
+                         QGuiApplication::clipboard()->setText(linkTo(song));
+                         tk::ui::showToast(window, words("Link copied"));
+                     });
+    tk::ui::popUnder(menu, button);
+}
+
+QToolButton* likeButton(const Music& music, const core::Song& song)
+{
+    QToolButton* button =
+        tk::ui::iconButton(u"heart"_s, words("Like"), {}, tk::ui::Kind::Flat, tk::ui::Size::Small);
+    new LikeButton(music, song, button);
+    return button;
+}
+
+QToolButton* moreButton(const Music& music, const core::Song& song)
+{
+    QToolButton* more = tk::ui::iconButton(u"ellipsis"_s, words("More for this song"), {}, tk::ui::Kind::Flat,
+                                           tk::ui::Size::Small);
+    more->setObjectName(u"songMenuButton"_s);
+    QObject::connect(more, &QToolButton::clicked, more,
+                     [music, song, more] { openSongMenu(music, song, more); });
+    return more;
+}
+
+} // namespace olivia::ui

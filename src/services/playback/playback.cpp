@@ -113,6 +113,67 @@ void Playback::hint(const Song& song)
     }
 }
 
+void Playback::setShuffled(bool shuffled)
+{
+    m_queue.setShuffled(shuffled);
+    refresh();
+}
+
+void Playback::setRepeating(bool repeating)
+{
+    m_repeating = repeating;
+    refresh();
+}
+
+void Playback::goOnFrom(const Song& song)
+{
+    if (!m_queue.current() || m_queue.current()->id != song.id) {
+        play(song);
+        return;
+    }
+    m_queue.chooseCurrent();
+    pickAgain();
+}
+
+void Playback::turnAway(const Song& song)
+{
+    const auto isLikeIt = [&song](const Song& other) {
+        return other.id == song.id || (!song.artists.isEmpty() && !other.artists.isEmpty() &&
+                                       other.artists.first().name == song.artists.first().name);
+    };
+    QList<Song> left = m_queue.part(Queue::Part::Picked);
+    left.removeIf(isLikeIt);
+    m_queue.setPicked(left);
+    if (m_queue.current() && m_queue.current()->id == song.id) {
+        next();
+    }
+    refresh();
+}
+
+void Playback::restore(const Queue::Songs& songs, std::chrono::milliseconds position)
+{
+    if (songs.current) {
+        m_queue.restore(songs);
+        m_pickedFrom = songs.picked.isEmpty() || !songs.chosen ? QString() : songs.chosen->id;
+        m_player.await(*songs.current, position);
+        refresh();
+    }
+}
+
+QList<Song> Playback::picks(QList<Song> candidates) const
+{
+    if (m_taste.never) {
+        candidates.removeIf(m_taste.never);
+    }
+    if (m_taste.heardToday) {
+        const QList<Song> fresh = core::picksFrom(candidates, m_taste.heardToday() + heard());
+        if (!fresh.isEmpty()) {
+            return fresh;
+        }
+    }
+    return core::picksFrom(candidates, heard());
+}
+
 void Playback::setGoesOn(bool goesOn)
 {
     if (goesOn == m_goesOn) {
@@ -124,6 +185,7 @@ void Playback::setGoesOn(bool goesOn)
         m_pickedFrom.clear();
         m_more.clear();
         m_picking = false;
+        ++m_asked;
     }
     refresh();
 }
@@ -131,7 +193,9 @@ void Playback::setGoesOn(bool goesOn)
 void Playback::onNextStarted()
 {
     // The player has gone on to the first song that was to come.
-    m_queue.next();
+    if (!m_repeating) {
+        m_queue.next();
+    }
     refresh();
 }
 
@@ -204,8 +268,12 @@ void Playback::pickAgain()
 void Playback::refresh()
 {
     const QList<Song> coming = m_queue.coming();
-    m_player.setNext(coming.isEmpty() ? std::nullopt : std::optional(coming.first()));
+    const std::optional<Song> follows = coming.isEmpty() ? std::nullopt : std::optional(coming.first());
+    m_player.setNext(m_repeating ? m_queue.current() : follows);
     QStringList ahead;
+    if (m_queue.current() && m_player.state() == Player::State::Stopped) {
+        ahead.append(m_queue.current()->id);
+    }
     for (const Song& song : coming.first(qMin(kPrepared, coming.size()))) {
         ahead.append(song.id);
     }
@@ -233,35 +301,49 @@ void Playback::findPicks()
         return;
     }
     const QString chosen = m_queue.chosen()->id;
-    const bool another = chosen != m_pickedFrom;
-    if (!another &&
-        (m_picking || m_more.isEmpty() || m_queue.part(Queue::Part::Picked).size() >= kLeastAhead)) {
+    if (chosen != m_pickedFrom) {
+        // Songs of a list come before the picks, so these are found once the list nears its end.
+        if (m_queue.part(Queue::Part::List).size() < kLeastAhead) {
+            m_pickedFrom = chosen;
+            m_more.clear();
+            m_queue.setPicked({});
+            ask(chosen);
+        }
         return;
     }
-    // Songs of a list come before the picks, so these are found once the list nears its end.
-    if (another && m_queue.part(Queue::Part::List).size() >= kLeastAhead) {
+    if (m_picking || m_queue.part(Queue::Part::Picked).size() >= kLeastAhead) {
         return;
     }
-    if (another) {
-        m_pickedFrom = chosen;
-        m_more.clear();
-        m_queue.setPicked({});
+    // With no more songs like the chosen one, it goes on from the last song that is to come.
+    const QList<Song> coming = m_queue.coming();
+    const QString last = coming.isEmpty() ? m_queue.current()->id : coming.last().id;
+    if (!m_more.isEmpty() || last != m_seed) {
+        ask(last);
     }
-    m_picking = true;
-    m_pickError = CatalogueError::None;
-    (m_more.isEmpty() ? m_catalogue.songsLike(chosen) : m_catalogue.more(m_more))
-        .then(this, [this, chosen](const SongPage& page) { onPicks(chosen, page); });
 }
 
-void Playback::onPicks(const QString& chosenId, const SongPage& page)
+void Playback::ask(const QString& songId)
 {
-    if (chosenId != m_pickedFrom) {
-        return;
+    m_picking = true;
+    m_pickError = CatalogueError::None;
+    const int asked = ++m_asked;
+    if (m_more.isEmpty()) {
+        m_seed = songId;
     }
+    (m_more.isEmpty() ? m_catalogue.songsLike(songId) : m_catalogue.more(m_more))
+        .then(this, [this, asked](const SongPage& page) {
+            if (asked == m_asked) {
+                onPicks(page);
+            }
+        });
+}
+
+void Playback::onPicks(const SongPage& page)
+{
     m_picking = false;
     m_pickError = page.error;
     m_more = page.next;
-    m_queue.addPicked(core::picksFrom(page.songs, heard()));
+    m_queue.addPicked(picks(page.songs));
     if (std::exchange(m_waiting, false) && m_queue.next()) {
         start();
     } else {

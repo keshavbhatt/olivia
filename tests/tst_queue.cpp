@@ -54,6 +54,32 @@ private Q_SLOTS:
         QCOMPARE(queue.chosen()->id, u"c"_s);
     }
 
+    void aMixedListHoldsEverySongAndFindsItsOrderAgain()
+    {
+        QList<Song> list;
+        for (int i = 0; i < 40; ++i) {
+            list.append(song(QString::number(i)));
+        }
+        Queue queue;
+        queue.play(list, 10);
+        queue.setShuffled(true);
+        const QStringList ordered = ids(list.sliced(11));
+        QVERIFY(ids(queue.coming()) != ordered);
+        QStringList sorted = ids(queue.coming());
+        QCOMPARE(QSet(sorted.begin(), sorted.end()), QSet(ordered.begin(), ordered.end()));
+        const QString heard = queue.coming().first().id;
+        QVERIFY(queue.next());
+        queue.setShuffled(false);
+        QStringList left = ordered;
+        left.removeOne(heard);
+        QCOMPARE(ids(queue.coming()), left);
+        // Started mixed, the songs before it have their turn as well.
+        queue.setShuffled(true);
+        queue.play(list, 10);
+        QCOMPARE(queue.coming().size(), 39);
+        QCOMPARE(queue.current()->id, u"10"_s);
+    }
+
     void aSingleSongLeavesTheQueuedSongsAlone()
     {
         Queue queue;

@@ -55,10 +55,13 @@ private:
         }
         const QByteArray head = in.left(end);
         qsizetype length = 0;
+        qsizetype from = 0;
         const QList<QByteArray> lines = head.split('\n');
         for (const QByteArray& line : lines) {
             if (line.toLower().startsWith("content-length:")) {
                 length = line.mid(line.indexOf(':') + 1).trimmed().toLongLong();
+            } else if (line.toLower().startsWith("range: bytes=")) {
+                from = line.mid(line.indexOf('=') + 1).split('-').first().toLongLong();
             }
         }
         if (in.size() < end + 4 + length) {
@@ -70,13 +73,24 @@ private:
         const QString path = QUrl(QString::fromUtf8(head.split(' ').value(1))).path();
         m_asked.append(path);
         const FakeAnswer answer = m_answers.value(path, m_otherwise);
-        QByteArray out = "HTTP/1.1 " + QByteArray::number(answer.status) + " X\r\nConnection: close\r\n";
+        const qsizetype size = qMax(answer.body.size(), answer.promises);
+        const bool part = from > 0 && from < size && answer.status == 200;
+        QByteArray out =
+            "HTTP/1.1 " + QByteArray::number(part ? 206 : answer.status) + " X\r\nConnection: close\r\n";
         if (!answer.location.isEmpty()) {
             out += "Location: " + address(QString::fromUtf8(answer.location)).toEncoded() + "\r\n";
         }
-        socket->write(out +
-                      "Content-Length: " + QByteArray::number(qMax(answer.body.size(), answer.promises)) +
-                      "\r\n\r\n" + answer.body);
+        if (answer.status == 200) {
+            out += "Accept-Ranges: bytes\r\n";
+        }
+        if (part) {
+            out += "Content-Range: bytes " + QByteArray::number(from) + '-' + QByteArray::number(size - 1) +
+                   '/' + QByteArray::number(size) + "\r\n";
+        } else {
+            from = 0;
+        }
+        socket->write(out + "Content-Length: " + QByteArray::number(size - from) + "\r\n\r\n" +
+                      answer.body.sliced(qMin(from, answer.body.size())));
         socket->disconnectFromHost();
     }
 

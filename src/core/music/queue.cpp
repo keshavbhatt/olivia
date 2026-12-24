@@ -1,5 +1,10 @@
 #include "core/music/queue.h"
 
+#include <QRandomGenerator>
+
+#include <algorithm>
+#include <utility>
+
 namespace olivia::core {
 
 void Queue::begin(const Song& song)
@@ -28,6 +33,54 @@ void Queue::play(const QList<Song>& list, qsizetype from)
     }
     play(list.at(from));
     m_list = list.sliced(from + 1);
+    if (m_shuffled) {
+        // Mixed, the songs before it have their turn too.
+        m_list = list;
+        m_list.removeAt(from);
+        mix();
+    }
+}
+
+void Queue::setShuffled(bool shuffled)
+{
+    if (shuffled == m_shuffled) {
+        return;
+    }
+    m_shuffled = shuffled;
+    if (shuffled) {
+        mix();
+        return;
+    }
+    QList<Song> ordered;
+    for (const Song& song : std::as_const(m_ordered)) {
+        if (m_list.removeOne(song)) {
+            ordered.append(song);
+        }
+    }
+    m_list = ordered + m_list;
+    m_ordered.clear();
+}
+
+void Queue::mix()
+{
+    m_ordered = m_list;
+    std::shuffle(m_list.begin(), m_list.end(), *QRandomGenerator::global());
+}
+
+Queue::Songs Queue::songs() const
+{
+    return {.current = m_current, .chosen = m_chosen, .queued = m_queued, .list = m_list, .picked = m_picked};
+}
+
+void Queue::restore(const Songs& songs)
+{
+    m_current = songs.current;
+    m_chosen = songs.chosen;
+    m_queued = songs.queued;
+    m_list = songs.list;
+    m_picked = songs.picked;
+    m_ordered = m_list;
+    m_played.clear();
 }
 
 const QList<Song>& Queue::part(Part part) const

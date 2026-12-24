@@ -7,6 +7,8 @@ qt_add_library(olivia_ui STATIC
     look.cpp
     look.h
     music.h
+    pages/liked_page.cpp
+    pages/liked_page.h
     pages/search_page.cpp
     pages/search_page.h
     parts/app_mark.cpp
@@ -15,8 +17,12 @@ qt_add_library(olivia_ui STATIC
     parts/cover.h
     parts/play_button.cpp
     parts/play_button.h
+    parts/scrolled.cpp
+    parts/scrolled.h
     parts/seek_line.cpp
     parts/seek_line.h
+    parts/song_actions.cpp
+    parts/song_actions.h
     parts/song_row.cpp
     parts/song_row.h
     parts/time_text.cpp

@@ -13,6 +13,10 @@ qt_add_library(olivia_services STATIC
     engine/engine_release.h
     engine/sound_finder.cpp
     engine/sound_finder.h
+    library/library.cpp
+    library/library.h
+    library/listening_log.cpp
+    library/listening_log.h
     logging.cpp
     logging.h
     playback/playback.cpp
@@ -27,6 +31,6 @@ qt_add_library(olivia_services STATIC
     player/sound_source.h
 )
 olivia_set_warnings(olivia_services)
-target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network)
+target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql)
 # libmpv is opened while the app runs, so only its headers are needed.
 target_include_directories(olivia_services SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")

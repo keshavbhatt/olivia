@@ -2,6 +2,7 @@
 #include "fake_catalogue.h"
 #include "fake_sounds.h"
 #include "services/covers/covers.h"
+#include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
@@ -41,9 +42,11 @@ private Q_SLOTS:
         m_covers = std::make_unique<services::Covers>(m_dir.filePath(u"covers"_s));
         m_player = std::make_unique<services::Player>(m_sounds, "null");
         m_playback = std::make_unique<services::Playback>(*m_player, m_catalogue, [](const QStringList&) {});
+        m_library = std::make_unique<services::Library>(u":memory:"_s);
         m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
                                                               .catalogue = m_catalogue,
                                                               .covers = *m_covers,
+                                                              .library = *m_library,
                                                               .playback = *m_playback},
                                                     *m_look);
         m_window->show();
@@ -183,6 +186,7 @@ private:
     std::unique_ptr<services::Covers> m_covers;
     std::unique_ptr<services::Player> m_player;
     std::unique_ptr<services::Playback> m_playback;
+    std::unique_ptr<services::Library> m_library;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

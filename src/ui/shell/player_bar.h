@@ -17,6 +17,7 @@ class NumberLabel;
 namespace olivia::ui {
 
 class Cover;
+class LikeButton;
 class PlayButton;
 class SeekLine;
 class VolumeMenu;
@@ -36,6 +37,9 @@ public:
     void setEngineReady(bool ready);
     /// Whether the queue is open, for its button.
     void setQueueShown(bool shown);
+    void toggleLike();
+    void toggleShuffle();
+    void toggleRepeat();
     [[nodiscard]] Cover& cover() const { return *m_cover; }
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -61,6 +65,11 @@ private:
     tk::ui::ElidedLabel* m_title;
     tk::ui::ElidedLabel* m_line;
     QPushButton* m_skip;
+    QToolButton* m_heart;
+    LikeButton* m_like;
+    QToolButton* m_more;
+    QToolButton* m_shuffle;
+    QToolButton* m_repeat;
     QWidget* m_middle;
     QToolButton* m_next;
     PlayButton* m_play;

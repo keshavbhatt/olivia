@@ -9,6 +9,8 @@
 #include "services/engine/engine.h"
 #include "services/engine/engine_release.h"
 #include "services/engine/sound_finder.h"
+#include "services/library/library.h"
+#include "services/library/listening_log.h"
 #include "services/playback/playback.h"
 #include "ui/look.h"
 #include "ui/shell/main_window.h"
@@ -18,6 +20,7 @@
 #include <QCommandLineParser>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QTimer>
 
 #include <cstdio>
 
@@ -25,6 +28,9 @@ using namespace Qt::StringLiterals;
 using namespace olivia;
 
 namespace {
+
+/// The queue is kept this long after it changed, also in case the computer stops.
+constexpr std::chrono::seconds kKeepAfter(2);
 
 QString words(const char* text)
 {
@@ -96,20 +102,40 @@ int main(int argc, char* argv[])
     services::Player player(sounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
     services::Playback playback(player, catalogue,
                                 [&sounds](const QStringList& songs) { sounds.prepare(songs); });
-    ui::MainWindow window(
-        {.settings = settings, .catalogue = catalogue, .covers = covers, .playback = playback}, look);
+    services::Library library(core::paths::dataDir() + u"/library.db"_s);
+    const services::ListeningLog log(player, library);
+    playback.setTaste(
+        {.heardToday = [&library] { return library.playedSince(QDate::currentDate().startOfDay()); },
+         .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); }});
+    const auto keepSession = [&library, &playback, &player] {
+        library.keepSession({.songs = playback.queue().songs(), .position = player.position()});
+    };
+    QTimer keeping;
+    keeping.setSingleShot(true);
+    keeping.setInterval(kKeepAfter);
+    QObject::connect(&keeping, &QTimer::timeout, &library, keepSession);
+    QObject::connect(&playback, &services::Playback::queueChanged, &keeping, qOverload<>(&QTimer::start));
+    ui::MainWindow window({.settings = settings,
+                           .catalogue = catalogue,
+                           .covers = covers,
+                           .library = library,
+                           .playback = playback},
+                          look);
     const auto tellReady = [&window, &engine] {
         window.setEngineReady(engine.state() == services::Engine::State::Ready);
     };
     QObject::connect(&engine, &services::Engine::changed, &window, tellReady);
     engine.start();
     tellReady();
+    const services::Library::Session last = library.session();
+    playback.restore(last.songs, last.position);
     window.restoreGeometry(settings.windowGeometry());
     QObject::connect(&instance, &core::SingleInstance::commandReceived, &window,
                      [&window](const QJsonObject& /*command*/) { window.bringForward(); });
     app::installDebugHooks(window, look, playback, catalogue);
     window.show();
     const int code = QApplication::exec();
+    keepSession();
     settings.setWindowGeometry(window.saveGeometry());
     return code;
 }

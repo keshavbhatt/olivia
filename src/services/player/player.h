@@ -41,6 +41,8 @@ public:
     [[nodiscard]] bool isUsable() const { return m_mpv.isValid(); }
 
     void play(const core::Song& song);
+    /// Has the song ready where it was left, without a sound until resume().
+    void await(const core::Song& song, std::chrono::milliseconds position);
     /// What follows by itself when the song ends; nothing stops the music there.
     void setNext(const std::optional<core::Song>& next);
     void pause();

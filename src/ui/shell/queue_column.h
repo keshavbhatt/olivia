@@ -39,6 +39,7 @@ private:
         bool picking = false;
         bool failed = false;
         bool goesOn = true;
+        bool repeats = false;
         friend bool operator==(const Shown&, const Shown&) = default;
     };
 
@@ -47,6 +48,7 @@ private:
     void addHead(const QString& title, QWidget* action = nullptr);
     void addWords(QWidget* words, Qt::Alignment alignment = {});
     void addSongs(core::Queue::Part part);
+    void addRepeats();
     void addPicks(const Shown& shown);
 
     Music m_music;

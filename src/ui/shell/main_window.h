@@ -61,6 +61,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
+    [[nodiscard]] QWidget* makeLiked();
     void leaveSearch();
     void placeQueue();
 

@@ -124,6 +124,16 @@ void Player::play(const core::Song& song)
     look();
 }
 
+void Player::await(const core::Song& song, std::chrono::milliseconds position)
+{
+    stop();
+    begin(song);
+    m_resumeAt = length() > 0ms ? std::clamp(position, 0ms, length()) : position;
+    m_position = m_resumeAt;
+    Q_EMIT positionChanged();
+    Q_EMIT stateChanged();
+}
+
 void Player::begin(const core::Song& song)
 {
     m_song = song;
@@ -261,6 +271,7 @@ void Player::onFileEnded(const MpvHandle::EndFile& end)
         look();
         Q_EMIT nextStarted();
     } else {
+        m_resumeAt = 0ms;
         setState(State::Stopped);
         Q_EMIT ended();
     }
@@ -351,7 +362,7 @@ void Player::resume()
         Q_EMIT stateChanged();
     } else if (m_state == State::Failed || (m_state == State::Stopped && !m_song.id.isEmpty())) {
         m_attempt = Attempt::First;
-        m_position = 0ms;
+        m_position = m_resumeAt;
         look();
     }
 }
@@ -386,10 +397,16 @@ void Player::stop()
 
 void Player::seek(std::chrono::milliseconds position)
 {
-    if (m_state != State::Playing && m_state != State::Paused && m_state != State::Waiting) {
+    const bool waits = m_state == State::Stopped && !m_song.id.isEmpty();
+    if (!waits && m_state != State::Playing && m_state != State::Paused && m_state != State::Waiting) {
         return;
     }
-    m_position = std::clamp(position, 0ms, std::max(0ms, length()));
+    m_position = std::max(0ms, length() > 0ms ? std::min(position, length()) : position);
+    if (waits) {
+        m_resumeAt = m_position;
+        Q_EMIT positionChanged();
+        return;
+    }
     m_mpv.command({u"seek"_s, static_cast<double>(m_position.count()) / 1000, u"absolute"_s});
     Q_EMIT positionChanged();
 }

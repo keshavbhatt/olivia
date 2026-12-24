@@ -20,6 +20,18 @@ public:
         Picked,
     };
 
+    /// All of it but what played before, to keep and to bring back.
+    struct Songs
+    {
+        std::optional<Song> current{};
+        std::optional<Song> chosen{};
+        QList<Song> queued{};
+        QList<Song> list{};
+        QList<Song> picked{};
+    };
+    [[nodiscard]] Songs songs() const;
+    void restore(const Songs& songs);
+
     /// One song by itself. The songs the listener queued stay.
     void play(const Song& song);
     /// A song of a list, which goes on with the songs after it.
@@ -29,6 +41,12 @@ public:
     void playLast(const Song& song) { m_queued.append(song); }
     void setPicked(const QList<Song>& songs) { m_picked = songs; }
     void addPicked(const QList<Song>& songs) { m_picked.append(songs); }
+    /// Mixes the rest of the list, and lists played from now on; turned off, the songs that are
+    /// left go back to their order.
+    void setShuffled(bool shuffled);
+    [[nodiscard]] bool isShuffled() const { return m_shuffled; }
+    /// The picks go on from the current song, whoever chose it.
+    void chooseCurrent() { m_chosen = m_current; }
     void removeAt(Part part, qsizetype index);
     void clearQueued() { m_queued.clear(); }
 
@@ -48,6 +66,7 @@ public:
     static constexpr qsizetype kMostPlayed = 200;
 
 private:
+    void mix();
     void begin(const Song& song);
 
     std::optional<Song> m_current;
@@ -55,6 +74,9 @@ private:
     QList<Song> m_played;
     QList<Song> m_queued;
     QList<Song> m_list;
+    /// The list in its own order, while it is mixed.
+    QList<Song> m_ordered;
+    bool m_shuffled = false;
     QList<Song> m_picked;
 };
 

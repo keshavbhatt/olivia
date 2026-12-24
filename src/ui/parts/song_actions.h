@@ -1,0 +1,44 @@
+#pragma once
+
+#include "core/music/song.h"
+#include "ui/music.h"
+
+#include <QObject>
+
+class QToolButton;
+class QWidget;
+
+namespace olivia::ui {
+
+/// Makes a button like a song or take the like back, and shows which it is, wherever that
+/// changes. It belongs to the button.
+class LikeButton : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(LikeButton)
+
+public:
+    LikeButton(const Music& music, const core::Song& song, QToolButton* button);
+    ~LikeButton() override;
+
+    void setSong(const core::Song& song);
+    void toggleLike();
+
+private:
+    void refresh();
+
+    Music m_music;
+    core::Song m_song;
+    QToolButton* m_button;
+};
+
+/// A small heart for a row.
+[[nodiscard]] QToolButton* likeButton(const Music& music, const core::Song& song);
+/// Opens the song's menu under `button`.
+void openSongMenu(const Music& music, const core::Song& song, QWidget* button);
+/// "More for this song", as small as a row needs.
+[[nodiscard]] QToolButton* moreButton(const Music& music, const core::Song& song);
+/// Takes the song and what is like it out of what Olivia picks, and says so with a way back.
+void turnAway(const Music& music, const core::Song& song, QWidget* window);
+
+} // namespace olivia::ui

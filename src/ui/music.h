@@ -7,6 +7,7 @@ class Settings;
 namespace olivia::services {
 class Catalogue;
 class Covers;
+class Library;
 class Playback;
 } // namespace olivia::services
 
@@ -18,6 +19,7 @@ struct Music
     core::Settings& settings;
     services::Catalogue& catalogue;
     services::Covers& covers;
+    services::Library& library;
     services::Playback& playback;
 };
 

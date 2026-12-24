@@ -3,6 +3,7 @@
 #include "fake_server.h"
 #include "fake_sounds.h"
 #include "services/covers/covers.h"
+#include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -87,9 +88,11 @@ private Q_SLOTS:
         m_covers = std::make_unique<services::Covers>(m_dir->filePath(u"covers"_s));
         m_player = std::make_unique<Player>(*m_sounds, "null");
         m_playback = std::make_unique<services::Playback>(*m_player, *m_catalogue, [](const QStringList&) {});
+        m_library = std::make_unique<services::Library>(u":memory:"_s);
         m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
                                                               .catalogue = *m_catalogue,
                                                               .covers = *m_covers,
+                                                              .library = *m_library,
                                                               .playback = *m_playback},
                                                     *m_look);
         m_window->resize(1280, 800);
@@ -270,6 +273,40 @@ private Q_SLOTS:
         QVERIFY(field()->text().isEmpty());
     }
 
+    void likedSongsAreInTheirPlace()
+    {
+        m_window->openPlace(ui::MainWindow::Liked);
+        QTRY_VERIFY(button(u"Find something to like"_s) != nullptr);
+        noFaults();
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        QTest::keyClick(m_window.get(), Qt::Key_L);
+        QVERIFY(m_library->isLiked(u"a"_s));
+        m_library->setLiked(song(u"b"_s, u"Paper Lanterns"_s), true);
+        QTRY_COMPARE(rows().size(), 2);
+        QCOMPARE(rows().first()->song().id, u"b"_s);
+        QTRY_VERIFY(button(u"Pause"_s) != nullptr);
+        noFaults();
+        QTest::mouseClick(rows().first(), Qt::LeftButton);
+        QCOMPARE(m_player->song().id, u"b"_s);
+        QCOMPARE(m_playback->queue().part(core::Queue::Part::List).size(), 1);
+        rows().last()->findChild<QToolButton*>(u"likeButton"_s)->click();
+        QTRY_COMPARE(rows().size(), 1);
+        QVERIFY(!m_library->isLiked(u"a"_s));
+    }
+
+    void shuffleAndRepeatShowAndWork()
+    {
+        m_playback->play(m_catalogue->found.songs, 0);
+        QTest::keyClick(m_window.get(), Qt::Key_S);
+        QVERIFY(m_playback->queue().isShuffled());
+        m_window->findChild<QToolButton*>(u"repeatButton"_s)->click();
+        QVERIFY(m_playback->isRepeating());
+        QTRY_VERIFY(button(u"Turn Repeat off"_s) != nullptr);
+        noFaults();
+        button(u"Turn Repeat off"_s)->click();
+        QVERIFY(!m_playback->isRepeating());
+    }
+
     void everySizeHoldsEverything()
     {
         m_window->search(u"lantern"_s);
@@ -350,6 +387,7 @@ private:
     std::unique_ptr<services::Covers> m_covers;
     std::unique_ptr<Player> m_player;
     std::unique_ptr<services::Playback> m_playback;
+    std::unique_ptr<services::Library> m_library;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

@@ -8,6 +8,7 @@
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 
 #include <QHBoxLayout>
@@ -97,7 +98,8 @@ void QueueColumn::refresh()
                       .chosen = queue.chosen() ? queue.chosen()->title : QString(),
                       .picking = playback.isPicking(),
                       .failed = playback.pickError() != services::CatalogueError::None,
-                      .goesOn = playback.goesOn()};
+                      .goesOn = playback.goesOn(),
+                      .repeats = playback.isRepeating()};
     if (m_body != nullptr && shown == m_shown) {
         return;
     }
@@ -121,7 +123,11 @@ void QueueColumn::refresh()
         addSongs(Queue::Part::List);
         m_bodyColumn->addSpacing(gap::related());
     }
-    addPicks(shown);
+    if (shown.repeats) {
+        addRepeats();
+    } else {
+        addPicks(shown);
+    }
     m_bodyColumn->addStretch();
 
     auto* area = new QScrollArea;
@@ -165,11 +171,34 @@ void QueueColumn::addSongs(Queue::Part part)
         auto* row = new SongRow(m_music.covers, song, SongRow::Look::Narrow);
         connect(row, &SongRow::clicked, this, [this, part, i] { m_music.playback.skipTo(part, i); });
         connect(row, &SongRow::hinted, this, [this, song] { m_music.playback.hint(song); });
-        QToolButton* out = iconButton(u"x"_s, tr("Take it out of the queue"), {}, Kind::Flat, Size::Small);
-        connect(out, &QToolButton::clicked, this, [this, part, i] { m_music.playback.remove(part, i); });
+        const bool picked = part == Queue::Part::Picked;
+        QToolButton* out =
+            picked ? iconButton(u"ban"_s, tr("Not for me: skip it and songs like it"), {}, Kind::Flat,
+                                Size::Small)
+                   : iconButton(u"x"_s, tr("Take it out of the queue"), {}, Kind::Flat, Size::Small);
+        connect(out, &QToolButton::clicked, this, [this, part, i, picked, song] {
+            if (picked) {
+                turnAway(m_music, song, window());
+            } else {
+                m_music.playback.remove(part, i);
+            }
+        });
         row->addAction(out);
+        row->addAction(moreButton(m_music, song));
         m_bodyColumn->addWidget(row);
     }
+}
+
+void QueueColumn::addRepeats()
+{
+    using namespace tk::ui;
+    addHead(tr("This song repeats"));
+    auto* why = new Paragraph(tr("Nothing follows until Repeat is turned off."));
+    setTone(why, Tone::Muted);
+    addWords(why);
+    QPushButton* off = button(tr("Turn Repeat off"), Kind::Default, Size::Small, u"repeat"_s);
+    connect(off, &QPushButton::clicked, this, [this] { m_music.playback.setRepeating(false); });
+    addWords(off, Qt::AlignLeading);
 }
 
 void QueueColumn::addPicks(const Shown& shown)

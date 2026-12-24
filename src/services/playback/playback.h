@@ -38,6 +38,25 @@ public:
     /// The pointer rests on this song: it may be wanted next.
     void hint(const core::Song& song);
 
+    void setShuffled(bool shuffled);
+    /// The song that plays starts again when it ends.
+    void setRepeating(bool repeating);
+    [[nodiscard]] bool isRepeating() const { return m_repeating; }
+    /// Songs like this one follow it, whatever was to come.
+    void goOnFrom(const core::Song& song);
+    /// Takes the song, and what is by the same artist, out of the picks; if it plays, the next
+    /// one takes its place.
+    void turnAway(const core::Song& song);
+    /// The queue and the song as they were left, silent until the listener goes on.
+    void restore(const core::Queue::Songs& songs, std::chrono::milliseconds position);
+    /// Says which songs may be picked now; when none of them may, any that `never` does not name.
+    struct Taste
+    {
+        std::function<QList<core::Song>()> heardToday;
+        std::function<bool(const core::Song&)> never;
+    };
+    void setTaste(Taste taste) { m_taste = std::move(taste); }
+
     /// Whether songs like it follow what the listener chose.
     void setGoesOn(bool goesOn);
     [[nodiscard]] bool goesOn() const { return m_goesOn; }
@@ -77,13 +96,17 @@ private:
     void stopCounting();
     void refresh();
     void findPicks();
-    void onPicks(const QString& chosenId, const SongPage& page);
+    void ask(const QString& songId);
+    void onPicks(const SongPage& page);
     [[nodiscard]] QList<core::Song> heard() const;
+    [[nodiscard]] QList<core::Song> picks(QList<core::Song> candidates) const;
 
     Player& m_player;
     Catalogue& m_catalogue;
     std::function<void(const QStringList&)> m_prepare;
     core::Queue m_queue;
+    Taste m_taste;
+    bool m_repeating = false;
     bool m_goesOn = true;
     bool m_picking = false;
     /// The listener is waiting for the picks: nothing else is left to play.
@@ -92,6 +115,9 @@ private:
     /// The song the picks go on from, and where more of them are.
     QString m_pickedFrom;
     QString m_more;
+    /// The song the catalogue was last asked about, and how often it was asked.
+    QString m_seed;
+    int m_asked = 0;
     QString m_hinted;
     int m_failures = 0;
     int m_secondsShown = kSecondsShown;

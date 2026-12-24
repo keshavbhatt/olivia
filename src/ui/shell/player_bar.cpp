@@ -9,6 +9,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/play_button.h"
 #include "ui/parts/seek_line.h"
+#include "ui/parts/song_actions.h"
 #include "ui/parts/time_text.h"
 #include "ui/shell/volume_menu.h"
 
@@ -47,6 +48,11 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     , m_title(new tk::ui::ElidedLabel)
     , m_line(new tk::ui::ElidedLabel)
     , m_skip(tk::ui::button(tr("Skip"), tk::ui::Kind::Default, tk::ui::Size::Small))
+    , m_heart(tk::ui::iconButton(u"heart"_s, tr("Like")))
+    , m_like(new LikeButton(music, {}, m_heart))
+    , m_more(tk::ui::iconButton(u"ellipsis"_s, tr("More for this song")))
+    , m_shuffle(tk::ui::iconButton(u"shuffle"_s, tr("Shuffle")))
+    , m_repeat(tk::ui::iconButton(u"repeat"_s, tr("Repeat this song")))
     , m_middle(nullptr)
     , m_next(tk::ui::iconButton(u"skip-forward"_s, tr("Next"), QKeySequence(Qt::CTRL | Qt::Key_Right)))
     , m_play(new PlayButton)
@@ -98,8 +104,16 @@ QWidget* PlayerBar::makeWho()
     row->setSpacing(gap::items());
     row->addWidget(m_cover);
     row->addWidget(m_tile);
-    row->addLayout(words, 1);
+    row->addLayout(words);
     row->addWidget(m_skip);
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(0);
+    actions->addWidget(m_heart);
+    actions->addWidget(m_more);
+    row->addLayout(actions);
+    row->addStretch(1);
+    connect(m_more, &QToolButton::clicked, this,
+            [this] { openSongMenu(m_music, m_music.playback.player().song(), m_more); });
     connect(m_skip, &QPushButton::clicked, &m_music.playback, &services::Playback::next);
     return who;
 }
@@ -113,13 +127,21 @@ QWidget* PlayerBar::makeMiddle()
     connect(m_play, &QAbstractButton::clicked, &playback.player(), &Player::toggle);
     connect(m_next, &QToolButton::clicked, &playback, &services::Playback::next);
     m_play->setObjectName(u"playButton"_s);
+    m_shuffle->setObjectName(u"shuffleButton"_s);
+    m_repeat->setObjectName(u"repeatButton"_s);
+    m_shuffle->setToolTip(tipWithKey(tr("Shuffle"), Qt::Key_S));
+    m_repeat->setToolTip(tipWithKey(tr("Repeat this song"), Qt::Key_R));
+    connect(m_shuffle, &QToolButton::clicked, this, &PlayerBar::toggleShuffle);
+    connect(m_repeat, &QToolButton::clicked, this, &PlayerBar::toggleRepeat);
 
     auto* controls = new QHBoxLayout;
     controls->setSpacing(gap::related());
     controls->addStretch();
+    controls->addWidget(m_shuffle);
     controls->addWidget(previous);
     controls->addWidget(m_play);
     controls->addWidget(m_next);
+    controls->addWidget(m_repeat);
     controls->addStretch();
 
     for (NumberLabel* time : {m_at, m_length}) {
@@ -171,6 +193,23 @@ QWidget* PlayerBar::makeEnd()
     return end;
 }
 
+void PlayerBar::toggleLike()
+{
+    if (!m_music.playback.player().song().id.isEmpty()) {
+        m_like->toggleLike();
+    }
+}
+
+void PlayerBar::toggleShuffle()
+{
+    m_music.playback.setShuffled(!m_music.playback.queue().isShuffled());
+}
+
+void PlayerBar::toggleRepeat()
+{
+    m_music.playback.setRepeating(!m_music.playback.isRepeating());
+}
+
 QSize PlayerBar::sizeHint() const
 {
     return {QWidget::sizeHint().width(), tk::ui::scaled(kHeight)};
@@ -200,7 +239,6 @@ void PlayerBar::onState()
     const Player& player = playback.player();
     const core::Song& song = player.song();
     const bool some = !song.id.isEmpty();
-    const bool ended = player.state() == Player::State::Stopped;
     m_cover->setVisible(some);
     m_tile->setVisible(!some);
     m_middle->setVisible(some);
@@ -211,10 +249,17 @@ void PlayerBar::onState()
     const bool wantsSound = player.isGoing();
     m_play->setPlaying(wantsSound);
     m_play->setBusy(wantsSound && player.state() != Player::State::Playing);
-    m_seek->setEnabled(some && !ended && player.state() != Player::State::Starting &&
+    m_seek->setEnabled(some && player.state() != Player::State::Starting &&
                        player.state() != Player::State::Failed);
     m_next->setEnabled(!playback.queue().coming().isEmpty());
-    m_skip->setVisible(playback.secondsToNext() > 0);
+    const bool fails = playback.secondsToNext() > 0;
+    m_skip->setVisible(fails);
+    m_heart->setVisible(some && !fails);
+    m_more->setVisible(some);
+    m_like->setSong(song);
+    const auto tone = [](bool on) { return on ? tk::ui::Tone::Accent : tk::ui::Tone::Muted; };
+    tk::ui::setButtonIcon(m_shuffle, u"shuffle"_s, tone(playback.queue().isShuffled()));
+    tk::ui::setButtonIcon(m_repeat, u"repeat"_s, tone(playback.isRepeating()));
     showLine();
     onPosition();
 }

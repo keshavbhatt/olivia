@@ -6,6 +6,7 @@
 #include "tk/ui/surfaces.h"
 #include "ui/cover_colours.h"
 #include "ui/look.h"
+#include "ui/pages/liked_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/parts/app_mark.h"
 #include "ui/parts/cover.h"
@@ -89,7 +90,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     for (const PlaceInfo& info : kPlaceInfos) {
         const QString name = tr(info.name);
         m_rail->addPlace(QString::fromLatin1(info.glyph), name);
-        m_pages->addWidget(emptyPlace(name));
+        m_pages->addWidget(m_pages->count() == Liked ? makeLiked() : emptyPlace(name));
     }
     m_rail->addStretch();
     m_pages->addWidget(m_search);
@@ -141,6 +142,14 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
 }
 
 MainWindow::~MainWindow() = default;
+
+QWidget* MainWindow::makeLiked()
+{
+    auto* liked = new LikedPage(m_music);
+    connect(liked, &LikedPage::findMusicRequested, this,
+            [this] { m_top->search().field()->setFocus(Qt::OtherFocusReason); });
+    return liked;
+}
 
 void MainWindow::openPlace(int place)
 {
@@ -199,9 +208,22 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
     services::Player& player = m_music.playback.player();
     constexpr int kLouder = 5;
     constexpr std::chrono::seconds kStep(5);
+    if ((event->modifiers() & ~Qt::KeypadModifier) != Qt::NoModifier) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Space:
         player.toggle();
+        break;
+    case Qt::Key_L:
+        m_bar->toggleLike();
+        break;
+    case Qt::Key_S:
+        m_bar->toggleShuffle();
+        break;
+    case Qt::Key_R:
+        m_bar->toggleRepeat();
         break;
     case Qt::Key_M:
         player.setMuted(!player.isMuted());

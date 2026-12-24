@@ -7,6 +7,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 using namespace olivia::services;
 using olivia::core::Queue;
 using olivia::core::Song;
@@ -83,8 +84,9 @@ private Q_SLOTS:
         QTRY_COMPARE(m_playback->queue().coming().size(), 4);
         QTRY_COMPARE(m_playback->queue().current()->id, u"b"_s);
         QTRY_COMPARE(m_player->state(), Player::State::Playing);
-        // The picks go on from what the listener chose.
-        QCOMPARE(m_catalogue->asked.size(), 2);
+        // With no page left, it goes on from the last song that was to come.
+        QCOMPARE(m_catalogue->asked.size(), 3);
+        QCOMPARE(m_catalogue->asked.last(), u"e"_s);
     }
 
     void itWaitsForThePicksWhenTheSongIsShorter()
@@ -149,7 +151,7 @@ private Q_SLOTS:
         QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"b"_s});
         m_playback->pickAgain();
         QVERIFY(m_playback->isPicking());
-        m_catalogue->answer(1, {.songs = {song(u"c"_s)}});
+        m_catalogue->answer(2, {.songs = {song(u"c"_s)}});
         QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"c"_s});
     }
 
@@ -187,6 +189,62 @@ private Q_SLOTS:
         QCOMPARE(m_catalogue->asked.size(), 1);
         m_playback->setGoesOn(true);
         QCOMPARE(m_catalogue->asked.last(), u"c"_s);
+    }
+
+    void aRepeatedSongStartsAgain()
+    {
+        m_playback->play(song(u"short"_s));
+        m_playback->playLast(song(u"b"_s));
+        m_playback->setRepeating(true);
+        const QSignalSpy again(m_player.get(), &Player::nextStarted);
+        QTRY_COMPARE(again.count(), 2);
+        QCOMPARE(m_playback->queue().current()->id, u"short"_s);
+        QCOMPARE(m_player->song().id, u"short"_s);
+        m_playback->setRepeating(false);
+        QTRY_COMPARE(m_player->song().id, u"b"_s);
+        QCOMPARE(m_playback->queue().current()->id, u"b"_s);
+    }
+
+    void theQueueComesBackSilently()
+    {
+        m_playback->restore({.current = song(u"a"_s), .chosen = song(u"a"_s), .queued = {song(u"b"_s)}}, 12s);
+        QCOMPARE(m_player->state(), Player::State::Stopped);
+        QCOMPARE(m_player->song().id, u"a"_s);
+        QCOMPARE(m_player->position(), 12s);
+        QCOMPARE(m_prepared.first(), u"a"_s);
+        QVERIFY(m_sounds->looked.isEmpty());
+        m_player->seek(20s);
+        m_player->toggle();
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_VERIFY(m_player->position() > 20s);
+        QVERIFY(m_player->position() < 23s);
+    }
+
+    void picksFollowTheTaste()
+    {
+        m_playback->setTaste({.heardToday = [] { return QList<Song>{song(u"b"_s)}; },
+                              .never = [](const Song& one) { return one.id == u"c"_s; }});
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s), song(u"c"_s), song(u"d"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"d"_s});
+        // Songs heard today are better than silence; those turned away are not.
+        m_playback->play(song(u"e"_s));
+        m_catalogue->answer(m_catalogue->asked.size() - 1, {.songs = {song(u"b"_s), song(u"c"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"b"_s});
+    }
+
+    void aSongTurnedAwayTakesItsArtistAlong()
+    {
+        Song same = song(u"d"_s);
+        same.artists = song(u"b"_s).artists;
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s), song(u"c"_s), same, song(u"e"_s)}});
+        QTRY_COMPARE(m_playback->queue().coming().size(), 4);
+        m_playback->turnAway(song(u"b"_s));
+        const QStringList left{u"c"_s, u"e"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), left);
+        m_playback->turnAway(song(u"a"_s));
+        QCOMPARE(m_player->song().id, u"c"_s);
     }
 
     void theHintedSongIsPreparedAfterTheNextOne()

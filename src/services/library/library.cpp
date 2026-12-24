@@ -1,0 +1,329 @@
+#include "services/library/library.h"
+
+#include "services/logging.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QUuid>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::services {
+
+using core::Queue;
+using core::Song;
+
+namespace {
+
+/// Each entry takes the file one version further; released ones never change.
+const QList<QStringList>& versions()
+{
+    static const QList<QStringList> kVersions{{
+        u"CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT NOT NULL, artists TEXT NOT NULL, album TEXT "
+        u"NOT NULL,"
+        " album_id TEXT NOT NULL, seconds INTEGER NOT NULL, cover TEXT NOT NULL, explicit INTEGER NOT NULL)"_s,
+        u"CREATE TABLE likes (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
+        u"CREATE TABLE not_for_me (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
+        u"CREATE TABLE plays (song TEXT NOT NULL REFERENCES songs(id), at INTEGER NOT NULL, heard INTEGER NOT NULL)"_s,
+        u"CREATE INDEX plays_at ON plays(at)"_s,
+        u"CREATE TABLE queue (part TEXT NOT NULL, place INTEGER NOT NULL, song TEXT NOT NULL REFERENCES songs(id))"_s,
+        u"CREATE TABLE state (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
+    }};
+    return kVersions;
+}
+
+const QString kPosition = u"position"_s;
+
+QString written(const QList<core::Credit>& artists)
+{
+    QJsonArray array;
+    for (const core::Credit& artist : artists) {
+        array.append(QJsonObject{{u"name"_s, artist.name}, {u"id"_s, artist.id}});
+    }
+    return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
+}
+
+QList<core::Credit> readArtists(const QString& written)
+{
+    QList<core::Credit> artists;
+    const QJsonArray array = QJsonDocument::fromJson(written.toUtf8()).array();
+    for (const QJsonValue& artist : array) {
+        artists.append({.name = artist[u"name"].toString(), .id = artist[u"id"].toString()});
+    }
+    return artists;
+}
+
+} // namespace
+
+Library::Library(const QString& file, QObject* parent)
+    : QObject(parent)
+    , m_name(u"library-"_s + QUuid::createUuid().toString(QUuid::Id128))
+{
+    m_kept = open(file);
+    if (!m_kept) {
+        qCWarning(lcLibrary) << "the library is not kept:" << m_store.lastError().text();
+        m_store.close();
+        open(u":memory:"_s);
+    }
+    m_liked = idsIn(u"likes"_s);
+    m_notForMe = idsIn(u"not_for_me"_s);
+}
+
+Library::~Library()
+{
+    m_store.close();
+    m_store = {};
+    QSqlDatabase::removeDatabase(m_name);
+}
+
+bool Library::open(const QString& file)
+{
+    m_store = QSqlDatabase::addDatabase(u"QSQLITE"_s, m_name);
+    m_store.setDatabaseName(file);
+    if (!m_store.open() || !run(u"PRAGMA journal_mode = WAL"_s) || !run(u"PRAGMA synchronous = NORMAL"_s)) {
+        return false;
+    }
+    QSqlQuery asked(u"PRAGMA user_version"_s, m_store);
+    const qsizetype known = asked.next() ? asked.value(0).toLongLong() : -1;
+    asked.finish();
+    if (known < 0 || known > versions().size()) {
+        return false; // damaged, or written by a newer Olivia
+    }
+    for (qsizetype version = known; version < versions().size(); ++version) {
+        bool done = m_store.transaction();
+        for (const QString& statement : versions().at(version)) {
+            done = done && run(statement);
+        }
+        done = done && run(u"PRAGMA user_version = "_s + QString::number(version + 1));
+        if (!done || !m_store.commit()) {
+            m_store.rollback();
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Library::run(const QString& statement) const
+{
+    QSqlQuery query(m_store);
+    if (query.exec(statement)) {
+        return true;
+    }
+    qCWarning(lcLibrary) << "refused:" << query.lastError().text();
+    return false;
+}
+
+bool Library::run(QSqlQuery& query)
+{
+    if (query.exec()) {
+        return true;
+    }
+    qCWarning(lcLibrary) << "refused:" << query.lastError().text();
+    return false;
+}
+
+QSqlQuery Library::prepared(const QString& statement) const
+{
+    QSqlQuery query(m_store);
+    query.setForwardOnly(true);
+    query.prepare(statement);
+    return query;
+}
+
+void Library::keepSong(const Song& song)
+{
+    // What is known of a song never gets less: a list may come without its album or length.
+    QSqlQuery query =
+        prepared(u"INSERT INTO songs VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = "
+                 u"excluded.title,"
+                 " artists = excluded.artists, album = iif(excluded.album = '', album, excluded.album),"
+                 " album_id = iif(excluded.album_id = '', album_id, excluded.album_id),"
+                 " seconds = iif(excluded.seconds = 0, seconds, excluded.seconds),"
+                 " cover = iif(excluded.cover = '', cover, excluded.cover), explicit = excluded.explicit"_s);
+    // A null string would be NULL, which the columns do not take.
+    const auto text = [](const QString& value) { return value.isNull() ? u""_s : value; };
+    query.addBindValue(song.id);
+    query.addBindValue(text(song.title));
+    query.addBindValue(written(song.artists));
+    query.addBindValue(text(song.album.name));
+    query.addBindValue(text(song.album.id));
+    query.addBindValue(static_cast<qint64>(song.length.count()));
+    query.addBindValue(text(song.cover.toString(QUrl::FullyEncoded)));
+    query.addBindValue(song.explicitWords ? 1 : 0);
+    run(query);
+}
+
+QList<Song> Library::songsOf(QSqlQuery& query) const
+{
+    QList<Song> songs;
+    if (!run(query)) {
+        return songs;
+    }
+    while (query.next()) {
+        Song song;
+        song.id = query.value(0).toString();
+        song.title = query.value(1).toString();
+        song.artists = readArtists(query.value(2).toString());
+        song.album = {.name = query.value(3).toString(), .id = query.value(4).toString()};
+        song.length = std::chrono::seconds(query.value(5).toLongLong());
+        song.cover = QUrl(query.value(6).toString());
+        song.explicitWords = query.value(7).toBool();
+        songs.append(song);
+    }
+    return songs;
+}
+
+QSet<QString> Library::idsIn(const QString& table) const
+{
+    QSet<QString> ids;
+    QSqlQuery query = prepared(u"SELECT song FROM "_s + table);
+    run(query);
+    while (query.next()) {
+        ids.insert(query.value(0).toString());
+    }
+    return ids;
+}
+
+void Library::setLiked(const Song& song, bool liked)
+{
+    if (song.id.isEmpty() || liked == isLiked(song.id)) {
+        return;
+    }
+    if (liked) {
+        keepSong(song);
+        QSqlQuery query = prepared(u"INSERT INTO likes VALUES (?, ?)"_s);
+        query.addBindValue(song.id);
+        query.addBindValue(QDateTime::currentMSecsSinceEpoch());
+        run(query);
+        m_liked.insert(song.id);
+        takeBackNotForMe(song.id);
+    } else {
+        QSqlQuery query = prepared(u"DELETE FROM likes WHERE song = ?"_s);
+        query.addBindValue(song.id);
+        run(query);
+        m_liked.remove(song.id);
+    }
+    Q_EMIT likedChanged(song.id, liked);
+}
+
+QList<Song> Library::liked() const
+{
+    QSqlQuery query = prepared(
+        u"SELECT songs.* FROM likes JOIN songs ON songs.id = song ORDER BY at DESC, likes.rowid DESC"_s);
+    return songsOf(query);
+}
+
+void Library::setNotForMe(const Song& song)
+{
+    if (song.id.isEmpty() || isNotForMe(song.id)) {
+        return;
+    }
+    setLiked(song, false);
+    keepSong(song);
+    QSqlQuery query = prepared(u"INSERT INTO not_for_me VALUES (?, ?)"_s);
+    query.addBindValue(song.id);
+    query.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    run(query);
+    m_notForMe.insert(song.id);
+}
+
+void Library::takeBackNotForMe(const QString& songId)
+{
+    if (m_notForMe.remove(songId)) {
+        QSqlQuery query = prepared(u"DELETE FROM not_for_me WHERE song = ?"_s);
+        query.addBindValue(songId);
+        run(query);
+    }
+}
+
+void Library::addPlay(const Song& song, std::chrono::milliseconds heard, const QDateTime& at)
+{
+    if (song.id.isEmpty()) {
+        return;
+    }
+    keepSong(song);
+    QSqlQuery query = prepared(u"INSERT INTO plays VALUES (?, ?, ?)"_s);
+    query.addBindValue(song.id);
+    query.addBindValue(at.toMSecsSinceEpoch());
+    query.addBindValue(static_cast<qint64>(heard.count()));
+    run(query);
+    Q_EMIT played();
+}
+
+QList<Song> Library::recentlyPlayed(int most) const
+{
+    QSqlQuery query = prepared(u"SELECT songs.* FROM (SELECT song, max(at) AS last FROM plays GROUP BY song)"
+                               " JOIN songs ON songs.id = song ORDER BY last DESC LIMIT ?"_s);
+    query.addBindValue(most);
+    return songsOf(query);
+}
+
+QList<Song> Library::playedSince(const QDateTime& since) const
+{
+    QSqlQuery query =
+        prepared(u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays WHERE at >= ?)"_s);
+    query.addBindValue(since.toMSecsSinceEpoch());
+    return songsOf(query);
+}
+
+void Library::keepSession(const Session& session)
+{
+    m_store.transaction();
+    run(u"DELETE FROM queue"_s);
+    const auto keep = [this](const QString& part, const QList<Song>& songs) {
+        for (qsizetype place = 0; place < songs.size(); ++place) {
+            keepSong(songs.at(place));
+            QSqlQuery query = prepared(u"INSERT INTO queue VALUES (?, ?, ?)"_s);
+            query.addBindValue(part);
+            query.addBindValue(place);
+            query.addBindValue(songs.at(place).id);
+            run(query);
+        }
+    };
+    const auto one = [](const std::optional<Song>& song) {
+        return song ? QList<Song>{*song} : QList<Song>();
+    };
+    keep(u"current"_s, one(session.songs.current));
+    keep(u"chosen"_s, one(session.songs.chosen));
+    keep(u"queued"_s, session.songs.queued);
+    keep(u"list"_s, session.songs.list);
+    keep(u"picked"_s, session.songs.picked);
+    QSqlQuery query = prepared(u"INSERT OR REPLACE INTO state VALUES (?, ?)"_s);
+    query.addBindValue(kPosition);
+    query.addBindValue(QString::number(session.position.count()));
+    run(query);
+    if (!m_store.commit()) {
+        m_store.rollback();
+    }
+}
+
+Library::Session Library::session() const
+{
+    const auto part = [this](const QString& name) {
+        QSqlQuery query = prepared(
+            u"SELECT songs.* FROM queue JOIN songs ON songs.id = song WHERE part = ? ORDER BY place"_s);
+        query.addBindValue(name);
+        return songsOf(query);
+    };
+    const auto one = [&part](const QString& name) {
+        const QList<Song> songs = part(name);
+        return songs.isEmpty() ? std::nullopt : std::optional(songs.first());
+    };
+    Session session;
+    session.songs = {.current = one(u"current"_s),
+                     .chosen = one(u"chosen"_s),
+                     .queued = part(u"queued"_s),
+                     .list = part(u"list"_s),
+                     .picked = part(u"picked"_s)};
+    QSqlQuery query = prepared(u"SELECT value FROM state WHERE name = ?"_s);
+    query.addBindValue(kPosition);
+    if (run(query) && query.next()) {
+        session.position = std::chrono::milliseconds(qMax(0LL, query.value(0).toLongLong()));
+    }
+    return session;
+}
+
+} // namespace olivia::services

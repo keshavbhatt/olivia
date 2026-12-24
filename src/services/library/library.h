@@ -1,0 +1,78 @@
+#pragma once
+
+#include "core/music/queue.h"
+#include "core/music/song.h"
+
+#include <QDateTime>
+#include <QObject>
+#include <QSet>
+#include <QSqlDatabase>
+#include <QString>
+
+#include <chrono>
+
+class QSqlQuery;
+
+namespace olivia::services {
+
+/// What the listener liked, turned away and heard, and the queue as it was left: kept in one
+/// file on this computer.
+class Library : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Library)
+
+public:
+    /// What is there again at the next start.
+    struct Session
+    {
+        core::Queue::Songs songs;
+        std::chrono::milliseconds position{0};
+    };
+
+    explicit Library(const QString& file, QObject* parent = nullptr);
+    ~Library() override;
+
+    /// False when the file cannot be used; everything then lasts until the app is closed.
+    [[nodiscard]] bool isKept() const { return m_kept; }
+
+    void setLiked(const core::Song& song, bool liked);
+    [[nodiscard]] bool isLiked(const QString& songId) const { return m_liked.contains(songId); }
+    /// The latest first.
+    [[nodiscard]] QList<core::Song> liked() const;
+    [[nodiscard]] qsizetype likedCount() const { return m_liked.size(); }
+
+    /// Olivia never picks it again, until it is liked.
+    void setNotForMe(const core::Song& song);
+    void takeBackNotForMe(const QString& songId);
+    [[nodiscard]] bool isNotForMe(const QString& songId) const { return m_notForMe.contains(songId); }
+
+    void addPlay(const core::Song& song, std::chrono::milliseconds heard, const QDateTime& at);
+    /// Every song once, the latest first.
+    [[nodiscard]] QList<core::Song> recentlyPlayed(int most) const;
+    [[nodiscard]] QList<core::Song> playedSince(const QDateTime& since) const;
+
+    void keepSession(const Session& session);
+    [[nodiscard]] Session session() const;
+
+Q_SIGNALS:
+    void likedChanged(const QString& songId, bool liked);
+    void played();
+
+private:
+    bool open(const QString& file);
+    bool run(const QString& statement) const;
+    static bool run(QSqlQuery& query);
+    [[nodiscard]] QSqlQuery prepared(const QString& statement) const;
+    void keepSong(const core::Song& song);
+    [[nodiscard]] QList<core::Song> songsOf(QSqlQuery& query) const;
+    [[nodiscard]] QSet<QString> idsIn(const QString& table) const;
+
+    QString m_name;
+    QSqlDatabase m_store;
+    bool m_kept = false;
+    QSet<QString> m_liked;
+    QSet<QString> m_notForMe;
+};
+
+} // namespace olivia::services

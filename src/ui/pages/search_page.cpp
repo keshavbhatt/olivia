@@ -10,6 +10,8 @@
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/play_button.h"
+#include "ui/parts/scrolled.h"
+#include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 
 #include <QHBoxLayout>
@@ -94,8 +96,8 @@ QWidget* SearchPage::waiting() const
 
 QWidget* SearchPage::nothing(const QString& words) const
 {
-    return new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(words),
-                                  tr("Check the spelling, or try fewer words."));
+    return scrolled(new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(words),
+                                           tr("Check the spelling, or try fewer words.")));
 }
 
 QWidget* SearchPage::failed(CatalogueError error)
@@ -109,7 +111,7 @@ QWidget* SearchPage::failed(CatalogueError error)
         tk::ui::button(tr("Try again"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"refresh-cw"_s);
     connect(again, &QPushButton::clicked, this, [this] { search(m_words); });
     page->addAction(again);
-    return page;
+    return scrolled(page);
 }
 
 QWidget* SearchPage::bestMatch(const core::Song& song)
@@ -173,6 +175,8 @@ QWidget* SearchPage::found(const QList<core::Song>& songs)
             showToast(window(), tr("%1 is in your queue").arg(song.title));
         });
         row->addAction(add);
+        row->addAction(likeButton(m_music, song));
+        row->addAction(moreButton(m_music, song));
         const auto mark = [this, row] {
             row->setCurrent(m_music.playback.player().song().id == row->song().id);
         };
@@ -185,13 +189,7 @@ QWidget* SearchPage::found(const QList<core::Song>& songs)
     column->addWidget(rows);
     column->addStretch();
 
-    auto* area = new QScrollArea;
-    area->setFrameShape(QFrame::NoFrame);
-    area->setWidgetResizable(true);
-    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    area->setWidget(page);
-    keepRightMargin(area, column, [] { return pad::page() - gap::related(); });
-    return area;
+    return scrolled(page, column);
 }
 
 } // namespace olivia::ui
