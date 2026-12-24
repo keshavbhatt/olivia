@@ -1,0 +1,6 @@
+# Line ends stay LF on every checkout: tests read the sample files byte for byte.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.sqlite binary
