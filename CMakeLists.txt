@@ -50,6 +50,8 @@ add_compile_definitions(
 add_subdirectory(libs/ktechpit-style)
 add_subdirectory(libs/ktechpit-apps)
 
+add_subdirectory(libs/taglib)
+
 add_subdirectory(src)
 
 if(OLIVIA_BUILD_TESTS)

@@ -24,6 +24,7 @@ public:
     /// All of a shelf that had room for one row.
     void showAll(const core::Shelf& shelf) { Q_EMIT shelfAsked(shelf); }
     void showRecent() { Q_EMIT recentAsked(); }
+    void showFiles() { Q_EMIT filesAsked(); }
     void showMoods() { Q_EMIT moodsAsked(); }
     /// `page` shows something that is no more.
     void leave(QWidget* page) { Q_EMIT left(page); }
@@ -32,6 +33,7 @@ Q_SIGNALS:
     void asked(const core::Card& card);
     void shelfAsked(const core::Shelf& shelf);
     void recentAsked();
+    void filesAsked();
     void moodsAsked();
     void left(QWidget* page);
 };

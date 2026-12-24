@@ -41,6 +41,7 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, in
     using namespace tk::ui;
     setFocusPolicy(Qt::TabFocus);
     setCursor(Qt::PointingHandCursor);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     setAccessibleName(tr("Play %1 by %2").arg(song.title, song.artistNames()));
 
     auto* artists = new ElidedLabel(song.artistNames());

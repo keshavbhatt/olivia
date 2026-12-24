@@ -44,6 +44,12 @@ struct Song
     friend bool operator==(const Song&, const Song&) = default;
 };
 
+/// Whether a song is a file on this computer; the catalogue does not know its id.
+[[nodiscard]] inline bool isFile(const QString& songId)
+{
+    return songId.startsWith(QStringLiteral("file:"));
+}
+
 } // namespace olivia::core
 
 Q_DECLARE_METATYPE(olivia::core::Song)

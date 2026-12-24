@@ -1,8 +1,9 @@
 #include "core/settings/settings.h"
 #include "fake_catalogue.h"
 #include "fake_server.h"
-#include "fake_sounds.h"
+#include "music_files.h"
 #include "services/covers/covers.h"
+#include "services/files/own_files.h"
 #include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/choices.h"
@@ -13,11 +14,13 @@
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/look.h"
+#include "ui/pages/files_page.h"
 #include "ui/pages/own_page.h"
 #include "ui/pages/playlists_page.h"
 #include "ui/parts/card_grid.h"
 #include "ui/parts/grip.h"
 #include "ui/parts/import_sheet.h"
+#include "ui/parts/music_folders.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
 #include "ui/parts/song_actions.h"
@@ -100,8 +103,10 @@ private Q_SLOTS:
         m_playback = std::make_unique<services::Playback>(*m_player, *m_catalogue, [](const QStringList&) {});
         m_covers = std::make_unique<services::Covers>(m_dir->filePath(u"covers"_s));
         m_library = std::make_unique<services::Library>(m_dir->filePath(u"library.db"_s));
+        m_files = std::make_unique<services::OwnFiles>(m_library->store(), m_dir->filePath(u"own"_s));
         m_window = std::make_unique<ui::MainWindow>(
-            ui::Music{*m_settings, *m_catalogue, *m_covers, *m_library, *m_playback, m_places}, *m_look);
+            ui::Music{*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_playback, m_places},
+            *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
         m_window->openPlace(ui::MainWindow::Playlists);
@@ -112,6 +117,7 @@ private Q_SLOTS:
         m_window.reset();
         m_playback.reset();
         m_player.reset();
+        m_files.reset();
         m_library.reset();
     }
 
@@ -344,10 +350,76 @@ private Q_SLOTS:
         QTRY_COMPARE(lists().all().size(), 1);
     }
 
+    void ownFilesAreShownPlayedAndLetGo()
+    {
+        const QString music = m_dir->filePath(u"Music"_s);
+        QVERIFY(writeMusic(
+            music + u"/a.wav"_s,
+            {.title = u"Fernlight"_s, .artist = u"Mira Vale"_s, .album = u"Late Hours"_s, .cover = Qt::red}));
+        QVERIFY(writeMusic(music + u"/Old/b.wav"_s, {.title = u"Sugar Static"_s, .artist = u"Lolo Fey"_s}));
+        m_window->openPlace(ui::MainWindow::YourFiles);
+        auto* page = find<ui::FilesPage>();
+        QVERIFY(shown(u"Choose a folder"_s) != nullptr);
+        noFaults();
+        ui::addMusicFolder(this->music(), music, m_window.get());
+        QTRY_COMPARE(page->findChild<ui::SongList*>()->songs().size(), 2);
+        QTRY_VERIFY(!m_files->isReading());
+        QVERIFY(find<QPushButton>(u"playFiles"_s) != nullptr);
+        noFaults();
+        auto* by = page->findChild<tk::ui::SegmentBox*>();
+        for (const int tab : {1, 2, 3}) {
+            by->segment(tab)->click();
+            QTRY_VERIFY(find<ui::CardTile>() != nullptr);
+            noFaults();
+        }
+        m_window->openPage(m_files->albums().first());
+        QVERIFY(m_window->findChild<ui::SongList*>() != nullptr);
+        noFaults();
+        m_window->goBack();
+
+        m_window->search(u"mira"_s);
+        find<tk::ui::SegmentBox>()->segment(5)->click();
+        QTRY_VERIFY(find<ui::SongList>() != nullptr);
+        QCOMPARE(find<ui::SongList>()->songs().size(), 1);
+        noFaults();
+        m_window->openPlace(ui::MainWindow::YourFiles);
+
+        find<QPushButton>(u"musicFolders"_s)->click();
+        auto* sheet = m_window->findChild<tk::ui::Sheet*>(u"musicFoldersSheet"_s);
+        noFaults();
+        auto* row = sheet->findChild<tk::ui::ListRow*>();
+        row->findChild<QToolButton*>()->click();
+        QVERIFY(m_files->folders().isEmpty());
+        noFaults();
+        find<tk::ui::Toast>()->actionButton()->click();
+        QTRY_COMPARE(m_files->songs().size(), 2);
+        sheet->finish(false);
+
+        QVERIFY(QDir().rename(music, m_dir->filePath(u"away"_s)));
+        m_files->look();
+        QTRY_VERIFY(find<tk::ui::NoteBox>() != nullptr);
+        QVERIFY(find<QPushButton>(u"playFiles"_s) == nullptr);
+        noFaults();
+    }
+
+    void filesAreDroppedToPlay()
+    {
+        const QString good = m_dir->filePath(u"a.wav"_s);
+        QVERIFY(writeMusic(good, {.title = u"Fernlight"_s}));
+        const QString bad = file(u"bad.mp3"_s, "nothing");
+        m_files->open({good, bad});
+        QTRY_VERIFY(m_playback->queue().current().has_value());
+        QCOMPARE(m_playback->queue().current()->title, u"Fernlight"_s);
+        find<tk::ui::Toast>()->actionButton()->click();
+        QVERIFY(m_window->findChild<tk::ui::Sheet*>(u"refusedFiles"_s) != nullptr);
+        noFaults();
+        QVERIFY(m_files->songs().isEmpty());
+    }
+
 private:
     [[nodiscard]] ui::Music music()
     {
-        return {*m_settings, *m_catalogue, *m_covers, *m_library, *m_playback, m_places};
+        return {*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_playback, m_places};
     }
     [[nodiscard]] Playlists& lists() { return m_library->playlists(); }
     void open(qint64 id) { m_window->openPage({.kind = core::Kind::Own, .id = QString::number(id)}); }
@@ -412,6 +484,7 @@ private:
     std::unique_ptr<services::Playback> m_playback;
     std::unique_ptr<services::Covers> m_covers;
     std::unique_ptr<services::Library> m_library;
+    std::unique_ptr<services::OwnFiles> m_files;
     ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };

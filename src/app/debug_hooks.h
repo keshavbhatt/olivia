@@ -7,6 +7,7 @@ class MainWindow;
 
 namespace olivia::services {
 class Catalogue;
+class OwnFiles;
 class Playback;
 } // namespace olivia::services
 
@@ -30,6 +31,6 @@ namespace olivia::app {
 /// Before the look is set up.
 void applyDebugFont();
 void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playback& playback,
-                       services::Catalogue& catalogue);
+                       services::Catalogue& catalogue, services::OwnFiles& files);
 
 } // namespace olivia::app

@@ -26,3 +26,21 @@ path = "libs/mpv/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2017 the mpv developers"
 SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = "libs/taglib/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The TagLib authors, see libs/taglib/AUTHORS"
+SPDX-License-Identifier = "LGPL-2.1-only OR MPL-1.1"
+
+[[annotations]]
+path = "libs/taglib/3rdparty/utfcpp/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Nemanja Trifunovic"
+SPDX-License-Identifier = "BSL-1.0"
+
+[[annotations]]
+path = "libs/taglib/CMakeLists.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
+SPDX-License-Identifier = "GPL-3.0-or-later"

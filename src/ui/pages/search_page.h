@@ -31,6 +31,7 @@ public:
         Albums,
         Artists,
         Playlists,
+        Files,
     };
 
     explicit SearchPage(const Music& music, QWidget* parent = nullptr);
@@ -39,16 +40,22 @@ public:
     void search(const QString& words);
     [[nodiscard]] const QString& words() const { return m_words; }
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
     void find();
     void findAll(int asked);
     void onAll(const services::SongPage& songs, const services::PageAnswer& mixed);
     void onKind(const services::PageAnswer& answer);
+    void showFiles();
     void loadMore();
     void showBody(QWidget* body);
     [[nodiscard]] QWidget* waiting() const;
     [[nodiscard]] QWidget* nothing() const;
     [[nodiscard]] QWidget* failed(services::CatalogueError error);
+    /// The listener's own files with those words, when nothing else can be searched.
+    [[nodiscard]] QWidget* onlyFiles(const QList<core::Song>& songs);
     [[nodiscard]] QWidget* bestMatch(const core::Card& card);
     [[nodiscard]] SongList* songList(const QList<core::Song>& songs);
 

@@ -134,6 +134,10 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
         QObject::connect(addMenuItem(menu, u"user"_s, words("Go to the artist")), &QAction::triggered,
                          &places, [&places, card] { places.open(card); });
     }
+    if (core::isFile(song.id)) {
+        tk::ui::popUnder(menu, button);
+        return;
+    }
     QObject::connect(addMenuItem(menu, u"copy"_s, words("Copy link")), &QAction::triggered, window,
                      [song, window] {
                          QGuiApplication::clipboard()->setText(linkTo(song));

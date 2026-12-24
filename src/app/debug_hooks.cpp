@@ -1,6 +1,7 @@
 #include "app/debug_hooks.h"
 
 #include "services/catalogue/catalogue.h"
+#include "services/files/own_files.h"
 #include "services/playback/playback.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
@@ -95,7 +96,7 @@ void applyDebugFont()
 }
 
 void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playback& playback,
-                       services::Catalogue& catalogue)
+                       services::Catalogue& catalogue, services::OwnFiles& files)
 {
     const QStringList dye = qEnvironmentVariable("OLIVIA_DEBUG_DYE").split(u',');
     if (dye.size() == 3) {
@@ -113,6 +114,17 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
     if (const QString sheet = qEnvironmentVariable("OLIVIA_DEBUG_SHEET"); !sheet.isEmpty()) {
         tk::ui::setAnimationsOff(true);
         QTimer::singleShot(0, &window, [&window, sheet] { openSheet(window.info(), sheet); });
+    }
+    if (const QStringList folders =
+            qEnvironmentVariable("OLIVIA_DEBUG_FOLDERS").split(u':', Qt::SkipEmptyParts);
+        !folders.isEmpty()) {
+        for (const QString& folder : folders) {
+            files.addFolder(folder);
+        }
+    }
+    if (const QStringList opened = qEnvironmentVariable("OLIVIA_DEBUG_FILES").split(u':', Qt::SkipEmptyParts);
+        !opened.isEmpty()) {
+        files.open(opened);
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_SEARCH"); !words.isEmpty()) {
         window.search(words);

@@ -32,6 +32,9 @@ Olivia, written anew for music.
 - **Playlists of your own**: with folders, a picture you choose, the ones you use most pinned to the
   top, and songs you move by their handle. Olivia offers songs that would fit, and saves your queue as a
   playlist.
+- **Your own music files**: choose your folders and play them by song, album, artist or folder, with
+  their covers. New files are found by themselves, a drive that is away keeps its place in your
+  playlists, and files dropped on the window play at once.
 - **Bring your playlists**: from a YouTube link, which can be updated later, or from Spotify by a CSV
   file.
 - **Albums and artists** you like have a place of their own.

@@ -9,6 +9,8 @@
 #include "services/engine/engine.h"
 #include "services/engine/engine_release.h"
 #include "services/engine/sound_finder.h"
+#include "services/files/own_files.h"
+#include "services/files/own_sounds.h"
 #include "services/library/library.h"
 #include "services/library/listening_log.h"
 #include "services/playback/playback.h"
@@ -47,7 +49,8 @@ void printLine(std::FILE* stream, const QString& text)
     std::fputs((text + u'\n').toLocal8Bit().constData(), stream);
 }
 
-services::Playback::Taste tasteOf(services::Library& library, core::Settings& settings)
+services::Playback::Taste tasteOf(services::Library& library, core::Settings& settings,
+                                  services::OwnFiles& files)
 {
     return {
         .heardToday =
@@ -63,6 +66,12 @@ services::Playback::Taste tasteOf(services::Library& library, core::Settings& se
                 QList<core::Song> liked = library.liked();
                 std::ranges::shuffle(liked, *QRandomGenerator::global());
                 return liked;
+            },
+        .files =
+            [&files] {
+                QList<core::Song> songs = files.songs();
+                std::ranges::shuffle(songs, *QRandomGenerator::global());
+                return songs;
             },
     };
 }
@@ -124,12 +133,16 @@ int main(int argc, char* argv[])
     services::SoundFinder sounds(engine, core::paths::cacheDir() + u"/engine"_s);
     services::YouTubeMusic catalogue(network, services::desktopCountry());
     services::Covers covers(core::paths::cacheDir() + u"/covers"_s);
-    services::Player player(sounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
-    services::Playback playback(player, catalogue,
-                                [&sounds](const QStringList& songs) { sounds.prepare(songs); });
     services::Library library(core::paths::dataDir() + u"/library.db"_s);
+    services::OwnFiles files(library.store(), core::paths::dataDir() + u"/covers"_s);
+    services::OwnSounds allSounds(files, sounds);
+    services::Player player(allSounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
+    services::Playback playback(player, catalogue, [&sounds](QStringList songs) {
+        songs.removeIf(core::isFile);
+        sounds.prepare(songs);
+    });
     const services::ListeningLog log(player, library);
-    playback.setTaste(tasteOf(library, settings));
+    playback.setTaste(tasteOf(library, settings, files));
     const auto keepSession = [&library, &playback, &player] {
         library.keepSession({.songs = playback.queue().songs(), .position = player.position()});
     };
@@ -143,12 +156,21 @@ int main(int argc, char* argv[])
                            .catalogue = catalogue,
                            .covers = covers,
                            .library = library,
+                           .files = files,
                            .playback = playback,
                            .places = places},
                           look);
     const auto tellReady = [&window, &engine] { window.setEngine(engine.status()); };
     QObject::connect(&engine, &services::Engine::changed, &window, tellReady);
     QObject::connect(&window, &ui::MainWindow::engineWanted, &engine, &services::Engine::look);
+    files.setWatching(settings.looksForFiles());
+    files.look();
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &files,
+                     [&files, &settings](Qt::ApplicationState state) {
+                         if (state == Qt::ApplicationActive && settings.looksForFiles()) {
+                             files.look();
+                         }
+                     });
     engine.start();
     tellReady();
     const services::Library::Session last = library.session();
@@ -156,7 +178,7 @@ int main(int argc, char* argv[])
     window.restoreGeometry(settings.windowGeometry());
     QObject::connect(&instance, &core::SingleInstance::commandReceived, &window,
                      [&window](const QJsonObject& /*command*/) { window.bringForward(); });
-    app::installDebugHooks(window, look, playback, catalogue);
+    app::installDebugHooks(window, look, playback, catalogue, files);
     window.show();
     const int code = QApplication::exec();
     keepSession();

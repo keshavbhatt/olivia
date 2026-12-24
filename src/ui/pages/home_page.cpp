@@ -128,8 +128,13 @@ void HomePage::addShelves(QVBoxLayout* column)
     QPushButton* import =
         tk::ui::button(tr("Import a playlist"), tk::ui::Kind::Default, tk::ui::Size::Default, u"download"_s);
     connect(import, &QPushButton::clicked, this, [this] { openImport(m_music, window()); });
+    QPushButton* files =
+        tk::ui::button(tr("Add your music files"), tk::ui::Kind::Default, tk::ui::Size::Default, u"folder"_s);
+    files->setObjectName(u"addFiles"_s);
+    connect(files, &QPushButton::clicked, this, [this] { m_music.places.showFiles(); });
     auto* row = new QHBoxLayout(m_bring);
     row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(files);
     row->addWidget(import);
     row->addStretch();
     addInLine(column, m_bring);

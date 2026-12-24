@@ -130,7 +130,7 @@ void CardTile::paintEvent(QPaintEvent* event)
 void CardTile::showPlay()
 {
     const bool playable =
-        m_card.kind != Kind::Folder && (m_card.kind != Kind::Own || !m_card.songs.isEmpty());
+        (m_card.kind != Kind::Folder && m_card.kind != Kind::Own) || !m_card.songs.isEmpty();
     m_play->setVisible(playable && underMouse());
     m_play->raise();
 }

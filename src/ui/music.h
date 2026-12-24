@@ -8,6 +8,7 @@ namespace olivia::services {
 class Catalogue;
 class Covers;
 class Library;
+class OwnFiles;
 class Playback;
 } // namespace olivia::services
 
@@ -22,6 +23,7 @@ struct Music
     services::Catalogue& catalogue;
     services::Covers& covers;
     services::Library& library;
+    services::OwnFiles& files;
     services::Playback& playback;
     Places& places;
 };

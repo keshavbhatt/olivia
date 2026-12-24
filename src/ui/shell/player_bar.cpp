@@ -313,10 +313,14 @@ void PlayerBar::showLine()
         tone = Tone::Warning;
     } else if (player.state() == Player::State::Failed) {
         tone = Tone::Danger;
-        const bool onlyThis =
-            player.error() == SoundError::Unavailable || player.error() == SoundError::Unknown;
+        const bool onlyThis = player.error() == SoundError::Unavailable ||
+                              player.error() == SoundError::Unknown || player.error() == SoundError::NotThere;
+        const bool lost = player.error() == SoundError::NotThere;
         if (playback.secondsToNext() > 0) {
-            words = tr("Cannot be played. Next in %1 s").arg(playback.secondsToNext());
+            words = (lost ? tr("The file is not there. Next in %1 s") : tr("Cannot be played. Next in %1 s"))
+                        .arg(playback.secondsToNext());
+        } else if (lost) {
+            words = tr("The file is not there");
         } else if (onlyThis && playback.queue().coming().isEmpty()) {
             words = tr("Cannot be played");
         } else {

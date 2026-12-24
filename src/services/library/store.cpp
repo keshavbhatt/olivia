@@ -47,6 +47,12 @@ const QList<QStringList>& versions()
             " pinned INTEGER NOT NULL, picture TEXT NOT NULL, link TEXT NOT NULL, imported INTEGER NOT NULL)"_s,
             u"CREATE TABLE playlist_songs (playlist INTEGER NOT NULL, place INTEGER NOT NULL,"
             " song TEXT NOT NULL REFERENCES songs(id), PRIMARY KEY (playlist, song))"_s,
+        },
+        {
+            u"CREATE TABLE music_folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)"_s,
+            u"CREATE TABLE files (path TEXT PRIMARY KEY, song TEXT NOT NULL REFERENCES songs(id),"
+            " folder INTEGER NOT NULL, size INTEGER NOT NULL, changed INTEGER NOT NULL,"
+            " album_artist TEXT NOT NULL, disc INTEGER NOT NULL, track INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }
@@ -156,9 +162,14 @@ void Store::commit()
     }
 }
 
-void Store::keepSong(const Song& song)
+void Store::keepSong(const Song& song, bool anew)
 {
-    // What is known of a song never gets less: a list may come without its album or length.
+    if (anew) {
+        QSqlQuery emptied = prepared(u"UPDATE songs SET album = '', seconds = 0, cover = '' WHERE id = ?"_s);
+        emptied.addBindValue(song.id);
+        run(emptied);
+    }
+    // A list may come without the album or the length.
     QSqlQuery query =
         prepared(u"INSERT INTO songs VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = "
                  u"excluded.title,"

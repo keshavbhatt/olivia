@@ -11,6 +11,8 @@ GPL-3.0-or-later.
 | KtechpitApps | MIT | `libs/ktechpit-apps` (git subtree) | "More apps from Ktechpit" |
 | libmpv 2 (client API 2.5) | GPL-2.0-or-later, or LGPL-2.1-or-later when built without its GPL parts | opened while the app runs: the system's, or the one in the package | playing |
 | mpv client header `client.h` 0.41.0 | ISC | `libs/mpv/include` | calling libmpv |
+| TagLib 2.3.2 | LGPL-2.1-only or MPL-1.1 | `libs/taglib`, built into the program | reading the names and covers in music files |
+| utfcpp 4.2.0, in TagLib | BSL-1.0 | `libs/taglib/3rdparty/utfcpp` | text in those files |
 | yt-dlp | Unlicense; its published builds carry parts under other licences, GPL-3.0-or-later among them | fetched on the first start, checked by its SHA-256, kept in the app's data folder | finding where a song can be heard |
 
 To use another libmpv, name its file in the environment variable `OLIVIA_LIBMPV`.

@@ -62,6 +62,8 @@ public:
         std::function<QList<core::Song>()> known{};
         /// Songs to go on with when none like the chosen one can be found.
         std::function<QList<core::Song>()> liked{};
+        /// The listener's own files, in an order for listening.
+        std::function<QList<core::Song>()> files{};
     };
     void setTaste(Taste taste) { m_taste = std::move(taste); }
 
@@ -81,6 +83,8 @@ public:
 
     /// Liked songs stand in for those that could not be found.
     [[nodiscard]] bool isFillingIn() const { return m_fillingIn; }
+    /// The listener's own files follow, as no songs like this one are known.
+    [[nodiscard]] bool goesOnWithFiles() const { return m_withFiles; }
 
     /// How many songs are found ahead, and how many of them are ready to be heard.
     static constexpr qsizetype kLeastAhead = 5;
@@ -116,7 +120,8 @@ private:
     void stopCounting();
     void refresh();
     void findPicks();
-    void ask(const QString& songId);
+    void ask(const core::Song& song);
+    void fillIn();
     void onPicks(const SongPage& page);
     [[nodiscard]] QList<core::Song> heard() const;
     [[nodiscard]] QList<core::Song> picks(QList<core::Song> candidates) const;
@@ -133,6 +138,7 @@ private:
     bool m_waiting = false;
     CatalogueError m_pickError = CatalogueError::None;
     bool m_fillingIn = false;
+    bool m_withFiles = false;
     core::Share m_share = core::Share::Mix;
     /// Every song found for the one the listener chose.
     QList<core::Song> m_found;

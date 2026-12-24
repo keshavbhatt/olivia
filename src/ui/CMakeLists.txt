@@ -11,6 +11,8 @@ qt_add_library(olivia_ui STATIC
     pages/browse_page.h
     pages/catalogue_page.cpp
     pages/catalogue_page.h
+    pages/files_page.cpp
+    pages/files_page.h
     pages/home_page.cpp
     pages/home_page.h
     pages/own_page.cpp
@@ -50,6 +52,8 @@ qt_add_library(olivia_ui STATIC
     parts/playlist_sheets.h
     parts/import_sheet.cpp
     parts/import_sheet.h
+    parts/music_folders.cpp
+    parts/music_folders.h
     parts/grip.cpp
     parts/grip.h
     parts/hero.cpp
@@ -70,6 +74,8 @@ qt_add_library(olivia_ui STATIC
     parts/song_row.h
     parts/time_text.cpp
     parts/time_text.h
+    shell/file_drop.cpp
+    shell/file_drop.h
     shell/backdrop.cpp
     shell/backdrop.h
     shell/info_sheets.cpp

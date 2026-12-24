@@ -130,6 +130,16 @@ void Settings::setGoesOn(bool goesOn)
     }
 }
 
+bool Settings::looksForFiles() const
+{
+    return m_store.value(keys::kLooksForFiles, true).toBool();
+}
+
+void Settings::setLooksForFiles(bool looks)
+{
+    std::ignore = store(keys::kLooksForFiles, looks);
+}
+
 bool Settings::leavesOutToday() const
 {
     return m_store.value(keys::kLeavesOutToday, true).toBool();

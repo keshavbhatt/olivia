@@ -240,7 +240,9 @@ void Player::onPosition(double seconds)
 
 bool Player::endedEarly() const
 {
-    return m_length > 0ms && m_length - m_position > kCutOff;
+    // The length of a file is a guess when it does not say; nothing cuts it off.
+    const bool isFile = m_sound && m_sound->url.isLocalFile();
+    return !isFile && m_length > 0ms && m_length - m_position > kCutOff;
 }
 
 void Player::onFileEnded(const MpvHandle::EndFile& end)

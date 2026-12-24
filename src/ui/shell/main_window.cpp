@@ -8,6 +8,7 @@
 #include "ui/cover_colours.h"
 #include "ui/look.h"
 #include "ui/pages/catalogue_page.h"
+#include "ui/pages/files_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/liked_page.h"
 #include "ui/pages/mood_page.h"
@@ -20,6 +21,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/places.h"
+#include "ui/shell/file_drop.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
@@ -113,6 +115,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(&music.places, &Places::shelfAsked, this,
             [this](const core::Shelf& shelf) { addVisit(new ShelfPage(m_music, shelf)); });
     connect(&music.places, &Places::recentAsked, this, [this] { addVisit(new RecentPage(m_music)); });
+    connect(&music.places, &Places::filesAsked, this, [this] { openPlace(YourFiles); });
     connect(&music.places, &Places::moodsAsked, this, [this] { openBrowse(BrowsePage::Moods); });
     connect(&music.places, &Places::left, this, &MainWindow::drop);
     connect(m_home, &HomePage::engineWanted, this, &MainWindow::engineWanted);
@@ -161,6 +164,8 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     };
     connect(&music.settings, &core::Settings::picksChanged, this, followPicks);
     followPicks();
+    new FileDrop(music, this);
+    tk::ui::keepToastsAbove(m_bar);
     openPlace(Home);
     placeQueue();
 }
@@ -178,6 +183,8 @@ QWidget* MainWindow::makePlace(int place)
         return makeLiked();
     case Playlists:
         return new PlaylistsPage(m_music);
+    case YourFiles:
+        return new FilesPage(m_music);
     case AlbumsAndArtists:
         return new SavedPage(m_music);
     default:
@@ -230,10 +237,10 @@ void MainWindow::openPage(const core::Card& card)
     }
     if (card.kind == core::Kind::Own) {
         openOwn(card.id.toLongLong());
-    } else if (card.kind == core::Kind::Folder) {
-        addVisit(new FolderPage(m_music, card.id.toLongLong()));
     } else if (!card.songs.isEmpty()) {
         addVisit(new ShelfPage(m_music, {.title = card.title, .songs = card.songs}));
+    } else if (card.kind == core::Kind::Folder) {
+        addVisit(new FolderPage(m_music, card.id.toLongLong()));
     } else if (card.kind == core::Kind::Mood) {
         addVisit(new MoodPage(m_music, card));
     } else {

@@ -38,6 +38,8 @@ public:
 
     /// The listener's own.
     [[nodiscard]] Playlists& playlists() { return m_playlists; }
+    /// Where the listener's own files are kept account of.
+    [[nodiscard]] Store& store() { return m_store; }
 
     void setLiked(const core::Song& song, bool liked);
     [[nodiscard]] bool isLiked(const QString& songId) const { return m_liked.contains(songId); }

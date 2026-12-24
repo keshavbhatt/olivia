@@ -11,12 +11,12 @@ namespace olivia::services {
 /// Where a song can be heard, for a few hours.
 struct Sound
 {
-    QString songId;
-    QUrl url;
-    QString userAgent;
+    QString songId{};
+    QUrl url{};
+    QString userAgent{};
     /// The address refuses until then.
-    QDateTime readyAt;
-    QDateTime endsAt;
+    QDateTime readyAt{};
+    QDateTime endsAt{};
 };
 
 enum class SoundError
@@ -26,6 +26,8 @@ enum class SoundError
     Refused,
     /// The song cannot be heard: taken down, or not in this country.
     Unavailable,
+    /// Its file is gone, or on a drive that is not connected.
+    NotThere,
     /// The playback engine is missing or does not run.
     Engine,
     Unknown,

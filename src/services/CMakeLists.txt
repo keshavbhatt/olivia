@@ -1,6 +1,8 @@
 # services: what Olivia talks to, each behind an interface of its own. No widgets here.
 qt_add_library(olivia_services STATIC
     catalogue/catalogue.h
+    catalogue/match.cpp
+    catalogue/match.h
     catalogue/youtube_music.cpp
     catalogue/youtube_music.h
     catalogue/youtube_music_answers.cpp
@@ -16,6 +18,14 @@ qt_add_library(olivia_services STATIC
     engine/engine_release.h
     engine/sound_finder.cpp
     engine/sound_finder.h
+    files/folder_reader.cpp
+    files/folder_reader.h
+    files/own_files.cpp
+    files/own_files.h
+    files/own_sounds.cpp
+    files/own_sounds.h
+    files/tags.cpp
+    files/tags.h
     home/home_music.cpp
     home/home_music.h
     library/library.cpp
@@ -42,6 +52,7 @@ qt_add_library(olivia_services STATIC
     player/sound_source.h
 )
 olivia_set_warnings(olivia_services)
-target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql)
+target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql
+    PRIVATE taglib::taglib)
 # libmpv is opened while the app runs, so only its headers are needed.
 target_include_directories(olivia_services SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")

@@ -1,6 +1,7 @@
 #include "services/playback/playback.h"
 
 #include "core/music/picks.h"
+#include "services/catalogue/match.h"
 
 #include <utility>
 
@@ -256,8 +257,8 @@ void Playback::onState()
 void Playback::onFailed()
 {
     // What is wrong with one song leaves the next one; what is wrong with all of them does not.
-    const bool onlyThis =
-        m_player.error() == SoundError::Unavailable || m_player.error() == SoundError::Unknown;
+    const bool onlyThis = m_player.error() == SoundError::Unavailable ||
+                          m_player.error() == SoundError::NotThere || m_player.error() == SoundError::Unknown;
     ++m_failures;
     if (!onlyThis || m_failures >= kMostFailures || m_queue.coming().isEmpty()) {
         return;
@@ -340,7 +341,7 @@ void Playback::findPicks()
             m_more.clear();
             m_found.clear();
             m_queue.setPicked({});
-            ask(chosen);
+            ask(*m_queue.chosen());
         }
         return;
     }
@@ -350,27 +351,47 @@ void Playback::findPicks()
     }
     // With no more songs like the chosen one, it goes on from the last song that is to come.
     const QList<Song> coming = m_queue.coming();
-    const QString last = coming.isEmpty() ? m_queue.current()->id : coming.last().id;
-    if (!m_more.isEmpty() || last != m_seed) {
+    const Song last = coming.isEmpty() ? *m_queue.current() : coming.last();
+    if (!m_more.isEmpty() || last.id != m_seed) {
         ask(last);
     }
 }
 
-void Playback::ask(const QString& songId)
+void Playback::ask(const Song& song)
 {
     m_picking = true;
     m_pickError = CatalogueError::None;
     m_fillingIn = false;
+    m_withFiles = false;
     const int asked = ++m_asked;
     if (m_more.isEmpty()) {
-        m_seed = songId;
+        m_seed = song.id;
     }
-    (m_more.isEmpty() ? m_catalogue.songsLike(songId) : m_catalogue.more(m_more))
+    (m_more.isEmpty() ? songsLike(m_catalogue, song, this) : m_catalogue.more(m_more))
         .then(this, [this, asked](const SongPage& page) {
             if (asked == m_asked) {
                 onPicks(page);
             }
         });
+}
+
+void Playback::fillIn()
+{
+    // A file the catalogue does not know goes on with the other files, as does any song without
+    // the internet; a song of the catalogue without others like it ends there.
+    const bool ofFiles = m_queue.current() && core::isFile(m_queue.current()->id);
+    const bool failed = m_pickError != CatalogueError::None;
+    QList<Song> songs;
+    if (m_taste.files && (ofFiles || m_pickError == CatalogueError::Offline)) {
+        songs = core::picksFrom(m_taste.files(), heard());
+    }
+    m_withFiles = !songs.isEmpty();
+    m_fillingIn = songs.isEmpty() && failed && m_taste.liked;
+    if (m_fillingIn) {
+        songs = core::picksFrom(m_taste.liked(), heard());
+        m_fillingIn = !songs.isEmpty();
+    }
+    m_queue.addPicked(songs);
 }
 
 void Playback::onPicks(const SongPage& page)
@@ -380,10 +401,8 @@ void Playback::onPicks(const SongPage& page)
     m_more = page.next;
     m_found += page.songs;
     m_queue.addPicked(picks(page.songs));
-    if (page.error != CatalogueError::None && m_queue.coming().isEmpty() && m_taste.liked) {
-        const QList<Song> liked = core::picksFrom(m_taste.liked(), heard());
-        m_fillingIn = !liked.isEmpty();
-        m_queue.addPicked(liked);
+    if (m_queue.coming().isEmpty()) {
+        fillIn();
     }
     if (std::exchange(m_waiting, false) && m_queue.next()) {
         start();

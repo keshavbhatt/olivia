@@ -1,5 +1,6 @@
 #include "ui/pages/search_page.h"
 
+#include "services/files/own_files.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
@@ -9,6 +10,7 @@
 #include "tk/ui/text.h"
 #include "ui/parts/card_grid.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/music_folders.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/play_button.h"
@@ -55,8 +57,8 @@ SearchPage::SearchPage(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
     , m_head(new tk::ui::PageHead({}))
-    , m_tabs(
-          new tk::ui::SegmentBox({tr("All"), tr("Songs"), tr("Albums"), tr("Artists"), tr("Playlists")}, All))
+    , m_tabs(new tk::ui::SegmentBox(
+          {tr("All"), tr("Songs"), tr("Albums"), tr("Artists"), tr("Playlists"), tr("Your files")}, All))
     , m_column(new QVBoxLayout(this))
 {
     using namespace tk::ui;
@@ -74,9 +76,22 @@ SearchPage::SearchPage(const Music& music, QWidget* parent)
             find();
         }
     });
+    connect(&m_music.files, &services::OwnFiles::changed, this, [this] {
+        if (m_tabs->current() == Files && !m_words.isEmpty()) {
+            showFiles();
+        }
+    });
 }
 
 SearchPage::~SearchPage() = default;
+
+void SearchPage::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    // Six names in a large text size are wider than the smallest window.
+    m_tabs->setSmall(false);
+    m_tabs->setSmall(m_tabs->sizeHint().width() > width() - (2 * tk::ui::pad::page()));
+}
 
 void SearchPage::search(const QString& words)
 {
@@ -94,6 +109,11 @@ void SearchPage::find()
     if (m_words.isEmpty()) {
         return;
     }
+    if (m_tabs->current() == Files) {
+        ++m_asked;
+        showFiles();
+        return;
+    }
     showBody(waiting());
     const int asked = ++m_asked;
     if (m_tabs->current() == All) {
@@ -106,6 +126,45 @@ void SearchPage::find()
                 onKind(answer);
             }
         });
+}
+
+void SearchPage::showFiles()
+{
+    const QList<core::Song> songs = m_music.files.find(m_words);
+    if (songs.isEmpty() && m_music.files.folders().isEmpty()) {
+        auto* none = new tk::ui::EmptyState(
+            u"folder"_s, tr("Play the music you already have"),
+            tr("Choose a folder. Olivia reads the names and covers, and leaves the files as they are."));
+        QPushButton* choose = tk::ui::button(tr("Choose a folder"), tk::ui::Kind::Primary,
+                                             tk::ui::Size::Default, u"folder-open"_s);
+        connect(choose, &QPushButton::clicked, this, [this] { chooseMusicFolder(m_music, window()); });
+        none->addAction(choose);
+        showBody(scrolled(none));
+        return;
+    }
+    if (songs.isEmpty()) {
+        showBody(nothing());
+        return;
+    }
+    auto* page = new QWidget;
+    auto* column = pageColumn(page);
+    column->addWidget(songList(songs));
+    column->addStretch();
+    showBody(scrolled(page, column));
+}
+
+QWidget* SearchPage::onlyFiles(const QList<core::Song>& songs)
+{
+    auto* page = new QWidget;
+    auto* column = pageColumn(page);
+    auto* note = new tk::ui::NoteBox(
+        tk::ui::State::Note, tr("The music service did not answer: these are songs on this computer."),
+        tr("Try again"));
+    connect(note, &tk::ui::NoteBox::actionTriggered, this, &SearchPage::find);
+    addInLine(column, note);
+    column->addWidget(songList(songs));
+    column->addStretch();
+    return scrolled(page, column);
 }
 
 void SearchPage::findAll(int asked)
@@ -249,6 +308,10 @@ QWidget* SearchPage::nothing() const
 
 QWidget* SearchPage::failed(CatalogueError error)
 {
+    const bool anySong = m_tabs->current() == All || m_tabs->current() == Songs;
+    if (const QList<core::Song> songs = m_music.files.find(m_words); anySong && !songs.isEmpty()) {
+        return onlyFiles(songs);
+    }
     auto* page = new tk::ui::EmptyState(u"wifi-off"_s, tr("Could not search"),
                                         error == CatalogueError::Offline
                                             ? tr("The music service did not answer.")

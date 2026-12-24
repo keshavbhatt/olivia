@@ -24,6 +24,24 @@ constexpr int kMostSide = 4096;
 /// Few sizes, so that one download serves every place a cover is shown at about that size.
 constexpr std::array kSides{120, 240, 544, 1080};
 
+int sideFor(int side)
+{
+    const auto* const enough = std::ranges::find_if(kSides, [side](int offered) { return offered >= side; });
+    return enough == kSides.end() ? kSides.back() : *enough;
+}
+
+/// No larger than it is shown: a scan in a music folder may be of any size.
+QImage readFile(const QString& file, int side)
+{
+    QImageReader reader(file);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (size.width() > side && size.height() > side) {
+        reader.setScaledSize(size.scaled(side, side, Qt::KeepAspectRatioByExpanding));
+    }
+    return reader.read();
+}
+
 QImage read(QNetworkReply& reply)
 {
     if (reply.error() != QNetworkReply::NoError || reply.bytesAvailable() > kMostBytes) {
@@ -44,8 +62,7 @@ QImage read(QNetworkReply& reply)
 QUrl coverAt(const QUrl& cover, int side)
 {
     static const QRegularExpression kSize(uR"(=w\d+-h\d+)"_s);
-    const auto* const enough = std::ranges::find_if(kSides, [side](int offered) { return offered >= side; });
-    const QString wanted = QString::number(enough == kSides.end() ? kSides.back() : *enough);
+    const QString wanted = QString::number(sideFor(side));
     QString address = cover.toString(QUrl::FullyEncoded);
     address.replace(kSize, u"=w"_s + wanted + u"-h"_s + wanted);
     return QUrl(address);
@@ -65,13 +82,16 @@ Covers::~Covers() = default;
 
 void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::function<void(const QImage&)>& then)
 {
-    const QUrl address = coverAt(cover, side);
+    QUrl address = coverAt(cover, side);
+    if (cover.isLocalFile()) {
+        address.setFragment(QString::number(sideFor(side)));
+    }
     if (const QImage* known = m_known.object(address)) {
         then(*known);
         return;
     }
     if (cover.isLocalFile()) {
-        const QImage image(cover.toLocalFile());
+        const QImage image = readFile(cover.toLocalFile(), sideFor(side));
         if (!image.isNull()) {
             m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
         }

@@ -55,6 +55,10 @@ public:
     [[nodiscard]] bool leavesOutToday() const;
     void setLeavesOutToday(bool leavesOut);
 
+    /// Whether the listener's folders of music are looked at again when something changes there.
+    [[nodiscard]] bool looksForFiles() const;
+    void setLooksForFiles(bool looks);
+
     /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
     [[nodiscard]] QString chartCountry() const;
     void setChartCountry(const QString& country);

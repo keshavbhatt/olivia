@@ -28,7 +28,8 @@ public:
     void begin();
     void commit();
 
-    void keepSong(const core::Song& song);
+    /// What is known of a song never gets less, unless `anew` says that this is all of it.
+    void keepSong(const core::Song& song, bool anew = false);
     /// From a query whose first columns are those of `songs`.
     [[nodiscard]] QList<core::Song> songsOf(QSqlQuery& query) const;
 

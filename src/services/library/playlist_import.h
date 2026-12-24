@@ -14,10 +14,6 @@ namespace olivia::services {
 /// The page of a YouTube or YouTube Music playlist behind a link; empty for any other link.
 [[nodiscard]] QString playlistPageOf(const QString& link);
 
-/// The song that was found for a name, or none that is the same song.
-[[nodiscard]] std::optional<core::Song> bestFor(const core::NamedSong& wanted,
-                                                const QList<core::Song>& found);
-
 /// Reads one playlist from elsewhere: all of a page of the catalogue, or songs by their names,
 /// which are looked up one after another.
 class PlaylistImport : public QObject

@@ -120,6 +120,7 @@ void QueueColumn::refresh()
                       .picking = playback.isPicking(),
                       .failed = playback.pickError() != services::CatalogueError::None,
                       .fillsIn = playback.isFillingIn(),
+                      .files = playback.goesOnWithFiles(),
                       .goesOn = playback.goesOn(),
                       .repeats = playback.isRepeating()};
     if (m_body != nullptr && shown == m_shown) {
@@ -308,6 +309,7 @@ void QueueColumn::addPicks(const Shown& shown)
     }
     if (!shown.picked.isEmpty()) {
         auto* why = new ElidedLabel(shown.fillsIn ? tr("Until then: songs you liked")
+                                    : shown.files ? tr("Songs from your files")
                                                   : tr("Songs like %1").arg(shown.chosen));
         setRole(why, Role::Small);
         setTone(why, Tone::Muted);

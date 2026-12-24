@@ -1,5 +1,6 @@
 #include "core/music/song_table.h"
 #include "fake_catalogue.h"
+#include "services/catalogue/match.h"
 #include "services/library/library.h"
 #include "services/library/playlist_import.h"
 
