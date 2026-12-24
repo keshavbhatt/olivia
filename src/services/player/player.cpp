@@ -14,6 +14,8 @@ namespace olivia::services {
 namespace {
 
 /// An address often works a little before the time it names.
+constexpr auto kNear = 1s;
+constexpr auto kLongestMove = 5s;
 constexpr auto kEarly = 2s;
 /// A song that ends this long before its end was cut off.
 constexpr auto kCutOff = 8s;
@@ -143,6 +145,8 @@ void Player::await(const core::Song& song, std::chrono::milliseconds position)
 void Player::begin(const core::Song& song)
 {
     m_song = song;
+    m_cuts.clear();
+    m_moving.invalidate();
     m_sound.reset();
     m_attempt = Attempt::First;
     m_liveTries = 0;
@@ -151,6 +155,14 @@ void Player::begin(const core::Song& song)
     Q_EMIT songChanged();
     Q_EMIT positionChanged();
     Q_EMIT lengthChanged();
+}
+
+void Player::setCuts(const Cuts& cuts)
+{
+    if (cuts != m_cuts) {
+        m_cuts = cuts;
+        Q_EMIT cutsChanged();
+    }
 }
 
 void Player::look()
@@ -234,6 +246,13 @@ void Player::onPosition(double seconds)
         return;
     }
     const std::chrono::milliseconds position = std::max(0ms, fromSeconds(seconds));
+    if (m_moving.isValid()) {
+        // The sound still tells the place it left.
+        if (std::chrono::abs(position - m_position) > kNear && m_moving.durationElapsed() < kLongestMove) {
+            return;
+        }
+        m_moving.invalidate();
+    }
     if (m_sinceChange.isValid() && position > 100ms) {
         const auto late = std::chrono::milliseconds(m_sinceChange.elapsed()) - position;
         m_lead = std::clamp<std::chrono::milliseconds>(late, 0ms, kLongestLead);
@@ -570,6 +589,7 @@ void Player::seek(std::chrono::milliseconds position)
         return;
     }
     m_untilChange.stop();
+    m_moving.start();
     deck().seek(m_position);
     Q_EMIT positionChanged();
     openNext();

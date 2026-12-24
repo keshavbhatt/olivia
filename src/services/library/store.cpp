@@ -71,6 +71,9 @@ const QList<QStringList>& versions()
         },
         {
             u"CREATE TABLE gone_songs (song TEXT PRIMARY KEY)"_s,
+        },
+        {
+            u"CREATE TABLE not_music (song TEXT PRIMARY KEY, cuts TEXT NOT NULL, at INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }

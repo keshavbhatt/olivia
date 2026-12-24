@@ -12,6 +12,7 @@ inline constexpr QStringView kVolume = u"player/volume";
 inline constexpr QStringView kFirstDay = u"app/firstDay";
 inline constexpr QStringView kStarts = u"app/starts";
 inline constexpr QStringView kReminded = u"app/reminded";
+inline constexpr QStringView kSkipsOther = u"player/skipsOther";
 inline constexpr QStringView kLikedOrder = u"library/likedOrder";
 inline constexpr QStringView kVisualizer = u"player/visualizer";
 inline constexpr QStringView kLyrics = u"player/lyrics";

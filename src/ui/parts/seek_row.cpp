@@ -63,10 +63,22 @@ SeekRow::SeekRow(Player& player, QWidget* parent)
     connect(&player, &Player::songChanged, this, &SeekRow::refresh);
     connect(&player, &Player::positionChanged, this, &SeekRow::refresh);
     connect(&player, &Player::lengthChanged, this, &SeekRow::refresh);
+    connect(&player, &Player::songChanged, this, &SeekRow::markCuts);
+    connect(&player, &Player::cutsChanged, this, &SeekRow::markCuts);
+    markCuts();
     refresh();
 }
 
 SeekRow::~SeekRow() = default;
+
+void SeekRow::markCuts()
+{
+    QList<std::pair<int, int>> marks;
+    for (const services::Cut& cut : m_player.cuts()) {
+        marks.append({static_cast<int>(cut.from.count()), static_cast<int>(cut.to.count())});
+    }
+    m_line->setMarks(marks);
+}
 
 void SeekRow::refresh()
 {

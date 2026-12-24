@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/music/song.h"
+#include "services/player/cut.h"
 #include "services/player/deck.h"
 #include "services/player/equalizer.h"
 #include "services/player/outputs.h"
@@ -112,6 +113,9 @@ public:
     [[nodiscard]] std::chrono::milliseconds position() const { return m_position; }
     /// As the sound says it; as the catalogue said until then.
     [[nodiscard]] std::chrono::milliseconds length() const;
+    /// Parts of the current song that are not music; another song starts without any.
+    void setCuts(const Cuts& cuts);
+    [[nodiscard]] const Cuts& cuts() const { return m_cuts; }
     [[nodiscard]] int volume() const { return m_volume; }
     [[nodiscard]] bool isMuted() const { return m_muted; }
 
@@ -121,6 +125,7 @@ Q_SIGNALS:
     void songChanged();
     void positionChanged();
     void lengthChanged();
+    void cutsChanged();
     void volumeChanged();
     void outputsChanged();
     /// The song set with setNext() plays now: set the one after it.
@@ -181,6 +186,7 @@ private:
     State m_state = State::Stopped;
     SoundError m_error = SoundError::Unknown;
     core::Song m_song;
+    Cuts m_cuts;
     std::optional<core::Song> m_next;
     std::optional<Sound> m_sound;
     Attempt m_attempt = Attempt::First;
@@ -207,6 +213,8 @@ private:
     bool m_wantsPause = false;
     std::chrono::milliseconds m_position{0};
     std::chrono::milliseconds m_resumeAt{0};
+    /// Since a move in the song, until its sound is there.
+    QElapsedTimer m_moving;
     int m_volume = 100;
     bool m_muted = false;
     QList<Output> m_outputs;

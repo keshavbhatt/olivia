@@ -157,6 +157,9 @@ public:
     [[nodiscard]] bool keepsLiked() const;
     void setKeepsLiked(bool keeps);
     /// Whether the background moves and pictures fade; on by default.
+    /// Whether parts of a song that are not music are passed over.
+    [[nodiscard]] bool skipsOther() const;
+    void setSkipsOther(bool skips);
     [[nodiscard]] bool moves() const;
     void setMoves(bool moves);
     /// Two letters, or empty for the desktop's region.
@@ -216,6 +219,7 @@ Q_SIGNALS:
     void heardSpaceChanged();
     void learnsChanged();
     void keepsLikedChanged();
+    void skipsOtherChanged();
     void movesChanged();
     void countryChanged();
     void proxyChanged();

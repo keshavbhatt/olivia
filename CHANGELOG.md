@@ -27,6 +27,7 @@ Olivia, written anew for music.
 - **Your own music in the search**: liked songs, songs kept offline and files are suggested as you type.
 - **The queue in your order**: drag its songs, or move them with the keyboard. Liked songs sort by title or artist.
 - **Songs that vanish online** say so in your lists, and Olivia finds another of the same song.
+- **Straight to the music**: talking and silence in music videos are skipped and marked on the line. You can turn it off.
 - **Live radio**: a short list of public stations in Browse, with the visualizer and the small player.
 - **Settings** (Ctrl+,): sound quality, where the sound comes out, what Olivia learns and what it leaves out,
   your folders, the desktop, the look, the country for charts, and a proxy for everything Olivia fetches.

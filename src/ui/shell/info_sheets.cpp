@@ -8,6 +8,7 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "ui/parts/app_mark.h"
+#include "ui/support/credits_sheet.h"
 #include "ui/support/support_sheets.h"
 
 #include <QAction>
@@ -190,6 +191,7 @@ void InfoSheets::openAbout()
         about.moreApps.append(rowFor(app, u"about"_s, false));
     }
     about.allApps = true;
+    about.legalNotices = true;
 
     auto* sheet = new tk::ui::AboutSheet(about, m_window);
     sheet->setObjectName(u"aboutSheet"_s);
@@ -198,6 +200,7 @@ void InfoSheets::openAbout()
     connect(sheet, &tk::ui::AboutSheet::shortcutsRequested, this, &InfoSheets::openShortcuts);
     connect(sheet, &tk::ui::AboutSheet::allAppsRequested, this, &InfoSheets::openMoreApps);
     connect(sheet, &tk::ui::AboutSheet::linkActivated, this, &openAddress);
+    connect(sheet, &tk::ui::AboutSheet::legalNoticesRequested, sheet, [sheet] { openCredits(sheet); });
     sheet->open(m_window);
 }
 

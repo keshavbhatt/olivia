@@ -20,7 +20,7 @@ constexpr std::array kInBackup{
     keys::kQuality,      keys::kStartsPlaying, keys::kHeardSpace,     keys::kLearns,
     keys::kKeepsLiked,   keys::kMoves,         keys::kCountry,        keys::kSmallLook,
     keys::kSmallSlim,    keys::kSmallUpNext,   keys::kSmallLyrics,    keys::kSmallOnTop,
-    keys::kSmallRests,   keys::kSmallClear,    keys::kLikedOrder};
+    keys::kSmallRests,   keys::kSmallClear,    keys::kLikedOrder,     keys::kSkipsOther};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -213,6 +213,18 @@ void Settings::setKeepsLiked(bool on)
 {
     if (store(keys::kKeepsLiked, on)) {
         Q_EMIT keepsLikedChanged();
+    }
+}
+
+bool Settings::skipsOther() const
+{
+    return m_store.value(keys::kSkipsOther, true).toBool();
+}
+
+void Settings::setSkipsOther(bool skips)
+{
+    if (store(keys::kSkipsOther, skips)) {
+        Q_EMIT skipsOtherChanged();
     }
 }
 
@@ -563,6 +575,7 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT movesChanged();
     Q_EMIT countryChanged();
     Q_EMIT likedOrderChanged();
+    Q_EMIT skipsOtherChanged();
 }
 
 } // namespace olivia::core

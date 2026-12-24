@@ -76,8 +76,10 @@ Parts::Parts(Settings& settings)
     , m_allSounds(m_files, m_offline, m_sounds)
     , m_player(m_allSounds, qgetenv("OLIVIA_DEBUG_AUDIO"))
     , m_loudness(m_library.store())
+    , m_notMusic(m_library.store(), m_network, m_player)
     , m_playback(m_player, m_catalogue,
                  [this](QStringList songs) {
+                     std::ranges::for_each(songs, [this](const QString& id) { m_notMusic.look(id); });
                      songs.removeIf([this](const QString& id) {
                          return !core::isOnline(id) || m_offline.isKept(id) || m_heard.has(id);
                      });
@@ -196,6 +198,7 @@ void Parts::followConnection()
     m_covers.setOffline(off);
     m_engine.setOffline(off);
     m_lyrics.setOffline(off);
+    m_notMusic.setOffline(off);
     m_offline.setHeld(off);
     if (off || m_playback.pickError() == services::CatalogueError::Offline) {
         m_playback.pickAgain();
@@ -218,6 +221,9 @@ void Parts::followSettings()
     connect(&m_settings, &Settings::heardSpaceChanged, this, &Parts::followSpace);
     connect(&m_settings, &Settings::qualityChanged, this, &Parts::followSpace);
     followSpace();
+    const auto skip = [this] { m_notMusic.setOn(m_settings.skipsOther()); };
+    connect(&m_settings, &Settings::skipsOtherChanged, this, skip);
+    skip();
     const auto learn = [this] { m_library.setLearns(m_settings.learns()); };
     connect(&m_settings, &Settings::learnsChanged, this, learn);
     learn();

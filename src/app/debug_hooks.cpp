@@ -5,6 +5,7 @@
 #include "services/playback/playback.h"
 #include "services/radio/stations.h"
 #include "tk/ui/choices.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
@@ -16,6 +17,7 @@
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 #include "ui/small/small_player.h"
+#include "ui/support/credits_sheet.h"
 #include "ui/support/support_sheets.h"
 
 #include <QAbstractButton>
@@ -153,6 +155,9 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, const ui::Music& 
         QTimer::singleShot(0, &window, [&window, music, sheet] {
             if (sheet.startsWith(u"settings"_s)) {
                 ui::openSettings(music, &window, static_cast<ui::SettingsPlace>(sheet.last(1).toInt()));
+            } else if (sheet == u"credits"_s) {
+                window.info().openAbout();
+                ui::openCredits(window.findChild<tk::ui::Sheet*>(u"aboutSheet"_s));
             } else if (sheet == u"support"_s) {
                 ui::openSupport(music, &window);
             } else if (sheet == u"reminder"_s) {

@@ -17,6 +17,7 @@
 #include "services/offline/liked_offline.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
+#include "services/skips/not_music.h"
 #include "ui/music.h"
 #include "ui/parts/places.h"
 
@@ -71,6 +72,7 @@ private:
     services::OwnSounds m_allSounds;
     services::Player m_player;
     services::SongLoudness m_loudness;
+    services::NotMusic m_notMusic;
     services::Playback m_playback;
     services::ListeningLog m_log;
     services::Supporter m_supporter;

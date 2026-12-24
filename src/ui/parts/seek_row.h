@@ -26,6 +26,7 @@ public:
 
 private:
     void refresh();
+    void markCuts();
 
     services::Player& m_player;
     tk::ui::NumberLabel* m_at;

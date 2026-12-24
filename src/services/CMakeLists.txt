@@ -60,6 +60,8 @@ qt_add_library(olivia_services STATIC
     network/proxy_door.h
     radio/stations.cpp
     radio/stations.h
+    skips/not_music.cpp
+    skips/not_music.h
     offline/heard_songs.cpp
     offline/heard_songs.h
     offline/liked_offline.cpp
@@ -70,6 +72,7 @@ qt_add_library(olivia_services STATIC
     playback/playback.h
     playback/sleep_timer.cpp
     playback/sleep_timer.h
+    player/cut.h
     player/deck.cpp
     player/deck.h
     player/equalizer.cpp

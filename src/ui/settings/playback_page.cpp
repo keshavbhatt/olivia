@@ -98,6 +98,12 @@ void fillPlayback(const Music& music, tk::ui::SettingsPage& page)
     Field* output = Field::combo(words("Play through"));
     offerOutputs(output->comboBox(), music.playback.player(), settings);
     section->addRow(output, words("Play through output device"));
+    Switch* skips = section->addSwitch(words("Skip parts that are not music"),
+                                       words("Talking and silence in music videos, from SponsorBlock"));
+    skips->setObjectName(u"skipsOther"_s);
+    skips->setMiddle(true);
+    skips->setChecked(settings.skipsOther());
+    QObject::connect(skips, &QAbstractButton::toggled, &settings, &Settings::setSkipsOther);
     Switch* starts = section->addSwitch(words("Start playing when Olivia opens"),
                                         words("Off: the last song waits where it stopped"));
     starts->setMiddle(true);
