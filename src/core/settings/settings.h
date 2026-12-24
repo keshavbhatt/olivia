@@ -3,6 +3,7 @@
 #include "core/music/picks.h"
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -74,6 +75,10 @@ public:
     static constexpr int kMostPastSearches = 20;
     [[nodiscard]] QByteArray windowGeometry() const;
     void setWindowGeometry(const QByteArray& geometry);
+
+    /// What is worth taking to another computer.
+    [[nodiscard]] QJsonObject toBackup() const;
+    void fromBackup(const QJsonObject& backup);
 
 Q_SIGNALS:
     void themeChanged();

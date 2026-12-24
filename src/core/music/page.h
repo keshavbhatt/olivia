@@ -34,6 +34,8 @@ struct Card
     QString title{};
     /// What tells it from others: who made it and when.
     QString line{};
+    /// An artist's card says no more than that it is one, unless this is set.
+    bool lineShown = false;
     QUrl picture{};
     std::optional<Song> song{};
     /// Of a mix, which has no page in the catalogue; its picture is made of their covers.

@@ -10,6 +10,8 @@ qt_add_library(olivia_core STATIC
     music/picks.h
     music/queue.cpp
     music/queue.h
+    music/recap.cpp
+    music/recap.h
     music/song.h
     music/song_search.cpp
     music/song_search.h

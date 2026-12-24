@@ -7,11 +7,14 @@
 #include "tk/ui/testing.h"
 #include "ui/look.h"
 #include "ui/pages/browse_page.h"
+#include "ui/pages/recap_page.h"
+#include "ui/parts/backup_sheet.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QFont>
 #include <QLineEdit>
@@ -81,6 +84,17 @@ void press(ui::MainWindow& window, const QString& what)
         field->setText(what.section(u'=', 1));
     } else if (auto* sheet = window.findChild<ui::ImportSheet*>(); sheet != nullptr && name == u"file"_s) {
         sheet->takeFile(what.section(u'=', 1));
+    } else if (auto* recap = window.findChild<ui::RecapPage*>(); recap != nullptr && name == u"picture"_s) {
+        const QString problem = recap->savePicture(what.section(u'=', 1));
+        if (!problem.isEmpty()) {
+            qWarning() << problem;
+        }
+    } else if (auto* backup = window.findChild<ui::BackupSheet*>();
+               backup != nullptr && (name == u"save"_s || name == u"restore"_s)) {
+        const QString file = what.section(u'=', 1);
+        name == u"save"_s ? backup->saveTo(file) : backup->restoreFrom(file);
+    } else if (auto* action = window.findChild<QAction*>(name)) {
+        action->trigger();
     } else {
         const QList<QAbstractButton*> buttons = window.findChildren<QAbstractButton*>(name);
         const auto shown = std::ranges::find_if(buttons, &QWidget::isVisible);

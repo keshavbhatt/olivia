@@ -12,6 +12,10 @@ namespace olivia::core {
 
 namespace {
 
+constexpr std::array kInBackup{keys::kTheme,         keys::kTextSize,     keys::kCoverColours,
+                               keys::kShare,         keys::kGoesOn,       keys::kLeavesOutToday,
+                               keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches};
+
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
 constexpr int kFullVolume = 100;
@@ -203,6 +207,32 @@ QByteArray Settings::windowGeometry() const
 void Settings::setWindowGeometry(const QByteArray& geometry)
 {
     m_store.setValue(keys::kWindowGeometry, geometry);
+}
+
+QJsonObject Settings::toBackup() const
+{
+    QJsonObject backup;
+    for (const QStringView key : kInBackup) {
+        if (const QVariant value = m_store.value(key); value.isValid()) {
+            backup.insert(key, QJsonValue::fromVariant(value));
+        }
+    }
+    return backup;
+}
+
+void Settings::fromBackup(const QJsonObject& backup)
+{
+    for (const QStringView key : kInBackup) {
+        const QJsonValue value = backup.value(key);
+        if (value.isBool() || value.isDouble() || value.isString() || value.isArray()) {
+            std::ignore =
+                store(key, value.isArray() ? QVariant(value.toVariant().toStringList()) : value.toVariant());
+        }
+    }
+    Q_EMIT themeChanged();
+    Q_EMIT textSizeChanged();
+    Q_EMIT coverColoursChanged();
+    Q_EMIT picksChanged();
 }
 
 } // namespace olivia::core

@@ -113,6 +113,11 @@ void SongRow::setCurrent(bool current)
     }
 }
 
+void SongRow::setLine(const QString& line)
+{
+    m_artists->setText(line);
+}
+
 void SongRow::setTrouble(const QString& trouble)
 {
     m_artists->setText(trouble);

@@ -31,10 +31,16 @@ public:
 
     /// Fetches a cover to have it without the internet.
     void keep(const QUrl& cover);
+    [[nodiscard]] bool isFetching() const { return m_fetching > 0; }
     /// While offline, covers come only from this computer.
     void setOffline(bool offline) { m_offline = offline; }
 
+Q_SIGNALS:
+    /// None is on its way any more.
+    void fetched();
+
 private:
+    int m_fetching = 0;
     [[nodiscard]] QString keptFile(const QUrl& cover) const;
 
     QString m_keptFolder;

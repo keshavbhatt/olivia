@@ -42,6 +42,8 @@ public:
     void setCurrent(bool current);
     /// Adds a small button before the length, for the pointer and the keyboard.
     void addAction(QWidget* action);
+    /// Something else than its artists under the title.
+    void setLine(const QString& line);
     /// Why the song cannot be heard, in place of its artists.
     void setTrouble(const QString& trouble);
     /// The handle that moves the row, at its start.

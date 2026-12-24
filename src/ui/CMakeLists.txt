@@ -17,6 +17,8 @@ qt_add_library(olivia_ui STATIC
     pages/home_page.h
     pages/offline_page.cpp
     pages/offline_page.h
+    pages/recap_page.cpp
+    pages/recap_page.h
     pages/own_page.cpp
     pages/own_page.h
     pages/playlists_page.cpp
@@ -60,6 +62,10 @@ qt_add_library(olivia_ui STATIC
     parts/grip.h
     parts/hero.cpp
     parts/hero.h
+    parts/backup_sheet.cpp
+    parts/backup_sheet.h
+    parts/recap_view.cpp
+    parts/recap_view.h
     parts/offline_parts.cpp
     parts/offline_parts.h
     parts/play_actions.cpp

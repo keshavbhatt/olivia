@@ -60,7 +60,8 @@ CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
     , m_cover(new Cover(music.covers, kSide, this))
     , m_play(new PlayButton(this))
     , m_title(new tk::ui::ElidedLabel(card.title, this))
-    , m_line(new tk::ui::ElidedLabel(card.kind == Kind::Artist ? tr("Artist") : card.line, this))
+    , m_line(new tk::ui::ElidedLabel(card.kind == Kind::Artist && !card.lineShown ? tr("Artist") : card.line,
+                                     this))
 {
     using namespace tk::ui;
     setFocusPolicy(Qt::TabFocus);

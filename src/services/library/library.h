@@ -2,6 +2,7 @@
 
 #include "core/music/page.h"
 #include "core/music/queue.h"
+#include "core/music/recap.h"
 #include "core/music/song.h"
 #include "services/library/playlists.h"
 #include "services/library/store.h"
@@ -75,6 +76,17 @@ public:
         QDateTime at;
         std::chrono::milliseconds heard;
     };
+    [[nodiscard]] QList<core::Heard> heard(const QDateTime& from, const QDateTime& until) const;
+    [[nodiscard]] QList<core::Song> songsHeard(const QDateTime& from, const QDateTime& until) const;
+    /// The first day of every month something was heard in, the latest first.
+    [[nodiscard]] QList<QDate> monthsHeard() const;
+    /// How many different songs were heard at any time.
+    [[nodiscard]] int songsHeardCount() const;
+    /// One song or none.
+    [[nodiscard]] QList<core::Song> song(const QString& id) const;
+    /// The file was changed by other means.
+    void readAnew();
+
     /// Forgets everything heard, and returns it for restorePlays().
     QList<Play> clearPlays();
     void restorePlays(const QList<Play>& plays);

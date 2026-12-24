@@ -13,12 +13,15 @@
 #include "tk/ui/lists.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/pages/files_page.h"
 #include "ui/pages/own_page.h"
 #include "ui/pages/playlists_page.h"
+#include "ui/pages/recap_page.h"
+#include "ui/parts/backup_sheet.h"
 #include "ui/parts/card_grid.h"
 #include "ui/parts/grip.h"
 #include "ui/parts/import_sheet.h"
@@ -449,6 +452,57 @@ private Q_SLOTS:
         QTRY_VERIFY(find<QPushButton>(u"keepOffline"_s) != nullptr);
         find<QPushButton>(u"keepOffline"_s)->click();
         QCOMPARE(m_offline->keptCount(), 0);
+    }
+
+    void aRecapOnceThereIsEnough()
+    {
+        m_window->openPlace(ui::MainWindow::Recap);
+        QTRY_VERIFY(find<tk::ui::EmptyState>() != nullptr);
+        QVERIFY(find<QPushButton>(u"saveRecap"_s) == nullptr);
+        m_window->openPlace(ui::MainWindow::Playlists);
+        const QDateTime now(QDate(2026, 10, 14), QTime(20, 0));
+        for (const Song& one : songs(u"abcdef"_s)) {
+            m_library->addPlay(one, std::chrono::minutes(4), now);
+        }
+        m_library->addPlay(song(u"c"_s), std::chrono::minutes(4), now.addMonths(-1));
+        m_window->openPlace(ui::MainWindow::Recap);
+        QTRY_VERIFY(find<QPushButton>(u"saveRecap"_s) != nullptr);
+        auto* page = find<ui::RecapPage>();
+        QCOMPARE(find<QComboBox>(u"recapPeriod"_s)->count(), 2);
+        QTRY_COMPARE(page->findChildren<ui::SongRow*>().size(), 5);
+        const QString file = m_dir->filePath(u"recap.png"_s);
+        QCOMPARE(page->savePicture(file), QString());
+        QVERIFY(QImage(file).width() > page->width() && QImage(file).height() > 0);
+        QVERIFY(!page->savePicture(m_dir->filePath(u"no/such.png"_s)).isEmpty());
+        page->findChild<tk::ui::SegmentBox*>()->setCurrent(1);
+        QCOMPARE(find<QComboBox>(u"recapPeriod"_s)->count(), 1);
+        noFaults();
+    }
+
+    void aBackupIsSavedAndRestoredInItsSheet()
+    {
+        m_library->setLiked(song(u"a"_s), true);
+        m_window->findChild<QAction*>(u"openBackup"_s)->trigger();
+        auto* sheet = m_window->findChild<ui::BackupSheet*>();
+        QVERIFY(sheet != nullptr);
+        const auto said = [sheet] {
+            const QList<tk::ui::NoteBox*> notes = sheet->findChildren<tk::ui::NoteBox*>();
+            const auto shown =
+                std::ranges::find_if(notes, [](const QWidget* note) { return !note->isHidden(); });
+            return shown == notes.end() ? QString() : (*shown)->accessibleName();
+        };
+        const QString file = m_dir->filePath(u"likes.json"_s);
+        sheet->saveTo(file);
+        QCOMPARE(said().section(u' ', 0, 3), u"Saved as likes in"_s);
+        sheet->restoreFrom(file);
+        QCOMPARE(said(), u"Everything in this backup is here already."_s);
+        m_library->setLiked(song(u"a"_s), false);
+        sheet->restoreFrom(file);
+        QCOMPARE(said(), u"Restored: 1 liked song."_s);
+        QVERIFY(m_library->isLiked(u"a"_s));
+        sheet->restoreFrom(m_dir->filePath(u"none"_s));
+        QVERIFY(!said().isEmpty());
+        noFaults();
     }
 
 private:

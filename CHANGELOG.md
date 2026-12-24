@@ -32,6 +32,10 @@ Olivia, written anew for music.
 - **Playlists of your own**: with folders, a picture you choose, the ones you use most pinned to the
   top, and songs you move by their handle. Olivia offers songs that would fit, and saves your queue as a
   playlist.
+- **Recap**: how long you listened in a month or a year, on which days, and your top songs and
+  artists. It is counted on this computer only, and can be saved as a picture.
+- **Back up and restore** your likes, playlists, history and settings in one file. Restoring adds
+  what is missing and removes nothing.
 - **Keep offline**: keep a song, an album, a playlist or all your liked songs on this computer and
   hear them in Olivia without the internet. They are fetched in the background, and go on where they
   were at the next start.

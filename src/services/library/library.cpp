@@ -243,6 +243,73 @@ bool Library::isFavoured(const Song& song) const
     });
 }
 
+QList<core::Heard> Library::heard(const QDateTime& from, const QDateTime& until) const
+{
+    QList<core::Heard> heard;
+    QSqlQuery query = m_store.prepared(u"SELECT song, at, heard FROM plays WHERE at >= ? AND at < ?"_s);
+    query.addBindValue(from.toMSecsSinceEpoch());
+    query.addBindValue(until.toMSecsSinceEpoch());
+    m_store.run(query);
+    while (query.next()) {
+        heard.append({.songId = query.value(0).toString(),
+                      .at = QDateTime::fromMSecsSinceEpoch(query.value(1).toLongLong()),
+                      .length = std::chrono::milliseconds(query.value(2).toLongLong())});
+    }
+    return heard;
+}
+
+QList<Song> Library::songsHeard(const QDateTime& from, const QDateTime& until) const
+{
+    QSqlQuery query = m_store.prepared(
+        u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays WHERE at >= ? AND at < ?)"_s);
+    query.addBindValue(from.toMSecsSinceEpoch());
+    query.addBindValue(until.toMSecsSinceEpoch());
+    return m_store.songsOf(query);
+}
+
+QList<QDate> Library::monthsHeard() const
+{
+    QList<QDate> months;
+    QSqlQuery query = m_store.prepared(
+        u"SELECT DISTINCT strftime('%Y-%m-01', at / 1000, 'unixepoch', 'localtime') AS month FROM plays"
+        " ORDER BY month DESC"_s);
+    m_store.run(query);
+    while (query.next()) {
+        months.append(QDate::fromString(query.value(0).toString(), Qt::ISODate));
+    }
+    return months;
+}
+
+int Library::songsHeardCount() const
+{
+    QSqlQuery query = m_store.prepared(u"SELECT count(DISTINCT song) FROM plays"_s);
+    return m_store.run(query) && query.next() ? query.value(0).toInt() : 0;
+}
+
+QList<Song> Library::song(const QString& id) const
+{
+    QSqlQuery query = m_store.prepared(u"SELECT * FROM songs WHERE id = ?"_s);
+    query.addBindValue(id);
+    return m_store.songsOf(query);
+}
+
+void Library::readAnew()
+{
+    const QSet<QString> before = m_liked;
+    const QSet<QString> pages = m_likedPages;
+    m_liked = idsIn(u"likes"_s, u"song"_s);
+    m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
+    m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
+    m_likedArtists.reset();
+    for (const QString& id : m_liked - before) {
+        Q_EMIT likedChanged(id, true);
+    }
+    for (const QString& id : m_likedPages - pages) {
+        Q_EMIT likedPageChanged(id, true);
+    }
+    Q_EMIT played();
+}
+
 QList<Library::Play> Library::clearPlays()
 {
     QList<Play> plays;

@@ -85,6 +85,9 @@ QWidget* SongList::makeRow(int index)
                                : m_look == Look::Ranks ? SongRow::Look::Ranked
                                                        : SongRow::Look::Wide;
     auto* row = new SongRow(m_music.covers, song, look, index + 1);
+    if (const auto line = m_lines.constFind(song.id); line != m_lines.cend()) {
+        row->setLine(*line);
+    }
     if (!core::isFile(song.id)) {
         row->addAction(new OfflineMark(m_music, song.id));
     }

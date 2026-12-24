@@ -16,10 +16,12 @@
 #include "ui/pages/offline_page.h"
 #include "ui/pages/own_page.h"
 #include "ui/pages/playlists_page.h"
+#include "ui/pages/recap_page.h"
 #include "ui/pages/saved_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/pages/shelf_page.h"
 #include "ui/parts/app_mark.h"
+#include "ui/parts/backup_sheet.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/offline_parts.h"
@@ -74,18 +76,6 @@ constexpr std::array<PlaceInfo, MainWindow::kPlaces> kPlaceInfos{{
     {.glyph = "chart-column", .name = QT_TRANSLATE_NOOP("olivia::ui::MainWindow", "Recap")},
 }};
 
-QWidget* emptyPlace(const QString& name)
-{
-    auto* page = new tk::ui::Page;
-    // The top bar already keeps the title off the window's edge.
-    QMargins around = page->body()->contentsMargins();
-    around.setTop(tk::ui::gap::tight());
-    page->body()->setContentsMargins(around);
-    page->body()->addWidget(new tk::ui::PageHead(name));
-    page->body()->addStretch();
-    return page;
-}
-
 } // namespace
 
 MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
@@ -126,6 +116,9 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
 
     QAction* import = tk::ui::addMenuItem(m_top->menu(), u"download"_s, tr("Import a playlist..."));
     connect(import, &QAction::triggered, this, [this] { openImport(m_music, this); });
+    QAction* backup = tk::ui::addMenuItem(m_top->menu(), u"save"_s, tr("Back up or restore..."));
+    backup->setObjectName(u"openBackup"_s);
+    connect(backup, &QAction::triggered, this, [this] { openBackup(m_music, this); });
     QAction* offline = tk::ui::addMenuItem(m_top->menu(), u"wifi-off"_s, tr("Work offline"));
     offline->setObjectName(u"workOffline"_s);
     connect(offline, &QAction::triggered, this,
@@ -207,7 +200,7 @@ QWidget* MainWindow::makePlace(int place)
     case AlbumsAndArtists:
         return new SavedPage(m_music);
     default:
-        return emptyPlace(tr(kPlaceInfos.at(static_cast<size_t>(place)).name));
+        return new RecapPage(m_music);
     }
 }
 
@@ -250,6 +243,11 @@ void MainWindow::search(const QString& words)
 
 void MainWindow::openPage(const core::Card& card)
 {
+    if (card.id.isEmpty() && card.kind == core::Kind::Artist) {
+        // Not every song says which page its artist has.
+        search(card.title);
+        return;
+    }
     const auto* open = qobject_cast<CataloguePage*>(m_pages->currentWidget());
     if (card.id.isEmpty() || (open != nullptr && open->about().id == card.id)) {
         return;

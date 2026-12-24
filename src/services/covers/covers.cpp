@@ -141,6 +141,7 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
                          m_offline ? QNetworkRequest::AlwaysCache : QNetworkRequest::PreferCache);
     QNetworkReply* reply = m_network.get(request);
+    ++m_fetching;
     connect(reply, &QNetworkReply::finished, this,
             [this, reply, address, cover, side, then, asker = QPointer(asker)] {
                 reply->deleteLater();
@@ -153,6 +154,9 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
                 }
                 if (asker != nullptr) {
                     then(image);
+                }
+                if (--m_fetching == 0) {
+                    Q_EMIT fetched();
                 }
             });
 }

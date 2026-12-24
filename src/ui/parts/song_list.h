@@ -47,6 +47,8 @@ public:
     /// Offers each song with a button that says Add, for `add`.
     void setOffer(std::function<void(const core::Song&)> add) { m_offer = std::move(add); }
 
+    /// Words for under the titles, by the songs' ids, instead of the artists.
+    void setLines(const QHash<QString, QString>& lines) { m_lines = lines; }
     /// Says on the row which songs could not be kept offline, with a way to try again.
     void setTroubleShown(bool shown) { m_troubleShown = shown; }
 
@@ -77,6 +79,7 @@ private:
     bool m_own = false;
     bool m_troubleShown = false;
     std::function<void(const core::Song&)> m_offer;
+    QHash<QString, QString> m_lines;
     QList<core::Song> m_songs;
     tk::ui::LongList* m_list;
     /// Where the row that is held would go.
