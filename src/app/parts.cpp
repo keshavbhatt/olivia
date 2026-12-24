@@ -99,6 +99,7 @@ Parts::Parts(Settings& settings)
               .engine = m_engine,
               .heard = m_heard,
               .proxies = m_proxies,
+              .supporter = m_supporter,
               .places = m_places}
 {
     m_playback.setTaste(taste());
@@ -252,6 +253,7 @@ void Parts::start()
     });
     m_engine.setOffline(m_connection.isTurnedOff());
     m_engine.start();
+    m_supporter.start(!m_connection.isTurnedOff());
     const services::Library::Session last = m_library.session();
     m_playback.restore(last.songs, last.position);
     followConnection();

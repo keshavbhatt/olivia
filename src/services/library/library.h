@@ -114,6 +114,8 @@ public:
 
     /// Forgets everything heard, and returns it for restorePlays().
     QList<Play> clearPlays();
+    /// Songs heard since the first one.
+    [[nodiscard]] int playCount() const;
     void restorePlays(const QList<Play>& plays);
 
     /// A list worth keeping for a while, such as the songs like another one. Those made before

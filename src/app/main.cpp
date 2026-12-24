@@ -12,10 +12,12 @@
 #include "ui/look.h"
 #include "ui/music.h"
 #include "ui/shell/main_window.h"
+#include "ui/support/support_sheets.h"
 
 #include <QApplication>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QDate>
 #include <QJsonObject>
 
 #include <cstdio>
@@ -108,7 +110,9 @@ int main(int argc, char* argv[])
         &instance, &core::SingleInstance::commandReceived, &window,
         [&all, &window](const QJsonObject& json) { app::run(app::Command::from(json), all, window); });
     app::installDebugHooks(window, look, all);
-    if (!command.hidden || desktop.tray() == nullptr) {
+    settings.noteStart(QDate::currentDate());
+    const bool shown = !command.hidden || desktop.tray() == nullptr;
+    if (shown) {
         window.show();
     }
     if (command.smallPlayer || command.action != app::Command::Action::None || !command.open.isEmpty()) {
@@ -116,6 +120,11 @@ int main(int argc, char* argv[])
     }
     if (settings.startsPlaying() && command.open.isEmpty() && command.action == app::Command::Action::None) {
         all.playback.player().resume();
+    }
+    const bool plain = command.open.isEmpty() && command.action == app::Command::Action::None &&
+                       !command.smallPlayer && !settings.startsPlaying();
+    if (shown && plain) {
+        ui::remindOfSupport(all, &window);
     }
     const int code = QApplication::exec();
     parts.keepSession();

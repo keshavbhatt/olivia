@@ -1,6 +1,7 @@
 #pragma once
 
 #include "services/engine/engine.h"
+#include "services/licensing/supporter.h"
 #include "services/network/proxies.h"
 #include "services/offline/heard_songs.h"
 
@@ -16,4 +17,5 @@ struct OtherParts
                                     QUrl(QStringLiteral("http://127.0.0.1:1/"))};
     olivia::services::HeardSongs heard{dir.filePath(QStringLiteral("heard"))};
     olivia::services::Proxies proxies;
+    olivia::services::Supporter supporter;
 };

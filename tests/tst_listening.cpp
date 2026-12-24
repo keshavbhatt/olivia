@@ -143,6 +143,7 @@ private Q_SLOTS:
                                                               .engine = m_others.engine,
                                                               .heard = m_others.heard,
                                                               .proxies = m_others.proxies,
+                                                              .supporter = m_others.supporter,
                                                               .places = m_places},
                                                     *m_look);
         m_window->resize(1280, 800);

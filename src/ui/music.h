@@ -16,6 +16,7 @@ class OwnFiles;
 class Playback;
 class Proxies;
 class SongLyrics;
+class Supporter;
 } // namespace olivia::services
 
 namespace olivia::ui {
@@ -37,6 +38,7 @@ struct Music
     services::Engine& engine;
     services::HeardSongs& heard;
     services::Proxies& proxies;
+    services::Supporter& supporter;
     Places& places;
 };
 

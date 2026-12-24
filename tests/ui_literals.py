@@ -11,7 +11,8 @@ import re
 import sys
 
 # look.cpp hands the app's own colour to the design system, which derives every other from it.
-ALLOWED_FILES = {"look.cpp", "dye.cpp"}
+# app_mark.cpp draws the gold star, which is the same on every record.
+ALLOWED_FILES = {"look.cpp", "dye.cpp", "app_mark.cpp"}
 # The one colour the design system has no token for: the dark scrim over a station's picture,
 # the same in both themes because the picture under it is.
 ALLOWED: set[tuple[str, str]] = set()

@@ -46,6 +46,8 @@ constexpr std::array<QStringView, 4> kVisualizers{u"mirror", u"bars", u"wave", u
 constexpr std::array<QStringView, 3> kQualities{u"best", u"medium", u"low"};
 constexpr std::array<QStringView, 3> kProxies{u"desktop", u"none", u"byHand"};
 constexpr std::array<QStringView, 3> kLikedOrders{u"latest", u"title", u"artist"};
+constexpr int kQuietDays = 14;
+constexpr int kQuietStarts = 20;
 constexpr int kUsualHeardSpace = 1000;
 
 /// The first for a name that is not among them.
@@ -445,6 +447,31 @@ void Settings::setLeavesOutToday(bool leavesOut)
     if (store(keys::kLeavesOutToday, leavesOut)) {
         Q_EMIT picksChanged();
     }
+}
+
+void Settings::noteStart(QDate today)
+{
+    if (!firstDay().isValid() || firstDay() > today) {
+        m_store.setValue(keys::kFirstDay, today.toString(Qt::ISODate));
+    }
+    m_store.setValue(keys::kStarts, m_store.value(keys::kStarts).toInt() + 1);
+}
+
+QDate Settings::firstDay() const
+{
+    return QDate::fromString(m_store.value(keys::kFirstDay).toString(), Qt::ISODate);
+}
+
+bool Settings::mayRemind(QDate today) const
+{
+    const QDate last = QDate::fromString(m_store.value(keys::kReminded).toString(), Qt::ISODate);
+    return firstDay().isValid() && firstDay().daysTo(today) >= kQuietDays &&
+           m_store.value(keys::kStarts).toInt() > kQuietStarts && last != today;
+}
+
+void Settings::noteReminded(QDate today)
+{
+    m_store.setValue(keys::kReminded, today.toString(Qt::ISODate));
 }
 
 Settings::LikedOrder Settings::likedOrder() const

@@ -120,7 +120,8 @@ private Q_SLOTS:
         m_lyrics = std::make_unique<services::SongLyrics>(m_library->store(), *m_lyricsService);
         m_window = std::make_unique<ui::MainWindow>(
             ui::Music{*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_offline, m_connection,
-                      *m_lyrics, *m_playback, m_others.engine, m_others.heard, m_others.proxies, m_places},
+                      *m_lyrics, *m_playback, m_others.engine, m_others.heard, m_others.proxies,
+                      m_others.supporter, m_places},
             *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
@@ -514,9 +515,9 @@ private Q_SLOTS:
 private:
     [[nodiscard]] ui::Music music()
     {
-        return {*m_settings,    *m_catalogue,     *m_covers, *m_library,  *m_files,
-                *m_offline,     m_connection,     *m_lyrics, *m_playback, m_others.engine,
-                m_others.heard, m_others.proxies, m_places};
+        return {*m_settings,    *m_catalogue,     *m_covers,          *m_library,  *m_files,
+                *m_offline,     m_connection,     *m_lyrics,          *m_playback, m_others.engine,
+                m_others.heard, m_others.proxies, m_others.supporter, m_places};
     }
     [[nodiscard]] Playlists& lists() { return m_library->playlists(); }
     void open(qint64 id) { m_window->openPage({.kind = core::Kind::Own, .id = QString::number(id)}); }

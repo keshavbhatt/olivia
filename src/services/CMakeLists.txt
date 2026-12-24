@@ -44,6 +44,8 @@ qt_add_library(olivia_services STATIC
     library/playlists.h
     library/store.cpp
     library/store.h
+    licensing/supporter.cpp
+    licensing/supporter.h
     logging.cpp
     logging.h
     lyrics/lyrics_service.cpp
@@ -91,6 +93,6 @@ qt_add_library(olivia_services STATIC
 )
 olivia_set_warnings(olivia_services)
 target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql
-    PRIVATE taglib::taglib)
+    PRIVATE taglib::taglib account_license)
 # libmpv is opened while the app runs, so only its headers are needed.
 target_include_directories(olivia_services SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")

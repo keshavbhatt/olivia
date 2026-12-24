@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/music.h"
+
 #include <QKeySequence>
 #include <QObject>
 
@@ -18,7 +20,7 @@ class InfoSheets : public QObject
     Q_DISABLE_COPY_MOVE(InfoSheets)
 
 public:
-    explicit InfoSheets(QWidget* window);
+    InfoSheets(const Music& music, QWidget* window);
     ~InfoSheets() override;
 
     /// Their items in the main menu; the keys work without opening it.
@@ -31,6 +33,7 @@ public:
     void openMoreApps();
 
 private:
+    Music m_music;
     QWidget* m_window;
 };
 

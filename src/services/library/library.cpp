@@ -501,6 +501,13 @@ QList<Library::Play> Library::clearPlays()
     return plays;
 }
 
+int Library::playCount() const
+{
+    QSqlQuery query = m_store.prepared(u"SELECT count(*) FROM plays"_s);
+    Store::run(query);
+    return query.next() ? query.value(0).toInt() : 0;
+}
+
 void Library::restorePlays(const QList<Play>& plays)
 {
     m_store.begin();

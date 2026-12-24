@@ -1,5 +1,6 @@
 add_subdirectory(core)
 add_subdirectory(platform)
+add_subdirectory(modules/AccountAndLicense)
 add_subdirectory(services)
 add_subdirectory(ui)
 add_subdirectory(app)

@@ -3,8 +3,12 @@
 #include "AppCatalog.h"
 #include "AppLinks.h"
 #include "core/release_notes.h"
+#include "services/licensing/supporter.h"
+#include "tk/ui/icons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
+#include "ui/parts/app_mark.h"
+#include "ui/support/support_sheets.h"
 
 #include <QAction>
 #include <QCoreApplication>
@@ -120,8 +124,9 @@ QKeySequence mainMenuKey()
     return QKeySequence(Qt::Key_F10);
 }
 
-InfoSheets::InfoSheets(QWidget* window)
+InfoSheets::InfoSheets(const Music& music, QWidget* window)
     : QObject(window)
+    , m_music(music)
     , m_window(window)
 {}
 
@@ -139,6 +144,16 @@ void InfoSheets::fillMenu(QMenu* menu)
     add(u"sparkles"_s, tr("What's new"), &InfoSheets::openWhatsNew);
     add(u"bug"_s, tr("Report a problem"), &InfoSheets::openReport);
     menu->addSeparator();
+    QAction* support = tk::ui::addMenuItem(menu, u"heart"_s, tr("Support Olivia"));
+    support->setObjectName(u"support"_s);
+    connect(support, &QAction::triggered, this, [this] { openSupport(m_music, m_window); });
+    const auto showSupporter = [this, support] {
+        const bool supporter = m_music.supporter.isSupporter();
+        support->setText(supporter ? tr("Supporter") : tr("Support Olivia"));
+        support->setIcon(tk::ui::icons::themed(supporter ? u"star"_s : u"heart"_s, tk::ui::Tone::Muted));
+    };
+    connect(&m_music.supporter, &services::Supporter::changed, support, showSupporter);
+    showSupporter();
     add(u"layout-grid"_s, tr("More apps from Ktechpit"), &InfoSheets::openMoreApps);
     add(u"info"_s, tr("About Olivia"), &InfoSheets::openAbout);
     add(u"power"_s, tr("Quit"), [] { QCoreApplication::quit(); }, kQuitKey);
@@ -150,9 +165,13 @@ void InfoSheets::openAbout()
     about.appName = QGuiApplication::applicationDisplayName();
     about.version = QCoreApplication::applicationVersion();
     about.mark = u"headphones"_s;
-    about.picture = QIcon(u":/olivia/olivia.svg"_s);
+    const bool supporter = m_music.supporter.isSupporter();
+    about.picture = appPicture(supporter);
     about.versionDetails = tk::ui::reportDetails(nameAndVersion()).join(u'\n');
     about.line = tr("Music that goes on by itself, in the colours of what you hear.");
+    if (supporter) {
+        about.line.prepend(tr("Supporter. Thank you.") + u'\n');
+    }
     about.madeBy = tr("Made by Keshav Bhatt (Ktechpit).");
     about.shortcutsKey = kShortcutsKey;
     about.links = {

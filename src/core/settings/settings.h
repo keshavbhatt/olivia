@@ -3,6 +3,7 @@
 #include "core/music/picks.h"
 
 #include <QByteArray>
+#include <QDate>
 #include <QJsonObject>
 #include <QObject>
 #include <QPoint>
@@ -175,6 +176,15 @@ public:
     void setWorksOffline(bool offline);
 
     /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
+    /// Counts a start of the app.
+    void noteStart(QDate today);
+    /// The day of the first start.
+    [[nodiscard]] QDate firstDay() const;
+    /// Whether the app may ask for support: not in the first two weeks or the first twenty starts,
+    /// whichever is later, and then once a day.
+    [[nodiscard]] bool mayRemind(QDate today) const;
+    void noteReminded(QDate today);
+
     [[nodiscard]] LikedOrder likedOrder() const;
     void setLikedOrder(LikedOrder order);
     [[nodiscard]] QString chartCountry() const;

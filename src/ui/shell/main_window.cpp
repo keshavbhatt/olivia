@@ -3,6 +3,7 @@
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/library.h"
+#include "services/licensing/supporter.h"
 #include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "services/player/player.h"
@@ -101,14 +102,16 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_now(new NowPlaying(music))
     , m_full(new FullVisualizer(music))
     , m_bar(new PlayerBar(music))
-    , m_info(new InfoSheets(this))
+    , m_info(new InfoSheets(music, this))
     , m_top(new TopBar(music))
     , m_queue(new QueueColumn(music))
 {
     setWindowTitle(QGuiApplication::applicationDisplayName());
     setMinimumSize(kLeastSize);
     resize(kStartSize);
-    m_rail->setPicture(appMark());
+    const auto showSupporter = [this] { m_rail->setPicture(appMark(m_music.supporter.isSupporter())); };
+    connect(&music.supporter, &services::Supporter::changed, this, showSupporter);
+    showSupporter();
 
     for (const PlaceInfo& info : kPlaceInfos) {
         const QString name = tr(info.name);

@@ -9,6 +9,7 @@
 #include "services/library/library.h"
 #include "services/library/listening_log.h"
 #include "services/library/loudness.h"
+#include "services/licensing/supporter.h"
 #include "services/lyrics/song_lyrics.h"
 #include "services/network/proxies.h"
 #include "services/offline/connection.h"
@@ -72,6 +73,7 @@ private:
     services::SongLoudness m_loudness;
     services::Playback m_playback;
     services::ListeningLog m_log;
+    services::Supporter m_supporter;
     ui::Places m_places;
     ui::Music m_music;
     QTimer m_keeping;

@@ -130,6 +130,8 @@ qt_add_library(olivia_ui STATIC
     settings/setting_row.h
     settings/settings_sheet.cpp
     settings/settings_sheet.h
+    support/support_sheets.cpp
+    support/support_sheets.h
     shell/backdrop.cpp
     shell/backdrop.h
     shell/full_visualizer.cpp

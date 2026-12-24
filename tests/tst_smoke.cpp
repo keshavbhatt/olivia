@@ -14,15 +14,19 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
+#include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
+#include "ui/support/support_sheets.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QNetworkAccessManager>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -56,20 +60,7 @@ private Q_SLOTS:
         m_lyricsService =
             std::make_unique<services::LyricsService>(m_network, QUrl(u"http://127.0.0.1:1/"_s));
         m_lyrics = std::make_unique<services::SongLyrics>(m_library->store(), *m_lyricsService);
-        m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
-                                                              .catalogue = m_catalogue,
-                                                              .covers = *m_covers,
-                                                              .library = *m_library,
-                                                              .files = *m_files,
-                                                              .offline = *m_offline,
-                                                              .connection = m_connection,
-                                                              .lyrics = *m_lyrics,
-                                                              .playback = *m_playback,
-                                                              .engine = m_others.engine,
-                                                              .heard = m_others.heard,
-                                                              .proxies = m_others.proxies,
-                                                              .places = m_places},
-                                                    *m_look);
+        m_window = std::make_unique<ui::MainWindow>(music(), *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
     }
@@ -93,6 +84,65 @@ private Q_SLOTS:
                 QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
             }
         }
+    }
+
+    void theReminderWaitsAndComesOnceADay()
+    {
+        core::Settings settings(m_dir.filePath(u"reminder.conf"_s));
+        const QDate first(2026, 3, 1);
+        QVERIFY(!settings.mayRemind(first));
+        for (int i = 0; i < 20; ++i) {
+            settings.noteStart(first);
+        }
+        QVERIFY(!settings.mayRemind(first.addDays(20)));
+        settings.noteStart(first.addDays(3));
+        QCOMPARE(settings.firstDay(), first);
+        QVERIFY(!settings.mayRemind(first.addDays(13)));
+        QVERIFY(settings.mayRemind(first.addDays(14)));
+        settings.noteReminded(first.addDays(14));
+        QVERIFY(!settings.mayRemind(first.addDays(14)));
+        QVERIFY(settings.mayRemind(first.addDays(15)));
+    }
+
+    void supportingOliviaPutsAStarOnIt()
+    {
+        QDesktopServices::setUrlHandler(u"https"_s, this, "onAddress");
+        services::Supporter& supporter = m_others.supporter;
+        supporter.pretend(false);
+        const ui::Music music = this->music();
+        const auto button = [this](const QString& name) {
+            return openSheet()->findChild<QPushButton*>(name);
+        };
+
+        ui::openReminder(music, m_window.get());
+        QCOMPARE(openSheet()->objectName(), u"reminderSheet"_s);
+        QCOMPARE(qApp->focusWidget(), button(u"keepFree"_s));
+        QVERIFY2(settledFaults().isEmpty(), qPrintable(settledFaults().join(u'\n')));
+        openSheet()->primaryButton()->click();
+        QTRY_COMPARE(openSheet()->objectName(), u"waitingSheet"_s);
+        QVERIFY(m_address.toString().contains(u"slug=olivia"_s));
+        QVERIFY(m_address.toString().contains(supporter.accountId()));
+        QVERIFY2(settledFaults().isEmpty(), qPrintable(settledFaults().join(u'\n')));
+
+        ui::openSupport(music, m_window.get());
+        QTRY_COMPARE(openSheet()->objectName(), u"supportSheet"_s);
+        auto* line = openSheet()->findChild<tk::ui::StatusLine*>(u"checkLine"_s);
+        button(u"checkAgain"_s)->click();
+        QTRY_COMPARE(line->state(), tk::ui::State::Warning);
+        QVERIFY(button(u"checkAgain"_s)->isEnabled());
+        QVERIFY2(settledFaults().isEmpty(), qPrintable(settledFaults().join(u'\n')));
+
+        supporter.pretend(false, services::Supporter::Answer::Yes);
+        button(u"checkAgain"_s)->click();
+        QTRY_VERIFY(supporter.isSupporter());
+        QTRY_COMPARE(openSheet()->objectName(), u"thanksSheet"_s);
+        QVERIFY2(settledFaults().isEmpty(), qPrintable(settledFaults().join(u'\n')));
+        QCOMPARE(m_window->findChild<QAction*>(u"support"_s)->text(), u"Supporter"_s);
+        openSheet()->requestClose();
+        QTRY_VERIFY(openSheet() == nullptr);
+        supporter.pretend(false);
+        QCOMPARE(m_window->findChild<QAction*>(u"support"_s)->text(), u"Support Olivia"_s);
+        QDesktopServices::unsetUrlHandler(u"https"_s);
     }
 
     void everyInfoSheetOpensAndCloses()
@@ -178,7 +228,28 @@ private Q_SLOTS:
         m_settings->setTextSize(1.0);
     }
 
+public Q_SLOTS:
+    void onAddress(const QUrl& address) { m_address = address; }
+
 private:
+    [[nodiscard]] ui::Music music()
+    {
+        return ui::Music{.settings = *m_settings,
+                         .catalogue = m_catalogue,
+                         .covers = *m_covers,
+                         .library = *m_library,
+                         .files = *m_files,
+                         .offline = *m_offline,
+                         .connection = m_connection,
+                         .lyrics = *m_lyrics,
+                         .playback = *m_playback,
+                         .engine = m_others.engine,
+                         .heard = m_others.heard,
+                         .proxies = m_others.proxies,
+                         .supporter = m_others.supporter,
+                         .places = m_places};
+    }
+
     /// What is still wrong once the page has had time to lay itself out.
     [[nodiscard]] QStringList settledFaults() const
     {
@@ -228,6 +299,7 @@ private:
     std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
     OtherParts m_others;
+    QUrl m_address;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 
