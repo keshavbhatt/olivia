@@ -566,7 +566,7 @@ int icon() { return scaled(16); }
 int iconNav() { return scaled(18); }
 int iconMedium() { return scaled(20); }
 int iconLarge() { return scaled(28); }
-int railOpen() { return scaled(232); }
+int railOpen() { return scaled(config().railWidth.value_or(232)); }
 int railFolded() { return scaled(60); }
 int sheetSmall() { return scaled(480); }
 int sheetMedium() { return scaled(560); }

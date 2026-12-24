@@ -98,7 +98,7 @@ public:
         int start = 0;
         int end = 0;
         if (QWidget* lead = m_lead.data(); lead != nullptr) {
-            const QSize s = lead->sizeHint();
+            const QSize s = lead->sizeHint().expandedTo(lead->minimumSize()).boundedTo(lead->maximumSize());
             const int inset = qobject_cast<Icon*>(lead) != nullptr ? pad : std::max(pad - scaled(4), 3);
             const int x = rtl ? m_edit->width() - inset - s.width() : inset;
             lead->setGeometry(x, (m_edit->height() - s.height()) / 2, s.width(), s.height());

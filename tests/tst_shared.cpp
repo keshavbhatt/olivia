@@ -190,6 +190,19 @@ private Q_SLOTS:
 
     void cleanupTestCase() { delete m_window; }
 
+    void aLeadingWidgetOfAFixedSizeStandsInTheMiddle()
+    {
+        QLineEdit edit;
+        auto* sample = new QToolButton;
+        sample->setFixedSize(30, 18);
+        setLeadingWidget(&edit, sample);
+        edit.resize(200, 32);
+        edit.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&edit));
+        QCOMPARE(sample->size(), QSize(30, 18));
+        QCOMPARE(sample->y(), (edit.height() - 18) / 2);
+    }
+
     void aSwitchCanStandAtTheMiddleOfItsLines()
     {
         Switch toggle(u"Keep a history"_s, u"What you opened, on this computer only."_s);
@@ -1173,6 +1186,49 @@ private Q_SLOTS:
             QVERIFY2(contrast(t.muted, box) >= 4.5, qPrintable(seen));
         }
         setTheme(Theme::Light);
+    }
+
+    void theRailCanMarkNoPlace()
+    {
+        Rail rail(u"An app"_s, u"house"_s);
+        rail.addPlace(u"house"_s, u"Home"_s);
+        rail.addPlace(u"heart"_s, u"Liked"_s);
+        rail.setCurrent(1);
+        const QSignalSpy changed(&rail, &Rail::currentChanged);
+        rail.setCurrent(-1);
+        QCOMPARE(rail.current(), -1);
+        QCOMPARE(changed.count(), 0);
+        rail.setCurrent(1);
+        QCOMPARE(rail.current(), 1);
+        QCOMPARE(changed.count(), 1);
+    }
+
+    // One picture under the whole window shows through the pages and the rail.
+    void pagesAndTheRailCanBeSeenThrough()
+    {
+        const Config before = config();
+        Config clear = before;
+        clear.seeThroughPages = true;
+        clear.railWidth = 200;
+        setConfig(clear);
+        const QColor behind(10, 200, 30);
+        const auto shows = [&behind](QWidget& part) {
+            part.resize(200, 300);
+            QImage image(part.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(behind);
+            part.render(&image, {}, {}, QWidget::DrawChildren);
+            return image.pixelColor(5, 290) == behind;
+        };
+        {
+            Page page;
+            Rail rail(u"An app"_s, u"house"_s);
+            QVERIFY(shows(page));
+            QVERIFY(shows(rail));
+            QCOMPARE(rail.width(), scaled(200));
+        }
+        setConfig(before);
+        Page page;
+        QVERIFY(!shows(page));
     }
 
     void theRailTellsOfAClickOnTheCurrentPlace()

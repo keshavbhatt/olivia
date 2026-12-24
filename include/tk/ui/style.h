@@ -74,6 +74,12 @@ struct Config
     /// colours from what it shows, such as a record's cover. The app keeps the contrast itself.
     /// `Tokens::dark` says which theme is meant. Unset: the module's own colours.
     std::function<void(Tokens&)> adjustTokens = {};
+    /// The pages and the rail leave their background to the window behind them, for an app whose
+    /// window paints one picture under all of it. The app then paints `Tokens::bg` and what is
+    /// under the rail itself, and keeps the contrast.
+    bool seeThroughPages = false;
+    /// The open rail's width at the base text size; unset: 232.
+    std::optional<int> railWidth = std::nullopt;
 };
 
 /// Sets the look up: Fusion under a thin style of our own, the palette, the style sheet, the
