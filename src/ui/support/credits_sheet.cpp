@@ -68,8 +68,15 @@ void openCredits(tk::ui::Sheet* about)
     auto* sheet = new Sheet(words("Credits"));
     sheet->setObjectName(u"creditsSheet"_s);
     sheet->setWidthPx(kWidth);
-    sheet->body()->addWidget(new Paragraph(
+    // The highlight of a row reaches past its words, which stand in line with the text above.
+    QMargins around = sheet->body()->contentsMargins();
+    around -= QMargins(pad::row(), 0, pad::row(), 0);
+    sheet->body()->setContentsMargins(around);
+    auto* said = new QHBoxLayout;
+    said->setContentsMargins(pad::row(), 0, pad::row(), 0);
+    said->addWidget(new Paragraph(
         words("Olivia is made with this software and open data. Thank you to everyone behind it.")));
+    sheet->body()->addLayout(said);
     auto* rows = new QVBoxLayout;
     rows->setSpacing(gap::tight());
     for (const Credit& credit : kCredits) {
