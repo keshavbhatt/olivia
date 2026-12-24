@@ -7,6 +7,7 @@
 #include "ui/pages/browse_page.h"
 #include "ui/shell/backdrop.h"
 
+#include <QElapsedTimer>
 #include <QWidget>
 
 #include <memory>
@@ -90,6 +91,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
+    void followDisk();
     [[nodiscard]] QWidget* makeLiked();
     [[nodiscard]] QWidget* makePlace(int place);
     void addVisit(QWidget* page);
@@ -128,6 +130,7 @@ private:
     bool m_trayThere = false;
     /// What the listener last chose; unset, a wide window shows it and a narrow one does not.
     std::optional<bool> m_queueWanted;
+    QElapsedTimer m_notWritten;
 };
 
 } // namespace olivia::ui

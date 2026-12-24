@@ -225,7 +225,7 @@ std::optional<Cuts> NotMusic::read(const QString& songId) const
 {
     QSqlQuery query = m_store.prepared(u"SELECT cuts, at FROM not_music WHERE song = ?"_s);
     query.addBindValue(songId);
-    if (!Store::run(query) || !query.next()) {
+    if (!m_store.run(query) || !query.next()) {
         return {};
     }
     const QDateTime at = QDateTime::fromSecsSinceEpoch(query.value(1).toLongLong());
@@ -242,7 +242,7 @@ void NotMusic::keep(const QString& songId, const Cuts& cuts)
     query.addBindValue(songId);
     query.addBindValue(textOf(cuts));
     query.addBindValue(QDateTime::currentSecsSinceEpoch());
-    Store::run(query);
+    m_store.run(query);
 }
 
 } // namespace olivia::services

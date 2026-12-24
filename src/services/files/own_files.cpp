@@ -83,7 +83,7 @@ OwnFiles::~OwnFiles()
 void OwnFiles::load()
 {
     QSqlQuery folders = m_store.prepared(u"SELECT id, path FROM music_folders ORDER BY id"_s);
-    if (Store::run(folders)) {
+    if (m_store.run(folders)) {
         while (folders.next()) {
             m_folders.append({.id = folders.value(0).toLongLong(), .path = folders.value(1).toString()});
         }
@@ -95,7 +95,7 @@ void OwnFiles::load()
     QSqlQuery files = m_store.prepared(u"SELECT files.path, files.folder, files.size, files.changed,"
                                        " files.album_artist, files.disc, files.track FROM files"
                                        " JOIN songs ON songs.id = files.song ORDER BY files.path"_s);
-    if (!Store::run(files)) {
+    if (!m_store.run(files)) {
         return;
     }
     for (const Song& song : known) {
@@ -143,7 +143,7 @@ bool OwnFiles::addFolder(const QString& path)
     }
     QSqlQuery query = m_store.prepared(u"INSERT INTO music_folders (path) VALUES (?)"_s);
     query.addBindValue(added);
-    if (!Store::run(query)) {
+    if (!m_store.run(query)) {
         return false;
     }
     m_folders.append({.id = query.lastInsertId().toLongLong(), .path = added});
@@ -158,10 +158,10 @@ void OwnFiles::removeFolder(qint64 id)
     m_store.begin();
     QSqlQuery query = m_store.prepared(u"DELETE FROM music_folders WHERE id = ?"_s);
     query.addBindValue(id);
-    Store::run(query);
+    m_store.run(query);
     QSqlQuery files = m_store.prepared(u"UPDATE files SET folder = 0 WHERE folder = ?"_s);
     files.addBindValue(id);
-    Store::run(files);
+    m_store.run(files);
     m_store.commit();
     m_folders.removeIf([id](const Folder& one) { return one.id == id; });
     for (File& file : m_files) {
@@ -338,7 +338,7 @@ void OwnFiles::take(const QList<FileRead>& read)
             m_files.remove(before);
             QSqlQuery gone = m_store.prepared(u"DELETE FROM files WHERE path = ?"_s);
             gone.addBindValue(before);
-            Store::run(gone);
+            m_store.run(gone);
         }
         m_store.keepSong(song, true);
         QSqlQuery query = m_store.prepared(u"INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?, ?, ?, ?)"_s);
@@ -350,7 +350,7 @@ void OwnFiles::take(const QList<FileRead>& read)
         query.addBindValue(file.albumArtist.isNull() ? u""_s : file.albumArtist);
         query.addBindValue(file.disc);
         query.addBindValue(file.track);
-        Store::run(query);
+        m_store.run(query);
         m_files.insert(one.file.path, file);
         m_paths.insert(song.id, one.file.path);
     }
@@ -365,7 +365,7 @@ void OwnFiles::setFolderOf(const QString& path, qint64 folder)
     QSqlQuery query = m_store.prepared(u"UPDATE files SET folder = ? WHERE path = ?"_s);
     query.addBindValue(folder);
     query.addBindValue(path);
-    Store::run(query);
+    m_store.run(query);
 }
 
 void OwnFiles::takeResult(const ReadResult& result)

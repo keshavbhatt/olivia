@@ -149,6 +149,7 @@ void Player::begin(const core::Song& song)
     m_moving.invalidate();
     m_sound.reset();
     m_attempt = Attempt::First;
+    m_brokeAt.reset();
     m_liveTries = 0;
     m_resumeAt = 0ms;
     m_position = 0ms;
@@ -233,6 +234,8 @@ void Player::onLoaded(const Deck* deck)
 void Player::onWaiting(bool waiting)
 {
     if (waiting && m_state == State::Playing) {
+        // The time left is not running down now.
+        m_untilChange.stop();
         setState(State::Waiting);
     } else if (!waiting && m_state == State::Waiting) {
         setState(State::Playing);
@@ -301,8 +304,9 @@ void Player::onEnded(const Deck* deck, bool broken)
         dropNext();
         const core::Song next = *std::exchange(m_next, std::nullopt);
         begin(next);
-        look();
+        // The queue goes on first: looking may fail at once.
         Q_EMIT nextStarted();
+        look();
     } else {
         m_resumeAt = 0ms;
         setState(State::Stopped);
@@ -318,7 +322,9 @@ void Player::onBroken()
         // It played: go on from there, with every remedy open again.
         qCInfo(lcPlayer) << m_song.id << "broke off at" << m_position.count() << "ms";
         m_resumeAt = m_position;
-        m_attempt = Attempt::First;
+        const bool sameSpot = m_brokeAt && std::chrono::abs(*m_brokeAt - m_position) < kNear;
+        m_attempt = sameSpot ? Attempt::NewAddress : Attempt::First;
+        m_brokeAt = m_position;
     }
     setState(State::Starting);
     const qint64 untilReady =
@@ -526,7 +532,7 @@ void Player::pause()
     deck().setPaused(true);
     if (m_state == State::Playing || m_state == State::Waiting) {
         setState(State::Paused);
-    } else if (m_state == State::Starting) {
+    } else if (m_state == State::Starting || m_state == State::Failed) {
         Q_EMIT stateChanged();
     }
 }
@@ -542,6 +548,7 @@ void Player::resume()
         Q_EMIT stateChanged();
     } else if (m_state == State::Failed || (m_state == State::Stopped && !m_song.id.isEmpty())) {
         m_attempt = Attempt::First;
+        m_brokeAt.reset();
         m_liveTries = 0;
         m_position = m_resumeAt;
         look();

@@ -40,6 +40,8 @@ qt_add_library(olivia_services STATIC
     library/loudness.h
     library/playlist_import.cpp
     library/playlist_import.h
+    library/kept_queue.cpp
+    library/kept_queue.h
     library/playlists.cpp
     library/playlists.h
     library/store.cpp

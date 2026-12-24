@@ -154,16 +154,16 @@ bool Store::run(const QString& statement) const
     if (query.exec(statement)) {
         return true;
     }
-    qCWarning(lcLibrary) << "refused:" << query.lastError().text();
+    tellRefused(query.lastError());
     return false;
 }
 
-bool Store::run(QSqlQuery& query)
+bool Store::run(QSqlQuery& query) const
 {
     if (query.exec()) {
         return true;
     }
-    qCWarning(lcLibrary) << "refused:" << query.lastError().text();
+    tellRefused(query.lastError());
     return false;
 }
 
@@ -180,10 +180,23 @@ void Store::begin()
     m_store.transaction();
 }
 
-void Store::commit()
+bool Store::commit()
 {
-    if (!m_store.commit()) {
-        m_store.rollback();
+    if (m_store.commit()) {
+        return true;
+    }
+    tellRefused(m_store.lastError());
+    m_store.rollback();
+    return false;
+}
+
+void Store::tellRefused(const QSqlError& error) const
+{
+    qCWarning(lcLibrary) << "refused:" << error.text();
+    // SQLite's numbers for a file it may not or cannot write.
+    static const QStringList kNotWritten{u"8"_s, u"10"_s, u"13"_s, u"778"_s, u"1034"_s};
+    if (m_refused && kNotWritten.contains(error.nativeErrorCode())) {
+        m_refused();
     }
 }
 
@@ -194,6 +207,11 @@ void Store::keepSong(const Song& song, bool anew)
         emptied.addBindValue(song.id);
         run(emptied);
     }
+    keepSongs({song});
+}
+
+void Store::keepSongs(const QList<Song>& songs)
+{
     // A list may come without the album or the length.
     QSqlQuery query =
         prepared(u"INSERT INTO songs VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = "
@@ -204,15 +222,17 @@ void Store::keepSong(const Song& song, bool anew)
                  " cover = iif(excluded.cover = '', cover, excluded.cover), explicit = excluded.explicit"_s);
     // A null string would be NULL, which the columns do not take.
     const auto text = [](const QString& value) { return value.isNull() ? u""_s : value; };
-    query.addBindValue(song.id);
-    query.addBindValue(text(song.title));
-    query.addBindValue(written(song.artists));
-    query.addBindValue(text(song.album.name));
-    query.addBindValue(text(song.album.id));
-    query.addBindValue(static_cast<qint64>(song.length.count()));
-    query.addBindValue(text(song.cover.toString(QUrl::FullyEncoded)));
-    query.addBindValue(song.explicitWords ? 1 : 0);
-    run(query);
+    for (const Song& song : songs) {
+        query.addBindValue(song.id);
+        query.addBindValue(text(song.title));
+        query.addBindValue(written(song.artists));
+        query.addBindValue(text(song.album.name));
+        query.addBindValue(text(song.album.id));
+        query.addBindValue(static_cast<qint64>(song.length.count()));
+        query.addBindValue(text(song.cover.toString(QUrl::FullyEncoded)));
+        query.addBindValue(song.explicitWords ? 1 : 0);
+        run(query);
+    }
 }
 
 QList<Song> Store::songsOf(QSqlQuery& query) const

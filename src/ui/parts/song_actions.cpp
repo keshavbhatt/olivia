@@ -47,7 +47,7 @@ LikeButton::LikeButton(const Music& music, const core::Song& song, QToolButton* 
     button->setObjectName(u"likeButton"_s);
     connect(button, &QToolButton::clicked, this, &LikeButton::toggleLike);
     connect(&music.library, &services::Library::likedChanged, this, [this](const QString& songId) {
-        if (songId == m_song.id) {
+        if (songId.isEmpty() || songId == m_song.id) {
             refresh();
         }
     });

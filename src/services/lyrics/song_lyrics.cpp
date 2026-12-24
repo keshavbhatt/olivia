@@ -97,7 +97,7 @@ bool SongLyrics::read(const QString& song)
 {
     QSqlQuery query = m_store.prepared(u"SELECT kind, words, at, chosen FROM lyrics WHERE song = ?"_s);
     query.addBindValue(song);
-    if (!Store::run(query) || !query.next()) {
+    if (!m_store.run(query) || !query.next()) {
         return false;
     }
     const int kind = query.value(0).toInt();
@@ -126,7 +126,7 @@ void SongLyrics::keep(const core::Song& song, const core::Lyrics& lyrics, bool c
     query.addBindValue(lyrics.isEmpty() ? u""_s : lyrics.text());
     query.addBindValue(QDateTime::currentSecsSinceEpoch());
     query.addBindValue(chosen);
-    Store::run(query);
+    m_store.run(query);
     m_store.commit();
 }
 

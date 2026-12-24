@@ -147,18 +147,23 @@ void SoundFinder::find(const QString& songId)
     }
     m_wanted = songId;
     if (!m_running.isEmpty() && m_running != songId) {
-        if (m_running == m_lastRunning) {
-            m_last = m_running;
-        }
-        stopRun();
+        giveWay();
     }
     next();
+}
+
+void SoundFinder::giveWay()
+{
+    if (m_running == m_lastRunning) {
+        m_last = m_running;
+    }
+    stopRun();
 }
 
 void SoundFinder::stopFinding()
 {
     if (!m_wanted.isEmpty() && m_running == m_wanted) {
-        stopRun();
+        giveWay();
     }
     m_wanted.clear();
     next();
@@ -307,6 +312,7 @@ void SoundFinder::stopRun()
 void SoundFinder::onEnded(bool ok)
 {
     const QString songId = std::exchange(m_running, {});
+    m_lastRunning.clear();
     QProcess* process = std::exchange(m_process, nullptr);
     process->deleteLater();
     const std::optional<Sound> sound =

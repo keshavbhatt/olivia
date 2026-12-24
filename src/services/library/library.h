@@ -4,6 +4,7 @@
 #include "core/music/queue.h"
 #include "core/music/recap.h"
 #include "core/music/song.h"
+#include "services/library/kept_queue.h"
 #include "services/library/playlists.h"
 #include "services/library/store.h"
 
@@ -127,9 +128,12 @@ public:
     [[nodiscard]] Session session() const;
 
 Q_SIGNALS:
+    /// Without an id any of them may have changed.
     void likedChanged(const QString& songId, bool liked);
     void goneChanged(const QString& songId);
     void likedPageChanged(const QString& pageId, bool liked);
+    /// What was changed is not written to the disk.
+    void notWritten();
     void played();
     /// What may be learned from is another now.
     void tasteChanged();
@@ -143,6 +147,7 @@ private:
 
     Store m_store;
     Playlists m_playlists;
+    KeptQueue m_queue;
     QSet<QString> m_liked;
     QSet<QString> m_gone;
     QSet<QString> m_notForMe;

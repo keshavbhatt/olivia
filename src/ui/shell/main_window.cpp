@@ -53,6 +53,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <array>
@@ -115,6 +116,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     };
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, fitLeast);
     fitLeast();
+    followDisk();
     resize(kStartSize);
     const auto showSupporter = [this] { m_rail->setPicture(appMark(m_music.supporter.isSupporter())); };
     connect(&music.supporter, &services::Supporter::changed, this, showSupporter);
@@ -281,6 +283,28 @@ void MainWindow::openPlace(int place)
 int MainWindow::place() const
 {
     return m_pages->currentIndex();
+}
+
+void MainWindow::followDisk()
+{
+    // One message for a whole row of changes.
+    connect(&m_music.library, &services::Library::notWritten, this, [this] {
+        constexpr qint64 kAgainAfter = 60000;
+        if (!m_notWritten.isValid() || m_notWritten.elapsed() > kAgainAfter) {
+            m_notWritten.start();
+            tk::ui::showToast(this,
+                              tr("Olivia cannot write its library: what you change now is lost when it "
+                                 "closes. Is the disk full?"),
+                              {}, {}, tk::ui::State::Error);
+        }
+    });
+    if (!m_music.library.isKept()) {
+        QTimer::singleShot(0, this, [this] {
+            tk::ui::showToast(
+                this, tr("Your library does not open: what you change now is lost when Olivia closes."), {},
+                {}, tk::ui::State::Error);
+        });
+    }
 }
 
 void MainWindow::openLink(const services::Link& link)

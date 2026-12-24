@@ -145,6 +145,54 @@ private Q_SLOTS:
         QCOMPARE(m_playback->secondsToNext(), 0);
     }
 
+    void aPauseStopsTheCountdown()
+    {
+        m_playback->setSecondsShown(1);
+        m_sounds->failing = {u"b"_s};
+        m_playback->play({song(u"b"_s), song(u"c"_s)}, 0);
+        QCOMPARE(m_playback->secondsToNext(), 1);
+        m_player->pause();
+        QCOMPARE(m_playback->secondsToNext(), 0);
+        QTest::qWait(1300);
+        QCOMPARE(m_player->song().id, u"b"_s);
+        QCOMPARE(m_player->state(), Player::State::Failed);
+    }
+
+    void aLastSongThatIsGoneEndsTheMusic()
+    {
+        m_playback->setGoesOn(false);
+        m_playback->setSecondsShown(1);
+        m_sounds->failing = {u"b"_s};
+        m_playback->play({song(u"short"_s), song(u"b"_s)}, 0);
+        QTRY_COMPARE(m_player->song().id, u"b"_s);
+        QTRY_COMPARE(m_player->state(), Player::State::Failed);
+        QCOMPARE(m_playback->queue().current()->id, u"b"_s);
+        QCOMPARE(m_playback->secondsToNext(), 0);
+    }
+
+    void latePicksDoNotInterruptASongHeardAgain()
+    {
+        m_playback->play(song(u"short"_s));
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_COMPARE(m_player->state(), Player::State::Stopped);
+        m_sounds->sounds[u"short"_s].url = m_server->address(u"/a"_s);
+        m_player->resume();
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        m_catalogue->answer(0, {.songs = {song(u"b"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"b"_s});
+        QCOMPARE(m_player->song().id, u"short"_s);
+    }
+
+    void aStationTakesNoPicksOfTheSongBefore()
+    {
+        m_playback->play(song(u"a"_s));
+        m_playback->play(song(u"radio:fip"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s)}});
+        QTest::qWait(20);
+        QVERIFY(m_playback->queue().coming().isEmpty());
+        QVERIFY(!m_playback->isPicking());
+    }
+
     void otherPicksReplaceTheFirstOnes()
     {
         m_playback->play(song(u"a"_s));

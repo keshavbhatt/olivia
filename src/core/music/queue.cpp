@@ -1,5 +1,6 @@
 #include "core/music/queue.h"
 
+#include <QMultiHash>
 #include <QRandomGenerator>
 
 #include <algorithm>
@@ -52,13 +53,25 @@ void Queue::setShuffled(bool shuffled)
         mix();
         return;
     }
+    QMultiHash<QString, Song> left;
+    for (const Song& song : std::as_const(m_list)) {
+        left.insert(song.id, song);
+    }
     QList<Song> ordered;
     for (const Song& song : std::as_const(m_ordered)) {
-        if (m_list.removeOne(song)) {
-            ordered.append(song);
+        if (const auto here = left.find(song.id); here != left.end()) {
+            ordered.append(*here);
+            left.erase(here);
         }
     }
-    m_list = ordered + m_list;
+    // Those that came after it was mixed, in the order they stand in.
+    for (const Song& song : std::as_const(m_list)) {
+        if (const auto here = left.find(song.id); here != left.end()) {
+            ordered.append(*here);
+            left.erase(here);
+        }
+    }
+    m_list = ordered;
     m_ordered.clear();
 }
 

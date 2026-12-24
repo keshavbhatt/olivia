@@ -114,6 +114,15 @@ private Q_SLOTS:
         QTRY_VERIFY(m_offline->isKept(u"a"_s));
     }
 
+    void aSongLookedForToBeHeardDoesNotHoldUpTheOthers()
+    {
+        offer(u"b"_s, "two");
+        m_offline->keep({song(u"a"_s), song(u"b"_s)}, u"Two"_s);
+        Q_EMIT m_sounds->failed(u"a"_s, services::SoundError::Unavailable);
+        QTRY_VERIFY(m_offline->isKept(u"b"_s));
+        QCOMPARE(m_offline->state(u"a"_s), State::Failed);
+    }
+
     void withoutInternetItWaits()
     {
         m_offline->keep({song(u"a"_s)}, u"One"_s);

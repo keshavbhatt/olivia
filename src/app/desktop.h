@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/song.h"
 #include "platform/media_controls.h"
 #include "platform/notifier.h"
 #include "ui/music.h"
@@ -63,6 +64,8 @@ private:
     int m_track = 0;
     QString m_song;
     QString m_told;
+    /// The song of the message that is shown.
+    core::Song m_shown;
     QString m_picture;
     /// Where the song was, and for how long that is.
     std::chrono::milliseconds m_at{0};

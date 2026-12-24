@@ -49,6 +49,8 @@ private:
     void next();
     void run(const QString& songId);
     void stopRun();
+    /// Stops what runs; what somebody else still waits for is looked for again later.
+    void giveWay();
     void onEnded(bool ok);
     void onFailed(const QString& songId, SoundError error);
     [[nodiscard]] QStringList arguments(const QString& songId) const;

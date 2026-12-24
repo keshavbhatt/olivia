@@ -197,6 +197,7 @@ void Desktop::tell()
     if (!m_music.settings.tellsSongs() || !player.isGoing() || song.id != m_told || isInFront()) {
         return;
     }
+    m_shown = song;
     const bool liked = m_music.library.isLiked(song.id);
     QList<std::pair<QString, QString>> buttons{{kLike, liked ? tr("Unlike") : tr("Like")}};
     if (!player.isLive()) {
@@ -210,11 +211,13 @@ void Desktop::tell()
 
 void Desktop::onButton(const QString& button)
 {
-    const core::Song& song = m_music.playback.player().song();
+    // The next song may have begun since the message came.
     if (button == kLike) {
-        m_music.library.setLiked(song, !m_music.library.isLiked(song.id));
+        m_music.library.setLiked(m_shown, !m_music.library.isLiked(m_shown.id));
     } else if (button == kSkip) {
-        m_music.playback.next();
+        if (m_music.playback.player().song().id == m_shown.id) {
+            m_music.playback.next();
+        }
     } else {
         m_window.bringForward();
     }

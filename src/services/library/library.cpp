@@ -44,7 +44,9 @@ Library::Library(const QString& file, QObject* parent)
     : QObject(parent)
     , m_store(file)
     , m_playlists(m_store, QFileInfo(file).dir().filePath(u"pictures"_s))
+    , m_queue(m_store)
 {
+    m_store.onRefused([this] { Q_EMIT notWritten(); });
     m_liked = idsIn(u"likes"_s, u"song"_s);
     m_gone = idsIn(u"gone_songs"_s, u"song"_s);
     m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
@@ -475,11 +477,11 @@ void Library::readAnew()
     m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
     readArtistsNotForMe();
     m_likedArtists.reset();
-    for (const QString& id : m_liked - before) {
-        Q_EMIT likedChanged(id, true);
+    if (m_liked != before) {
+        Q_EMIT likedChanged({}, true);
     }
-    for (const QString& id : m_likedPages - pages) {
-        Q_EMIT likedPageChanged(id, true);
+    if (m_likedPages != pages) {
+        Q_EMIT likedPageChanged({}, true);
     }
     Q_EMIT played();
 }
@@ -504,7 +506,7 @@ QList<Library::Play> Library::clearPlays()
 int Library::playCount() const
 {
     QSqlQuery query = m_store.prepared(u"SELECT count(*) FROM plays"_s);
-    Store::run(query);
+    m_store.run(query);
     return query.next() ? query.value(0).toInt() : 0;
 }
 
@@ -570,48 +572,33 @@ QString Library::state(const QString& name) const
 void Library::keepSession(const Session& session)
 {
     m_store.begin();
-    m_store.run(u"DELETE FROM queue"_s);
-    const auto keep = [this](const QString& part, const QList<Song>& songs) {
-        for (qsizetype place = 0; place < songs.size(); ++place) {
-            m_store.keepSong(songs.at(place));
-            QSqlQuery query = m_store.prepared(u"INSERT INTO queue VALUES (?, ?, ?)"_s);
-            query.addBindValue(part);
-            query.addBindValue(place);
-            query.addBindValue(songs.at(place).id);
-            m_store.run(query);
-        }
-    };
     const auto one = [](const std::optional<Song>& song) {
         return song ? QList<Song>{*song} : QList<Song>();
     };
-    keep(u"current"_s, one(session.songs.current));
-    keep(u"chosen"_s, one(session.songs.chosen));
-    keep(u"queued"_s, session.songs.queued);
-    keep(u"list"_s, session.songs.list);
-    keep(u"picked"_s, session.songs.picked);
+    m_queue.keep(u"current"_s, one(session.songs.current));
+    m_queue.keep(u"chosen"_s, one(session.songs.chosen));
+    m_queue.keep(u"queued"_s, session.songs.queued);
+    m_queue.keep(u"list"_s, session.songs.list);
+    m_queue.keep(u"picked"_s, session.songs.picked);
     keepState(kPosition, QString::number(session.position.count()));
     keepState(kListName, session.songs.listName);
-    m_store.commit();
+    if (!m_store.commit()) {
+        m_queue.forget();
+    }
 }
 
 Library::Session Library::session() const
 {
-    const auto part = [this](const QString& name) {
-        QSqlQuery query = m_store.prepared(
-            u"SELECT songs.* FROM queue JOIN songs ON songs.id = song WHERE part = ? ORDER BY place"_s);
-        query.addBindValue(name);
-        return m_store.songsOf(query);
-    };
-    const auto one = [&part](const QString& name) {
-        const QList<Song> songs = part(name);
+    const auto one = [this](const QString& name) {
+        const QList<Song> songs = m_queue.songs(name);
         return songs.isEmpty() ? std::nullopt : std::optional(songs.first());
     };
     Session session;
     session.songs = {.current = one(u"current"_s),
                      .chosen = one(u"chosen"_s),
-                     .queued = part(u"queued"_s),
-                     .list = part(u"list"_s),
-                     .picked = part(u"picked"_s),
+                     .queued = m_queue.songs(u"queued"_s),
+                     .list = m_queue.songs(u"list"_s),
+                     .picked = m_queue.songs(u"picked"_s),
                      .listName = state(kListName)};
     session.position = std::chrono::milliseconds(qMax(0LL, state(kPosition).toLongLong()));
     return session;

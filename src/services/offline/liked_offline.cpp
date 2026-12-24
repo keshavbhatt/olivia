@@ -25,7 +25,7 @@ LikedOffline::LikedOffline(Library& library, OfflineSongs& offline, QObject* par
             return;
         }
         if (liked) {
-            m_offline.keep(m_library.song(songId), batchName());
+            m_offline.keep(songId.isEmpty() ? m_library.liked() : m_library.song(songId), batchName());
         } else if (m_offline.nameOf(songId) == batchName()) {
             m_offline.remove({songId});
         }

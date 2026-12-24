@@ -58,6 +58,11 @@ void Playback::play(const QList<Song>& list, qsizetype from, const QString& name
 
 void Playback::start()
 {
+    if (std::exchange(m_picking, false)) {
+        // Those were for what played before.
+        ++m_asked;
+        m_pickedFrom.clear();
+    }
     m_waiting = false;
     stopCounting();
     m_player.play(*m_queue.current());
@@ -111,6 +116,8 @@ void Playback::next()
 {
     if (m_queue.next()) {
         start();
+    } else {
+        stopCounting();
     }
 }
 
@@ -283,6 +290,10 @@ void Playback::onState()
 
 void Playback::onFailed()
 {
+    if (m_player.wantsPause()) {
+        stopCounting();
+        return;
+    }
     // What is wrong with one song leaves the next one; what is wrong with all of them does not.
     const bool onlyThis =
         m_player.error() == SoundError::Unavailable || m_player.error() == SoundError::NotThere ||
@@ -328,6 +339,7 @@ void Playback::pickAgain()
 
 void Playback::refresh()
 {
+    findPicks();
     const QList<Song> coming = m_queue.coming();
     const std::optional<Song> follows = coming.isEmpty() ? std::nullopt : std::optional(coming.first());
     const bool live = m_queue.current() && core::isRadio(m_queue.current()->id);
@@ -343,7 +355,6 @@ void Playback::refresh()
         ahead.insert(qMin(1, ahead.size()), m_hinted);
     }
     m_prepare(ahead);
-    findPicks();
     Q_EMIT queueChanged();
 }
 
@@ -437,7 +448,8 @@ void Playback::onPicks(const SongPage& page)
     if (m_queue.coming().isEmpty()) {
         fillIn();
     }
-    if (std::exchange(m_waiting, false) && m_queue.next()) {
+    const bool waits = std::exchange(m_waiting, false) && m_player.state() == Player::State::Stopped;
+    if (waits && m_queue.next()) {
         start();
     } else {
         refresh();

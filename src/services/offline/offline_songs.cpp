@@ -54,11 +54,13 @@ OfflineSongs::OfflineSongs(Store& store, SoundSource& sounds, std::function<void
     connect(&sounds, &SoundSource::prepared, this, onKnown);
     // The listener may have started the same song meanwhile.
     connect(&sounds, &SoundSource::found, this, [onKnown](const Sound& sound) { onKnown(sound.songId); });
-    connect(&sounds, &SoundSource::notPrepared, this, [this](const QString& songId, SoundError error) {
+    const auto onNotKnown = [this](const QString& songId, SoundError error) {
         if (songId == m_current && m_reply == nullptr) {
             fail(error);
         }
-    });
+    };
+    connect(&sounds, &SoundSource::notPrepared, this, onNotKnown);
+    connect(&sounds, &SoundSource::failed, this, onNotKnown);
     load();
     QTimer::singleShot(0, this, &OfflineSongs::next);
 }
@@ -71,7 +73,7 @@ OfflineSongs::~OfflineSongs()
 void OfflineSongs::load()
 {
     QSqlQuery query = m_store.prepared(u"SELECT song, state, name, place, bytes FROM offline"_s);
-    if (!Store::run(query)) {
+    if (!m_store.run(query)) {
         return;
     }
     while (query.next()) {
@@ -110,7 +112,7 @@ void OfflineSongs::write(const QString& songId, const Entry& entry)
     query.addBindValue(entry.name.isNull() ? u""_s : entry.name);
     query.addBindValue(entry.place);
     query.addBindValue(entry.bytes);
-    Store::run(query);
+    m_store.run(query);
 }
 
 void OfflineSongs::keep(const QList<Song>& songs, const QString& name)
@@ -142,7 +144,7 @@ void OfflineSongs::remove(const QStringList& songIds)
         }
         QSqlQuery query = m_store.prepared(u"DELETE FROM offline WHERE song = ?"_s);
         query.addBindValue(id);
-        Store::run(query);
+        m_store.run(query);
         for (const bool whole : {true, false}) {
             QFile::remove(fileOf(id, whole));
         }

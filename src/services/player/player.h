@@ -104,6 +104,8 @@ public:
     [[nodiscard]] State state() const { return m_state; }
     /// It plays, or will as soon as it can: what a press on Pause would end.
     [[nodiscard]] bool isGoing() const;
+    /// The listener paused, also while there is nothing to be heard.
+    [[nodiscard]] bool wantsPause() const { return m_wantsPause; }
     [[nodiscard]] SoundError error() const { return m_error; }
     /// A station: it has no length and no place to go back to, so a pause stops it.
     [[nodiscard]] bool isLive() const { return core::isRadio(m_song.id); }
@@ -190,6 +192,8 @@ private:
     std::optional<core::Song> m_next;
     std::optional<Sound> m_sound;
     Attempt m_attempt = Attempt::First;
+    /// Where the sound broke off last.
+    std::optional<std::chrono::milliseconds> m_brokeAt;
     int m_liveTries = 0;
     QTimer m_untilReady;
     QTimer m_untilNextReady;

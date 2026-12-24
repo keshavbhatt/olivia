@@ -47,7 +47,7 @@ QList<Playlists::Playlist> Playlists::read(const QString& where, qint64 id) cons
     if (id != 0) {
         query.addBindValue(id);
     }
-    Store::run(query);
+    m_store.run(query);
     while (query.next()) {
         found.append({.id = query.value(0).toLongLong(),
                       .name = query.value(1).toString(),
@@ -77,7 +77,7 @@ QList<Playlists::Folder> Playlists::folders() const
     QList<Folder> found;
     QSqlQuery query = m_store.prepared(u"SELECT id, name, (SELECT count(*) FROM playlists WHERE folder ="
                                        " folders.id) FROM folders ORDER BY name COLLATE NOCASE"_s);
-    Store::run(query);
+    m_store.run(query);
     while (query.next()) {
         found.append({.id = query.value(0).toLongLong(),
                       .name = query.value(1).toString(),
@@ -108,7 +108,7 @@ QSet<qint64> Playlists::with(const QString& songId) const
     QSet<qint64> found;
     QSqlQuery query = m_store.prepared(u"SELECT playlist FROM playlist_songs WHERE song = ?"_s);
     query.addBindValue(songId);
-    Store::run(query);
+    m_store.run(query);
     while (query.next()) {
         found.insert(query.value(0).toLongLong());
     }
@@ -127,7 +127,7 @@ qint64 Playlists::add(const Playlist& playlist, const QList<Song>& songs)
     query.addBindValue(text(playlist.picture.toString(QUrl::FullyEncoded)));
     query.addBindValue(text(playlist.link));
     query.addBindValue(playlist.imported ? 1 : 0);
-    Store::run(query);
+    m_store.run(query);
     const qint64 id = query.lastInsertId().toLongLong();
     writeSongs(id, songs);
     m_store.commit();
@@ -148,7 +148,7 @@ void Playlists::change(const Playlist& playlist)
     query.addBindValue(playlist.pinned ? 1 : 0);
     query.addBindValue(text(playlist.picture.toString(QUrl::FullyEncoded)));
     query.addBindValue(playlist.id);
-    Store::run(query);
+    m_store.run(query);
     if (before->picture != playlist.picture) {
         forgetPicture(before->picture);
     }
@@ -166,7 +166,7 @@ void Playlists::remove(qint64 id)
          {u"DELETE FROM playlist_songs WHERE playlist = ?"_s, u"DELETE FROM playlists WHERE id = ?"_s}) {
         QSqlQuery query = m_store.prepared(statement);
         query.addBindValue(id);
-        Store::run(query);
+        m_store.run(query);
     }
     m_store.commit();
     forgetPicture(gone->picture);
@@ -177,14 +177,14 @@ void Playlists::writeSongs(qint64 id, const QList<Song>& songs)
 {
     QSqlQuery old = m_store.prepared(u"DELETE FROM playlist_songs WHERE playlist = ?"_s);
     old.addBindValue(id);
-    Store::run(old);
+    m_store.run(old);
     for (qsizetype place = 0; place < songs.size(); ++place) {
         m_store.keepSong(songs.at(place));
         QSqlQuery query = m_store.prepared(u"INSERT OR IGNORE INTO playlist_songs VALUES (?, ?, ?)"_s);
         query.addBindValue(id);
         query.addBindValue(place);
         query.addBindValue(songs.at(place).id);
-        Store::run(query);
+        m_store.run(query);
     }
 }
 
@@ -227,7 +227,7 @@ qint64 Playlists::addFolder(const QString& name)
     }
     QSqlQuery query = m_store.prepared(u"INSERT INTO folders (name) VALUES (?)"_s);
     query.addBindValue(text(name));
-    Store::run(query);
+    m_store.run(query);
     const qint64 id = query.lastInsertId().toLongLong();
     Q_EMIT changed();
     return id;
@@ -238,7 +238,7 @@ void Playlists::renameFolder(qint64 id, const QString& name)
     QSqlQuery query = m_store.prepared(u"UPDATE folders SET name = ? WHERE id = ?"_s);
     query.addBindValue(text(name));
     query.addBindValue(id);
-    Store::run(query);
+    m_store.run(query);
     Q_EMIT changed();
 }
 
@@ -249,7 +249,7 @@ void Playlists::removeFolder(qint64 id)
          {u"UPDATE playlists SET folder = 0 WHERE folder = ?"_s, u"DELETE FROM folders WHERE id = ?"_s}) {
         QSqlQuery query = m_store.prepared(statement);
         query.addBindValue(id);
-        Store::run(query);
+        m_store.run(query);
     }
     m_store.commit();
     Q_EMIT changed();

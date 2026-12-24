@@ -48,6 +48,9 @@ void OwnSounds::stopFinding()
 void OwnSounds::forget(const QString& songId)
 {
     if (core::isOnline(songId)) {
+        if (m_heard != nullptr) {
+            m_heard->discard(songId);
+        }
         m_others.forget(songId);
     }
 }

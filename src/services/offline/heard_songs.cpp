@@ -71,6 +71,13 @@ void HeardSongs::take(const QString& place, bool whole)
     tidy();
 }
 
+void HeardSongs::discard(const QString& songId)
+{
+    if (QFile::remove(fileOf(songId) + kWhole)) {
+        tidy();
+    }
+}
+
 void HeardSongs::empty()
 {
     QDir(m_folder).removeRecursively();

@@ -31,6 +31,8 @@ public:
     void take(const QString& place, bool whole);
 
     [[nodiscard]] qint64 bytes() const { return m_bytes; }
+    /// The song's file cannot be played.
+    void discard(const QString& songId);
     void empty();
 
 Q_SIGNALS:

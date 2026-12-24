@@ -26,7 +26,7 @@ public:
     [[nodiscard]] std::optional<Sound> known(const QString& songId) const override;
 
     /// Songs heard before are heard from there again.
-    void setHeard(const HeardSongs* heard) { m_heard = heard; }
+    void setHeard(HeardSongs* heard) { m_heard = heard; }
     /// While it is off, only what is on this computer is heard.
     void setOthersOff(bool off) { m_othersOff = off; }
 
@@ -35,7 +35,7 @@ private:
 
     const OwnFiles& m_files;
     const OfflineSongs& m_offline;
-    const HeardSongs* m_heard = nullptr;
+    HeardSongs* m_heard = nullptr;
     bool m_othersOff = false;
     SoundSource& m_others;
 };

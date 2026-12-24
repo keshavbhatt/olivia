@@ -33,7 +33,7 @@ QJsonArray rowsOf(const Store& store, const QString& what, int columns)
 {
     QJsonArray rows;
     QSqlQuery query = store.prepared(what);
-    if (!Store::run(query)) {
+    if (!store.run(query)) {
         return rows;
     }
     while (query.next()) {
@@ -142,7 +142,7 @@ qsizetype Backup::addRows(const QString& table, const QJsonArray& rows, int colu
         for (const QJsonValue& cell : row) {
             query.addBindValue(cell.isDouble() ? QVariant(cell.toInteger()) : cell.toVariant());
         }
-        if (Store::run(query)) {
+        if (m_library.store().run(query)) {
             added += query.numRowsAffected();
         }
     }
@@ -166,7 +166,7 @@ qsizetype Backup::addPlays(const QJsonArray& rows) const
         query.bindValue(3, row.at(0).toString());
         query.bindValue(4, row.at(0).toString());
         query.bindValue(5, row.at(1).toInteger());
-        if (Store::run(query)) {
+        if (m_library.store().run(query)) {
             added += query.numRowsAffected();
         }
     }
@@ -253,7 +253,9 @@ Backup::Added Backup::restore(const QString& file)
     others += addRows(u"artists_not_for_me"_s, from.value("artists_not_for_me"_L1).toArray(), 4);
     others += addRows(u"liked_pages"_s, from.value("liked_pages"_L1).toArray(), 6);
     added.plays = addPlays(from.value("plays"_L1).toArray());
-    m_library.store().commit();
+    if (!m_library.store().commit()) {
+        return {.problem = tr("Olivia could not write its library. Is the disk full?")};
+    }
     m_library.readAnew();
     added.playlists = addPlaylists(from);
     const bool fetches = addOffline(from.value("offline"_L1).toArray());

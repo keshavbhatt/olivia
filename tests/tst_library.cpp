@@ -126,6 +126,40 @@ private Q_SLOTS:
         QVERIFY(library.likedPages(olivia::core::Kind::Artist).isEmpty());
     }
 
+    void theKeptQueueFollowsEveryChange()
+    {
+        Library library(m_file);
+        const auto check = [&](const QList<Song>& list) {
+            library.keepSession({.songs = {.current = song(u"now"_s), .list = list}, .position = 1s});
+            QCOMPARE(ids(library.session().songs.list), ids(list));
+            QCOMPARE(ids(Library(m_file).session().songs.list), ids(list));
+        };
+        const QList<Song> four{song(u"a"_s), song(u"b"_s), song(u"a"_s), song(u"c"_s)};
+        check(four);
+        check(four);
+        check(four.sliced(1));
+        check(four.sliced(1) + QList{song(u"d"_s), song(u"e"_s)});
+        check(four.sliced(3) + QList{song(u"d"_s), song(u"e"_s)});
+        check({song(u"e"_s), song(u"c"_s)});
+        check({});
+        check(four);
+    }
+
+    void aFileThatCannotBeWrittenIsTold()
+    {
+        {
+            Library fills(m_file);
+        }
+        Library library(m_file);
+        // No page may be added, as on a full disk.
+        library.store().run(u"PRAGMA max_page_count = 1"_s);
+        const QSignalSpy told(&library, &Library::notWritten);
+        for (int i = 0; i < 2000 && told.isEmpty(); ++i) {
+            library.setLiked(song(u"full"_s + QString::number(i)), true);
+        }
+        QVERIFY(!told.isEmpty());
+    }
+
     void aLargeLibraryAnswersAtOnce()
     {
         Library library(u":memory:"_s);
