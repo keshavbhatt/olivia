@@ -7,6 +7,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/song_state.h"
 #include "ui/parts/transport.h"
 #include "ui/parts/visualizer_view.h"
 #include "ui/shell/now_playing.h"
@@ -89,9 +90,9 @@ FullVisualizer::~FullVisualizer() = default;
 void FullVisualizer::refresh()
 {
     const core::Song& song = m_music.playback.player().song();
-    m_cover->setCover(song.cover);
+    m_cover->setSong(song);
     m_title->setText(song.title);
-    m_artist->setText(song.artistNames());
+    m_artist->setText(core::isRadio(song.id) ? liveText(song) : song.artistNames());
 }
 
 void FullVisualizer::setResting(bool resting)

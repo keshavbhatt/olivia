@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/song.h"
 #include "tk/ui/style.h"
 
 #include <QString>
@@ -20,5 +21,8 @@ struct SongState
 /// Its artists, or what keeps it from being heard. `engineReady` says whether songs from the
 /// internet can start at all yet.
 [[nodiscard]] SongState songState(const services::Playback& playback, bool engineReady);
+
+/// "Live radio, 128 kbps".
+[[nodiscard]] QString liveText(const core::Song& station);
 
 } // namespace olivia::ui

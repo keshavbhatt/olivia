@@ -85,6 +85,12 @@ void Cover::setSide(int px)
     resize(px, px);
 }
 
+void Cover::setSong(const core::Song& song)
+{
+    setStandIn(core::isRadio(song.id) ? QStringLiteral("radio") : QStringLiteral("music"));
+    setCover(song.cover);
+}
+
 void Cover::setCover(const QUrl& cover)
 {
     if (cover == m_cover) {

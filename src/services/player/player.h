@@ -104,6 +104,10 @@ public:
     /// It plays, or will as soon as it can: what a press on Pause would end.
     [[nodiscard]] bool isGoing() const;
     [[nodiscard]] SoundError error() const { return m_error; }
+    /// A station: it has no length and no place to go back to, so a pause stops it.
+    [[nodiscard]] bool isLive() const { return core::isRadio(m_song.id); }
+    /// The station went silent and is tried again.
+    [[nodiscard]] bool isTryingAgain() const { return m_state == State::Starting && m_liveTries > 0; }
     [[nodiscard]] const core::Song& song() const { return m_song; }
     [[nodiscard]] std::chrono::milliseconds position() const { return m_position; }
     /// As the sound says it; as the catalogue said until then.
@@ -147,6 +151,7 @@ private:
     void onPosition(double seconds);
     void onEnded(const Deck* deck, bool broken);
     void onBroken();
+    void onStationBroken();
     void onOutputs(const QVariant& devices);
     void applyOutput();
     [[nodiscard]] bool isSounding() const;
@@ -179,6 +184,7 @@ private:
     std::optional<core::Song> m_next;
     std::optional<Sound> m_sound;
     Attempt m_attempt = Attempt::First;
+    int m_liveTries = 0;
     QTimer m_untilReady;
     QTimer m_untilNextReady;
     /// The next song was given to the other deck, and what became of it.

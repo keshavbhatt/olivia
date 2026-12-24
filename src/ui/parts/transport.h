@@ -36,7 +36,9 @@ private:
     void refresh();
 
     services::Playback& m_playback;
+    Look m_look = Look::Bar;
     QToolButton* m_shuffle;
+    QToolButton* m_previous;
     PlayButton* m_play;
     QToolButton* m_next;
     QToolButton* m_repeat;

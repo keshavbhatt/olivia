@@ -1,10 +1,13 @@
 #include "ui/pages/browse_page.h"
 
 #include "core/settings/settings.h"
+#include "services/library/library.h"
 #include "services/playback/playback.h"
+#include "services/radio/stations.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/fields.h"
+#include "tk/ui/lists.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -15,12 +18,14 @@
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
+#include "ui/parts/song_actions.h"
 #include "ui/parts/song_list.h"
 
 #include <QComboBox>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -69,7 +74,7 @@ QWidget* makeMoodShelf(const Music& music, const QString& title, const QList<cor
 BrowsePage::BrowsePage(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
-    , m_tabs(new tk::ui::Tabs({tr("Top songs"), tr("New music"), tr("Moods and genres")}))
+    , m_tabs(new tk::ui::Tabs({tr("Top songs"), tr("New music"), tr("Moods and genres"), tr("Live radio")}))
     , m_play(tk::ui::button(tr("Play all"), tk::ui::Kind::Default, tk::ui::Size::Default, u"play"_s))
     , m_country(new QComboBox)
     , m_column(nullptr)
@@ -157,6 +162,8 @@ void BrowsePage::showOpenTab()
         if (!m_new) {
             askForNew();
         }
+    } else if (tab == Radio) {
+        showBody(makeRadio());
     } else {
         showBody(m_moods ? makeMoods() : waiting(tr("Getting the moods...")));
         if (!m_moods) {
@@ -308,6 +315,34 @@ QWidget* BrowsePage::makeMoods()
     addInLine(column, first);
     for (const core::Shelf& shelf : shelves.mid(1)) {
         addInLine(column, makeMoodShelf(m_music, shelf.title, shelf.cards));
+    }
+    return body;
+}
+
+QWidget* BrowsePage::makeRadio()
+{
+    using namespace tk::ui;
+    auto* body = new QWidget;
+    auto* column = new QVBoxLayout(body);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(gap::tight());
+    QList<services::Station> stations = services::stations();
+    std::ranges::stable_partition(
+        stations, [this](const services::Station& station) { return m_music.library.isLiked(station.id); });
+    const services::Player& player = m_music.playback.player();
+    for (const services::Station& station : std::as_const(stations)) {
+        const core::Song song = station.song();
+        auto* row = new ListRow(station.name);
+        row->setObjectName(station.id);
+        row->setTile(u"radio"_s);
+        row->setNote(station.line);
+        row->setClickable(true);
+        row->addAction(likeButton(m_music, song));
+        connect(row, &ListRow::clicked, this, [this, song] { m_music.playback.play(song); });
+        const auto show = [row, &player, id = song.id] { row->setSelected(player.song().id == id); };
+        connect(&player, &services::Player::songChanged, row, show);
+        show();
+        column->addWidget(row);
     }
     return body;
 }

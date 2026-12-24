@@ -88,10 +88,15 @@ void Library::setLiked(const Song& song, bool liked)
     Q_EMIT likedChanged(song.id, liked);
 }
 
+qsizetype Library::likedCount() const
+{
+    return std::ranges::count_if(m_liked, [](const QString& id) { return !core::isRadio(id); });
+}
+
 QList<Song> Library::liked() const
 {
     QSqlQuery query = m_store.prepared(
-        u"SELECT songs.* FROM likes JOIN songs ON songs.id = song ORDER BY at DESC, likes.rowid DESC"_s);
+        u"SELECT songs.* FROM likes JOIN songs ON songs.id = song WHERE song NOT LIKE 'radio:%' ORDER BY at DESC, likes.rowid DESC"_s);
     return m_store.songsOf(query);
 }
 
@@ -294,7 +299,7 @@ QList<Song> Library::known(int most) const
     }
     QSqlQuery query = m_store.prepared(
         u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays WHERE at > ?) OR id IN (SELECT song "
-        "FROM likes) ORDER BY random() LIMIT ?"_s);
+        "FROM likes WHERE song NOT LIKE 'radio:%') ORDER BY random() LIMIT ?"_s);
     query.addBindValue(m_learnsFrom);
     query.addBindValue(most);
     return m_store.songsOf(query);
@@ -314,11 +319,11 @@ QList<Song> Library::favourites(int most) const
         return {};
     }
     // A like weighs as much as three plays, and what was heard long ago weighs less.
-    QSqlQuery query =
-        m_store.prepared(u"SELECT songs.*, (SELECT total(CASE WHEN at > ? THEN 1.0 ELSE 0.3 END) FROM "
-                         u"plays WHERE song = songs.id AND at > ?)"
-                         " + 3 * (SELECT count(*) FROM likes WHERE song = songs.id) AS weight"
-                         " FROM songs WHERE weight > 0 ORDER BY weight DESC, title LIMIT 200"_s);
+    QSqlQuery query = m_store.prepared(
+        u"SELECT songs.*, (SELECT total(CASE WHEN at > ? THEN 1.0 ELSE 0.3 END) FROM "
+        u"plays WHERE song = songs.id AND at > ?)"
+        " + 3 * (SELECT count(*) FROM likes WHERE song = songs.id) AS weight"
+        " FROM songs WHERE weight > 0 AND id NOT LIKE 'radio:%' ORDER BY weight DESC, title LIMIT 200"_s);
     constexpr int kLately = 30;
     query.addBindValue(QDateTime::currentDateTime().addDays(-kLately).toMSecsSinceEpoch());
     query.addBindValue(m_learnsFrom);

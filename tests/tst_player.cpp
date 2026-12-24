@@ -111,6 +111,44 @@ private Q_SLOTS:
         QCOMPARE(copied.size(), 1);
     }
 
+    void aStationStopsInsteadOfPausing()
+    {
+        add(u"radio:x"_s, tone(30));
+        int copies = 0;
+        m_player->setCopies({.placeFor =
+                                 [&copies](const QString&) {
+                                     ++copies;
+                                     return QString();
+                                 },
+                             .done = {}});
+        m_player->play(song(u"radio:x"_s));
+        QTRY_VERIFY(m_player->position() > 300ms);
+        QVERIFY(m_player->isLive());
+        QCOMPARE(copies, 0);
+        m_player->seek(20s);
+        QVERIFY(m_player->position() < 10s);
+        m_player->toggle();
+        QCOMPARE(m_player->state(), Player::State::Stopped);
+        QCOMPARE(m_player->song().id, u"radio:x"_s);
+        m_player->toggle();
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void aStationThatGoesSilentIsTriedAgain()
+    {
+        add(u"radio:x"_s, tone(0.6));
+        const QSignalSpy ended(m_player.get(), &Player::ended);
+        m_player->play(song(u"radio:x"_s));
+        QTRY_VERIFY(m_player->isTryingAgain());
+        QVERIFY(m_player->isGoing());
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_VERIFY(m_player->isTryingAgain());
+        m_player->toggle();
+        QCOMPARE(m_player->state(), Player::State::Stopped);
+        QVERIFY(!m_player->isTryingAgain());
+        QCOMPARE(ended.count(), 0);
+    }
+
     void aSongEndsByItselfMeasuredOrNot()
     {
         for (const bool measured : {true, false}) {

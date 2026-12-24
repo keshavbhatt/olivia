@@ -56,6 +56,8 @@ qt_add_library(olivia_services STATIC
     network/proxies.h
     network/proxy_door.cpp
     network/proxy_door.h
+    radio/stations.cpp
+    radio/stations.h
     offline/heard_songs.cpp
     offline/heard_songs.h
     offline/liked_offline.cpp

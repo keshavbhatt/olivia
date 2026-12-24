@@ -47,7 +47,8 @@ public:
     [[nodiscard]] bool isLiked(const QString& songId) const { return m_liked.contains(songId); }
     /// The latest first.
     [[nodiscard]] QList<core::Song> liked() const;
-    [[nodiscard]] qsizetype likedCount() const { return m_liked.size(); }
+    /// Stations can be liked too, but are not among the songs.
+    [[nodiscard]] qsizetype likedCount() const;
 
     /// Albums, artists and playlists of the catalogue, by their page.
     void setLiked(const core::Card& card, bool liked);

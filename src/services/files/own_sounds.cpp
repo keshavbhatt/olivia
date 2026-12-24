@@ -4,6 +4,7 @@
 #include "services/files/own_files.h"
 #include "services/offline/heard_songs.h"
 #include "services/offline/offline_songs.h"
+#include "services/radio/stations.h"
 
 #include <QFileInfo>
 
@@ -26,7 +27,7 @@ OwnSounds::~OwnSounds() = default;
 void OwnSounds::find(const QString& songId)
 {
     const std::optional<Sound> sound = here(songId);
-    if (!sound && !core::isFile(songId) && !m_othersOff) {
+    if (!sound && core::isOnline(songId) && !m_othersOff) {
         m_others.find(songId);
         return;
     }
@@ -34,7 +35,8 @@ void OwnSounds::find(const QString& songId)
     if (sound) {
         Q_EMIT found(*sound);
     } else {
-        Q_EMIT failed(songId, core::isFile(songId) ? SoundError::NotThere : SoundError::Offline);
+        const bool gone = core::isFile(songId) || (core::isRadio(songId) && !m_othersOff);
+        Q_EMIT failed(songId, gone ? SoundError::NotThere : SoundError::Offline);
     }
 }
 
@@ -45,13 +47,17 @@ void OwnSounds::stopFinding()
 
 void OwnSounds::forget(const QString& songId)
 {
-    if (!core::isFile(songId)) {
+    if (core::isOnline(songId)) {
         m_others.forget(songId);
     }
 }
 
 std::optional<Sound> OwnSounds::here(const QString& songId) const
 {
+    if (core::isRadio(songId)) {
+        const QUrl url = m_othersOff ? QUrl() : station(songId).url;
+        return url.isEmpty() ? std::nullopt : std::optional(Sound{.songId = songId, .url = url});
+    }
     QString path = core::isFile(songId) ? m_files.pathOf(songId) : m_offline.pathOf(songId);
     if (path.isEmpty() && m_heard != nullptr && !core::isFile(songId)) {
         path = m_heard->use(songId);
@@ -65,7 +71,7 @@ std::optional<Sound> OwnSounds::here(const QString& songId) const
 std::optional<Sound> OwnSounds::known(const QString& songId) const
 {
     const std::optional<Sound> sound = here(songId);
-    return sound || core::isFile(songId) || m_othersOff ? sound : m_others.known(songId);
+    return sound || !core::isOnline(songId) || m_othersOff ? sound : m_others.known(songId);
 }
 
 } // namespace olivia::services

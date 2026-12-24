@@ -63,7 +63,20 @@ void PlayButton::setPlaying(bool playing)
         return;
     }
     m_playing = playing;
-    const QString name = playing ? tr("Pause") : tr("Play");
+    nameIt();
+}
+
+void PlayButton::setStops(bool stops)
+{
+    if (stops != m_stops) {
+        m_stops = stops;
+        nameIt();
+    }
+}
+
+void PlayButton::nameIt()
+{
+    const QString name = !m_playing ? tr("Play") : m_stops ? tr("Stop") : tr("Pause");
     setAccessibleName(name);
     setToolTip(tk::ui::tipWithKey(name, Qt::Key_Space));
     update();
@@ -114,9 +127,10 @@ void PlayButton::paintEvent(QPaintEvent* /*event*/)
     p.setBrush(isEnabled() ? fill : t.faint);
     p.drawEllipse(middle, disc / 2, disc / 2);
     const int side = size::iconNav();
-    p.drawPixmap(
-        middle - QPointF(side / 2.0, side / 2.0),
-        icons::pixmap(m_playing ? u"pause-solid"_s : u"play-solid"_s, t.bg, side, devicePixelRatioF()));
+    p.drawPixmap(middle - QPointF(side / 2.0, side / 2.0), icons::pixmap(!m_playing ? u"play-solid"_s
+                                                                         : m_stops  ? u"square-solid"_s
+                                                                                    : u"pause-solid"_s,
+                                                                         t.bg, side, devicePixelRatioF()));
 }
 
 } // namespace olivia::ui

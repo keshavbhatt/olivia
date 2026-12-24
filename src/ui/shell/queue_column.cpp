@@ -78,8 +78,11 @@ QueueColumn::QueueColumn(const Music& music, Place place, QWidget* parent)
     m_column->setSpacing(gap::items());
     m_column->addWidget(m_cover, 0, Qt::AlignHCenter);
     connect(&music.playback, &Playback::queueChanged, this, &QueueColumn::refresh);
-    connect(&music.playback.player(), &services::Player::songChanged, this,
-            [this] { m_cover->setCover(m_music.playback.player().song().cover); });
+    connect(&music.playback.player(), &services::Player::songChanged, this, [this] {
+        m_cover->setCover(m_music.playback.player().song().cover);
+        showCover();
+        refresh();
+    });
     refresh();
 }
 
@@ -100,7 +103,13 @@ void QueueColumn::fitWidth()
 void QueueColumn::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    m_cover->setVisible(m_place == Place::Window && height() >= tk::ui::scaled(kCoverFrom));
+    showCover();
+}
+
+void QueueColumn::showCover()
+{
+    m_cover->setVisible(m_place == Place::Window && !m_music.playback.player().isLive() &&
+                        height() >= tk::ui::scaled(kCoverFrom));
 }
 
 void QueueColumn::paintEvent(QPaintEvent* /*event*/)
@@ -137,7 +146,8 @@ void QueueColumn::refresh()
                       .files = playback.goesOnWithFiles(),
                       .offline = m_music.connection.isOffline(),
                       .goesOn = playback.goesOn(),
-                      .repeats = playback.isRepeating()};
+                      .repeats = playback.isRepeating(),
+                      .live = playback.player().isLive()};
     if (m_body != nullptr && shown == m_shown) {
         return;
     }
@@ -163,7 +173,9 @@ void QueueColumn::refresh()
                                            : tr("The rest of %1").arg(shown.listName),
                   m_listRows);
     }
-    if (shown.repeats) {
+    if (shown.live) {
+        addLive();
+    } else if (shown.repeats) {
         addRepeats();
     } else {
         addPicks(shown);
@@ -267,6 +279,14 @@ void QueueColumn::addSongs(Queue::Part part, qsizetype most)
         row->addMenu(moreButton(m_music, song));
         m_bodyColumn->addWidget(row);
     }
+}
+
+void QueueColumn::addLive()
+{
+    addHead(tr("Live radio"));
+    auto* why = new tk::ui::Paragraph(tr("It plays until you choose something else."));
+    tk::ui::setTone(why, tk::ui::Tone::Muted);
+    addWords(why);
 }
 
 void QueueColumn::addRepeats()

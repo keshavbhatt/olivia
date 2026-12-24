@@ -47,8 +47,8 @@ const core::Lyrics& SongLyrics::lyrics(const QString& song) const
 void SongLyrics::look(const core::Song& song)
 {
     const State now = state(song.id);
-    if (song.id.isEmpty() || now == State::Looking || now == State::Found || now == State::None ||
-        read(song.id)) {
+    if (song.id.isEmpty() || core::isRadio(song.id) || now == State::Looking || now == State::Found ||
+        now == State::None || read(song.id)) {
         return;
     }
     if (m_offline) {

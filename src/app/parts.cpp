@@ -79,7 +79,7 @@ Parts::Parts(Settings& settings)
     , m_playback(m_player, m_catalogue,
                  [this](QStringList songs) {
                      songs.removeIf([this](const QString& id) {
-                         return core::isFile(id) || m_offline.isKept(id) || m_heard.has(id);
+                         return !core::isOnline(id) || m_offline.isKept(id) || m_heard.has(id);
                      });
                      if (m_connection.isTurnedOff()) {
                          songs.clear();

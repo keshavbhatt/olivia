@@ -1,6 +1,7 @@
 #include "ui/parts/song_state.h"
 
 #include "services/playback/playback.h"
+#include "services/radio/stations.h"
 
 #include <QCoreApplication>
 
@@ -36,11 +37,40 @@ SongState failed(const services::Playback& playback)
     return {.words = text, .tone = Tone::Danger};
 }
 
+SongState stationState(const Player& player)
+{
+    if (player.isTryingAgain()) {
+        return {.words = words("Does not answer. Trying again..."), .tone = Tone::Warning};
+    }
+    switch (player.state()) {
+    case Player::State::Starting:
+        return {.words = words("Getting the station..."), .tone = Tone::Muted};
+    case Player::State::Waiting:
+        return {.words = words("The internet is slow. Loading more..."), .tone = Tone::Warning};
+    case Player::State::Failed:
+        return {.words = player.error() == SoundError::NotThere  ? words("This station is gone")
+                         : player.error() == SoundError::Offline ? words("Not while Olivia works offline")
+                                                                 : words("The station does not answer"),
+                .tone = Tone::Danger};
+    default:
+        return {.words = liveText(player.song()), .tone = Tone::Muted};
+    }
+}
+
 } // namespace
+
+QString liveText(const core::Song& station)
+{
+    const int kbps = services::station(station.id).kbps;
+    return kbps > 0 ? words("Live radio, %1 kbps").arg(kbps) : words("Live radio");
+}
 
 SongState songState(const services::Playback& playback, bool engineReady)
 {
     const Player& player = playback.player();
+    if (player.isLive()) {
+        return stationState(player);
+    }
     switch (player.state()) {
     case Player::State::Starting:
         return {.words = engineReady ? words("Getting the song...") : words("Starts when Olivia is ready"),

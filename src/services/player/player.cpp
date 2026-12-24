@@ -24,6 +24,11 @@ constexpr auto kOpenBefore = 40s;
 /// A song that goes out is stopped this long after its end was due.
 constexpr auto kGrace = 500ms;
 constexpr auto kLongestLead = 300ms;
+/// A station that went silent is tried again after this long, then twice as long, and so on.
+constexpr auto kTryStationAfter = 2s;
+constexpr int kMostStationTries = 5;
+/// It is there again once it was heard for this long.
+constexpr auto kStationIsBack = 10s;
 
 std::chrono::milliseconds fromSeconds(double seconds)
 {
@@ -140,6 +145,7 @@ void Player::begin(const core::Song& song)
     m_song = song;
     m_sound.reset();
     m_attempt = Attempt::First;
+    m_liveTries = 0;
     m_resumeAt = 0ms;
     m_position = 0ms;
     Q_EMIT songChanged();
@@ -180,7 +186,7 @@ void Player::setProxy(const QString& address)
 
 Deck::Track Player::trackOf(const Sound& sound)
 {
-    const bool copies = m_copies.placeFor && !sound.url.isLocalFile();
+    const bool copies = m_copies.placeFor && core::isOnline(sound.songId) && !sound.url.isLocalFile();
     return {.sound = sound,
             .measured = m_measures,
             .loudness = m_loudness.known ? m_loudness.known(sound.songId) : std::nullopt,
@@ -233,6 +239,9 @@ void Player::onPosition(double seconds)
         m_lead = std::clamp<std::chrono::milliseconds>(late, 0ms, kLongestLead);
         m_sinceChange.invalidate();
     }
+    if (isLive() && position > kStationIsBack) {
+        m_liveTries = 0;
+    }
     aim(position);
     if (std::chrono::abs(position - m_position) >= kStep) {
         m_position = position;
@@ -256,6 +265,10 @@ void Player::onEnded(const Deck* deck, bool broken)
         } else if (m_nextIs != Next::None) {
             m_nextIs = Next::Broken;
         }
+        return;
+    }
+    if (isLive()) {
+        onStationBroken();
         return;
     }
     if (broken || endedEarly()) {
@@ -301,6 +314,19 @@ void Player::onBroken()
     } else {
         fail(SoundError::Unknown);
     }
+}
+
+void Player::onStationBroken()
+{
+    if (m_liveTries >= kMostStationTries) {
+        fail(SoundError::Unknown);
+        return;
+    }
+    qCInfo(lcPlayer) << m_song.id << "went silent";
+    m_untilReady.start(kTryStationAfter * (1 << m_liveTries));
+    ++m_liveTries;
+    m_state = State::Starting;
+    Q_EMIT stateChanged();
 }
 
 void Player::setNext(const std::optional<core::Song>& next)
@@ -413,7 +439,7 @@ void Player::endOutgoing()
 void Player::learn(const Deck& deck, const QString& songId)
 {
     const std::optional<double> loudness = deck.chain().learned();
-    if (loudness && !songId.isEmpty() && m_loudness.learned) {
+    if (loudness && !songId.isEmpty() && !core::isRadio(songId) && m_loudness.learned) {
         m_loudness.learned(songId, *loudness);
     }
 }
@@ -465,6 +491,16 @@ void Player::applyOutput()
 
 void Player::pause()
 {
+    if (isLive()) {
+        if (isGoing()) {
+            m_untilReady.stop();
+            m_sounds.stopFinding();
+            deck().stop();
+            m_liveTries = 0;
+            setState(State::Stopped);
+        }
+        return;
+    }
     m_wantsPause = true;
     m_untilChange.stop();
     endOutgoing();
@@ -487,6 +523,7 @@ void Player::resume()
         Q_EMIT stateChanged();
     } else if (m_state == State::Failed || (m_state == State::Stopped && !m_song.id.isEmpty())) {
         m_attempt = Attempt::First;
+        m_liveTries = 0;
         m_position = m_resumeAt;
         look();
     }
@@ -523,7 +560,7 @@ void Player::stop()
 void Player::seek(std::chrono::milliseconds position)
 {
     const bool waits = m_state == State::Stopped && !m_song.id.isEmpty();
-    if (!waits && !isSounding()) {
+    if (isLive() || (!waits && !isSounding())) {
         return;
     }
     m_position = std::max(0ms, length() > 0ms ? std::min(position, length()) : position);

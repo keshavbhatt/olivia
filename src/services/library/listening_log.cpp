@@ -59,7 +59,7 @@ void ListeningLog::onSong()
 
 void ListeningLog::note()
 {
-    if (m_heard > 0ms && counts(m_heard, m_length)) {
+    if (m_heard > 0ms && !core::isRadio(m_song.id) && counts(m_heard, m_length)) {
         m_library.addPlay(m_song, m_heard, QDateTime::currentDateTime());
     }
     m_heard = 0ms;

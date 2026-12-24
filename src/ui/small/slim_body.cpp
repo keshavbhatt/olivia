@@ -107,7 +107,7 @@ void SlimBody::refresh()
 {
     const core::Song& song = m_music.playback.player().song();
     const bool some = !song.id.isEmpty();
-    m_cover->setCover(song.cover);
+    m_cover->setSong(song);
     m_cover->setVisible(some);
     m_tile->setVisible(!some);
     m_title->setText(some ? song.title : tr("Nothing is playing"));

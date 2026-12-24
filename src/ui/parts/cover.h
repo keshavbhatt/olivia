@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/music/song.h"
+
 #include <QImage>
 #include <QPixmap>
 #include <QUrl>
@@ -24,6 +26,8 @@ public:
     ~Cover() override;
 
     void setCover(const QUrl& cover);
+    /// Its cover, or a sign for a station.
+    void setSong(const core::Song& song);
     /// Four pictures as one; the first alone when there are fewer.
     void setCovers(const QList<QUrl>& covers);
     /// The glyph that stands in for a picture that is not there.

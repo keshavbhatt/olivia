@@ -50,6 +50,18 @@ struct Song
     return songId.startsWith(QStringLiteral("file:"));
 }
 
+/// Whether it is a live station, which has no end: nothing follows it by itself.
+[[nodiscard]] inline bool isRadio(const QString& songId)
+{
+    return songId.startsWith(QStringLiteral("radio:"));
+}
+
+/// Whether the catalogue knows it.
+[[nodiscard]] inline bool isOnline(const QString& songId)
+{
+    return !songId.isEmpty() && !isFile(songId) && !isRadio(songId);
+}
+
 } // namespace olivia::core
 
 Q_DECLARE_METATYPE(olivia::core::Song)

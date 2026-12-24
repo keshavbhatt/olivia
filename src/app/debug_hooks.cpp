@@ -3,6 +3,7 @@
 #include "services/catalogue/catalogue.h"
 #include "services/files/own_files.h"
 #include "services/playback/playback.h"
+#include "services/radio/stations.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
@@ -174,12 +175,16 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, const ui::Music& 
         openPage(window, page.first(), page.mid(1).join(u' '));
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_PLAY"); !words.isEmpty()) {
-        music.catalogue.searchSongs(words).then(&window,
-                                                [&playback = music.playback](const services::SongPage& page) {
-                                                    if (!page.songs.isEmpty()) {
-                                                        playback.play(page.songs.first());
-                                                    }
-                                                });
+        if (core::isRadio(words)) {
+            music.playback.play(services::station(words).song());
+        } else {
+            music.catalogue.searchSongs(words).then(
+                &window, [&playback = music.playback](const services::SongPage& page) {
+                    if (!page.songs.isEmpty()) {
+                        playback.play(page.songs.first());
+                    }
+                });
+        }
     }
     const QStringList buttons = qEnvironmentVariable("OLIVIA_DEBUG_PRESS").split(u',', Qt::SkipEmptyParts);
     for (qsizetype i = 0; i < buttons.size(); ++i) {

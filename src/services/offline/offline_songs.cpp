@@ -118,7 +118,7 @@ void OfflineSongs::keep(const QList<Song>& songs, const QString& name)
     m_store.begin();
     for (const Song& song : songs) {
         const State known = state(song.id);
-        if (core::isFile(song.id) || song.id.isEmpty() || known == State::Kept || known == State::Waiting) {
+        if (!core::isOnline(song.id) || known == State::Kept || known == State::Waiting) {
             continue;
         }
         m_store.keepSong(song);

@@ -245,7 +245,7 @@ void PlayerBar::arrangeEnd(int room)
         room -= one;
         return room >= 0;
     };
-    m_lyrics->setVisible(some && fits());
+    m_lyrics->setVisible(some && !m_music.playback.player().isLive() && fits());
     m_sleep->setVisible(some && (sleeps || fits()));
     m_equalizer->opener()->setVisible(some && (m_equalizer->isOn() || fits()));
 }
@@ -253,11 +253,12 @@ void PlayerBar::arrangeEnd(int room)
 void PlayerBar::addHidden(QMenu* menu)
 {
     using tk::ui::addMenuItem;
-    if (!m_lyrics->isHidden() && !m_sleep->isHidden() && !m_equalizer->opener()->isHidden()) {
+    const bool noLyrics = m_lyrics->isHidden() && !m_music.playback.player().isLive();
+    if (!noLyrics && !m_sleep->isHidden() && !m_equalizer->opener()->isHidden()) {
         return;
     }
     menu->addSeparator();
-    if (m_lyrics->isHidden()) {
+    if (noLyrics) {
         connect(addMenuItem(menu, u"mic-vocal"_s, tr("Lyrics")), &QAction::triggered, this,
                 &PlayerBar::lyricsClicked);
     }
@@ -304,7 +305,7 @@ void PlayerBar::onState()
     m_middle->setVisible(some);
     m_queue->setVisible(some);
     m_now->setVisible(some);
-    m_cover->setCover(song.cover);
+    m_cover->setSong(song);
     m_title->setText(some ? song.title : tr("Nothing is playing"));
 
     const bool fails = playback.secondsToNext() > 0;

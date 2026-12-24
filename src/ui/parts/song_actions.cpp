@@ -112,6 +112,17 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
     QObject::connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
     services::Playback& playback = music.playback;
     const bool plays = playback.player().song().id == song.id;
+    if (core::isRadio(song.id)) {
+        const bool likes = music.library.isLiked(song.id);
+        QObject::connect(addMenuItem(menu, u"heart"_s, likes ? words("Unlike") : words("Like")),
+                         &QAction::triggered, &music.library,
+                         [&library = music.library, song, likes] { library.setLiked(song, !likes); });
+        if (addMore) {
+            addMore(menu);
+        }
+        tk::ui::popOver(menu, button, Qt::AlignLeft);
+        return;
+    }
     if (!plays) {
         QObject::connect(addMenuItem(menu, u"skip-forward"_s, words("Play next")), &QAction::triggered,
                          &playback, [&playback, song] { playback.playNext(song); });

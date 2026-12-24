@@ -70,6 +70,11 @@ SeekRow::~SeekRow() = default;
 
 void SeekRow::refresh()
 {
+    if (m_player.isLive()) {
+        hide();
+    } else if (parentWidget() != nullptr) {
+        show();
+    }
     m_line->setEnabled(!m_player.song().id.isEmpty() && m_player.state() != Player::State::Starting &&
                        m_player.state() != Player::State::Failed);
     m_length->setText(m_player.length() > 0ms ? textOf(m_player.length()) : QString());

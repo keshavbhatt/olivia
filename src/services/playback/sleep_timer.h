@@ -35,6 +35,8 @@ public:
     void start(std::chrono::minutes time);
     void addTime(std::chrono::minutes more);
     void stopAfterSong();
+    /// A station has no end to wait for.
+    [[nodiscard]] bool songEnds() const;
     void turnOff();
     /// When it stops; only with a time.
     [[nodiscard]] QDateTime endsAt() const { return m_endsAt; }

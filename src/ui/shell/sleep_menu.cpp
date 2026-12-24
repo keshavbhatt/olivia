@@ -90,6 +90,9 @@ void SleepButton::openMenu(QWidget* button)
         connect(item, &QAction::triggered, this, act);
     };
     const auto endOfSong = [this, &add] {
+        if (!m_timer.songEnds()) {
+            return;
+        }
         add(u"music"_s, tr("At the end of this song"), u"sleepAfterSong"_s,
             [this] { m_timer.stopAfterSong(); });
     };

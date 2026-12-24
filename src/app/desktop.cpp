@@ -164,7 +164,10 @@ void Desktop::showState()
         artists.append(artist.name);
     }
     using Status = MediaState::Status;
-    const bool online = some && !core::isFile(song.id);
+    const bool online = core::isOnline(song.id);
+    if (player.isLive()) {
+        artists.append(tr("Live radio"));
+    }
     m_controls.setState({.status = !some              ? Status::Stopped
                                    : player.isGoing() ? Status::Playing
                                                       : Status::Paused,
@@ -177,7 +180,7 @@ void Desktop::showState()
                          .length = duration_cast<microseconds>(player.length()),
                          .volume = player.isMuted() ? 0 : player.volume() / kFullVolume,
                          .canGoNext = !playback.queue().coming().isEmpty(),
-                         .canGoPrevious = some,
+                         .canGoPrevious = some && !player.isLive(),
                          .canSeek = some && player.length() > 0ms,
                          .shuffled = playback.queue().isShuffled(),
                          .repeats = playback.isRepeating()});
@@ -195,10 +198,14 @@ void Desktop::tell()
         return;
     }
     const bool liked = m_music.library.isLiked(song.id);
+    QList<std::pair<QString, QString>> buttons{{kLike, liked ? tr("Unlike") : tr("Like")}};
+    if (!player.isLive()) {
+        buttons.append({kSkip, tr("Skip")});
+    }
     m_notifier.show({.title = song.title,
-                     .text = song.artistNames(),
+                     .text = player.isLive() ? tr("Live radio") : song.artistNames(),
                      .picture = m_picture,
-                     .buttons = {{kLike, liked ? tr("Unlike") : tr("Like")}, {kSkip, tr("Skip")}}});
+                     .buttons = buttons});
 }
 
 void Desktop::onButton(const QString& button)

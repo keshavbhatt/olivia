@@ -11,6 +11,7 @@
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/choices.h"
+#include "tk/ui/lists.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -509,6 +510,43 @@ private Q_SLOTS:
         QTRY_COMPARE(tiles().size(), 1);
         QVERIFY(heading(u"New albums"_s));
         noFaults();
+    }
+
+    void aStationPlaysUntilSomethingElseIsChosen()
+    {
+        const QString id = u"radio:fip"_s;
+        m_sounds->sounds.insert(id, {.songId = id, .url = m_server->address(u"/station"_s)});
+        fillBrowse();
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        m_window->openBrowse(ui::BrowsePage::Radio);
+        const auto row = [this, id] { return m_window->findChild<tk::ui::ListRow*>(id); };
+        QTRY_VERIFY(row() != nullptr && row()->isVisible());
+        QTest::mouseClick(row(), Qt::LeftButton);
+        QCOMPARE(m_player->song().id, id);
+        QVERIFY(row()->isSelected());
+        QVERIFY(m_playback->queue().coming().isEmpty());
+        QVERIFY(m_catalogue->searched.isEmpty());
+        QVERIFY(!m_window->findChild<ui::SeekLine*>()->isVisible());
+        QVERIFY(!m_window->findChild<QToolButton*>(u"shuffleButton"_s)->isVisible());
+        QVERIFY(!m_window->findChild<QToolButton*>(u"lyricsButton"_s)->isVisible());
+        QTRY_COMPARE(line(), u"Live radio, 128 kbps"_s);
+        noFaults();
+        if (m_player->isUsable()) {
+            QTRY_COMPARE(m_player->state(), Player::State::Playing);
+            QCOMPARE(playButton()->accessibleName(), u"Stop"_s);
+            QTest::mouseClick(playButton(), Qt::LeftButton);
+            QCOMPARE(m_player->state(), Player::State::Stopped);
+        }
+        // It can be liked, and is still no song.
+        row()->findChild<QToolButton*>(u"likeButton"_s)->click();
+        QVERIFY(m_library->isLiked(id));
+        QCOMPARE(m_library->likedCount(), 0);
+        QVERIFY(m_library->liked().isEmpty());
+        m_window->openPlace(ui::MainWindow::Home);
+        m_window->openBrowse(ui::BrowsePage::Radio);
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        QTRY_VERIFY(m_window->findChild<ui::SeekLine*>()->isVisible());
+        QVERIFY(!row()->isSelected());
     }
 
     void chartsThatDoNotComeCanBeAskedForAgain()

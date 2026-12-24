@@ -61,6 +61,11 @@ void SleepTimer::turnOff()
     setMode(Mode::Off);
 }
 
+bool SleepTimer::songEnds() const
+{
+    return !m_playback.player().isLive();
+}
+
 std::chrono::seconds SleepTimer::left() const
 {
     const Player& player = m_playback.player();

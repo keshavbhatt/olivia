@@ -18,6 +18,8 @@ public:
 
     void setPlaying(bool playing);
     void setBusy(bool busy);
+    /// It stops for good, as a station does, instead of pausing.
+    void setStops(bool stops);
     /// `side` px across at the base text size; 40 by default.
     void setDisc(int side);
     [[nodiscard]] bool isPlaying() const { return m_playing; }
@@ -30,7 +32,10 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
+    void nameIt();
+
     bool m_playing = false;
+    bool m_stops = false;
     bool m_busy = false;
     int m_angle = 0;
     int m_disc;

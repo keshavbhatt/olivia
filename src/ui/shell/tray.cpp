@@ -97,15 +97,19 @@ void Tray::refresh()
     m_song->setText(tk::ui::buttonText(words.elidedText(some ? song.title : tr("Nothing is playing"),
                                                         Qt::ElideRight, tk::ui::scaled(kMostWords))));
     m_song->setEnabled(some);
-    m_play->setText(player.isGoing() ? tr("Pause") : tr("Play"));
-    m_play->setIcon(tk::ui::icons::themed(player.isGoing() ? u"pause"_s : u"play"_s));
+    m_play->setText(!player.isGoing() ? tr("Play") : player.isLive() ? tr("Stop") : tr("Pause"));
+    m_play->setIcon(tk::ui::icons::themed(!player.isGoing() ? u"play"_s
+                                          : player.isLive() ? u"square"_s
+                                                            : u"pause"_s));
     m_like->setText(m_music.library.isLiked(song.id) ? tr("Unlike") : tr("Like"));
     m_next->setEnabled(!playback.queue().coming().isEmpty());
     for (QAction* item : {m_play, m_previous, m_like}) {
         item->setEnabled(some);
     }
-    const QString name = QGuiApplication::applicationDisplayName();
-    m_icon->setToolTip(tk::ui::plainTip(some ? QString(song.title + u" - "_s + song.artistNames()) : name));
+    m_previous->setEnabled(some && !player.isLive());
+    QStringList parts{some ? song.title : QGuiApplication::applicationDisplayName(), song.artistNames()};
+    parts.removeAll(QString());
+    m_icon->setToolTip(tk::ui::plainTip(parts.join(u" - "_s)));
 }
 
 } // namespace olivia::ui

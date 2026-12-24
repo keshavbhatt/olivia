@@ -40,6 +40,9 @@ Playback::~Playback() = default;
 void Playback::play(const Song& song)
 {
     m_queue.play(song);
+    if (core::isRadio(song.id)) {
+        m_queue.setPicked({});
+    }
     m_failures = 0;
     start();
 }
@@ -107,7 +110,7 @@ void Playback::next()
 
 void Playback::previous()
 {
-    if (m_player.position() > kJustBegun || !m_queue.previous()) {
+    if ((m_player.position() > kJustBegun && !m_player.isLive()) || !m_queue.previous()) {
         m_player.seek(0ms);
         return;
     }
@@ -203,7 +206,7 @@ QList<Song> Playback::picks(QList<Song> candidates) const
 
 void Playback::pickAnew()
 {
-    if (m_fillingIn || !m_goesOn) {
+    if (m_fillingIn || !m_goesOn || (m_queue.chosen() && core::isRadio(m_queue.chosen()->id))) {
         return;
     }
     if (m_found.isEmpty()) {
@@ -279,7 +282,7 @@ void Playback::onFailed()
         m_player.error() == SoundError::Unavailable || m_player.error() == SoundError::NotThere ||
         m_player.error() == SoundError::Unknown || (m_player.error() == SoundError::Offline && m_withFiles);
     ++m_failures;
-    if (!onlyThis || m_failures >= kMostFailures || m_queue.coming().isEmpty()) {
+    if (m_player.isLive() || !onlyThis || m_failures >= kMostFailures || m_queue.coming().isEmpty()) {
         return;
     }
     m_secondsToNext = m_secondsShown;
@@ -321,7 +324,8 @@ void Playback::refresh()
 {
     const QList<Song> coming = m_queue.coming();
     const std::optional<Song> follows = coming.isEmpty() ? std::nullopt : std::optional(coming.first());
-    m_player.setNext(m_stopsAfterSong ? std::nullopt : m_repeating ? m_queue.current() : follows);
+    const bool live = m_queue.current() && core::isRadio(m_queue.current()->id);
+    m_player.setNext(m_stopsAfterSong || live ? std::nullopt : m_repeating ? m_queue.current() : follows);
     QStringList ahead;
     if (m_queue.current() && m_player.state() == Player::State::Stopped) {
         ahead.append(m_queue.current()->id);
@@ -349,7 +353,7 @@ QList<Song> Playback::heard() const
 
 void Playback::findPicks()
 {
-    if (!m_goesOn || !m_queue.chosen()) {
+    if (!m_goesOn || !m_queue.chosen() || core::isRadio(m_queue.chosen()->id)) {
         return;
     }
     const QString chosen = m_queue.chosen()->id;

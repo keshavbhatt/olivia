@@ -128,9 +128,9 @@ void NowPlaying::refresh()
     if (!isVisible() || song.id.isEmpty()) {
         return;
     }
-    m_cover->setCover(song.cover);
+    m_cover->setSong(song);
     m_cover->setToolTip(tk::ui::plainTip(song.album.name));
-    if (m_side == Side::Lyrics) {
+    if (m_side == Side::Lyrics && !core::isRadio(song.id)) {
         const SongLyrics::State state = m_music.lyrics.state(song.id);
         if (state == SongLyrics::State::Unknown) {
             m_music.lyrics.look(song);
@@ -157,7 +157,7 @@ QWidget* NowPlaying::makeSide()
     case Side::Song:
         return makeSong();
     case Side::Lyrics:
-        return makeLyrics();
+        return m_music.playback.player().isLive() ? makeSong() : makeLyrics();
     case Side::Queue:
         break;
     }
@@ -171,7 +171,7 @@ QWidget* NowPlaying::makeSong()
     auto* title = new Paragraph(song.title);
     setRole(title, Role::Display);
     title->setObjectName(u"nowTitle"_s);
-    QStringList by{song.artistNames()};
+    QStringList by{core::isRadio(song.id) ? tr("Live radio") : song.artistNames()};
     if (!song.album.name.isEmpty() && song.album.name != song.title) {
         by.append(song.album.name);
     }
@@ -318,6 +318,10 @@ void NowPlaying::arrange()
 
 void NowPlaying::paintEvent(QPaintEvent* /*event*/)
 {
+    // What stands in for a cover lets the shadow through.
+    if (m_cover->image().isNull()) {
+        return;
+    }
     QPainter p(this);
     const QRect box(m_cover->mapTo(this, QPoint(0, 0)), m_cover->size());
     tk::ui::paintShadow(&p, box, tk::ui::radius::card());

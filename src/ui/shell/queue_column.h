@@ -61,6 +61,7 @@ private:
         bool offline = false;
         bool goesOn = true;
         bool repeats = false;
+        bool live = false;
         friend bool operator==(const Shown&, const Shown&) = default;
     };
 
@@ -72,6 +73,8 @@ private:
     /// A part the listener chose: its head, the first songs, and a way to the others.
     void addChosen(core::Queue::Part part, const QString& title, qsizetype& most);
     void addRepeats();
+    void addLive();
+    void showCover();
     void addPicks(const Shown& shown);
     void addShare();
     [[nodiscard]] QToolButton* tuneButton();

@@ -20,18 +20,18 @@ Transport::Transport(Playback& playback, QWidget* parent)
     : QWidget(parent)
     , m_playback(playback)
     , m_shuffle(tk::ui::iconButton(u"shuffle"_s, tr("Shuffle")))
+    , m_previous(tk::ui::iconButton(u"skip-back"_s, tr("Previous"), QKeySequence(Qt::CTRL | Qt::Key_Left)))
     , m_play(new PlayButton)
     , m_next(tk::ui::iconButton(u"skip-forward"_s, tr("Next"), QKeySequence(Qt::CTRL | Qt::Key_Right)))
     , m_repeat(tk::ui::iconButton(u"repeat"_s, tr("Repeat this song")))
 {
     using namespace tk::ui;
-    QToolButton* previous = iconButton(u"skip-back"_s, tr("Previous"), QKeySequence(Qt::CTRL | Qt::Key_Left));
     m_play->setObjectName(u"playButton"_s);
     m_shuffle->setObjectName(u"shuffleButton"_s);
     m_repeat->setObjectName(u"repeatButton"_s);
     m_shuffle->setToolTip(tipWithKey(tr("Shuffle"), Qt::Key_S));
     m_repeat->setToolTip(tipWithKey(tr("Repeat this song"), Qt::Key_R));
-    connect(previous, &QToolButton::clicked, &playback, &Playback::previous);
+    connect(m_previous, &QToolButton::clicked, &playback, &Playback::previous);
     connect(m_play, &QAbstractButton::clicked, &playback.player(), &Player::toggle);
     connect(m_next, &QToolButton::clicked, &playback, &Playback::next);
     connect(m_shuffle, &QToolButton::clicked, this, &Transport::toggleShuffle);
@@ -42,7 +42,7 @@ Transport::Transport(Playback& playback, QWidget* parent)
     row->setSpacing(gap::related());
     row->addStretch();
     row->addWidget(m_shuffle);
-    row->addWidget(previous);
+    row->addWidget(m_previous);
     row->addWidget(m_play);
     row->addWidget(m_next);
     row->addWidget(m_repeat);
@@ -61,12 +61,12 @@ void Transport::setLook(Look look)
     constexpr int kSmallDisc = 44;
     constexpr int kSmallGap = 14;
     constexpr int kSlimDisc = 36;
+    m_look = look;
+    refresh();
     if (look == Look::Bar) {
         return;
     }
     const bool slim = look == Look::Slim;
-    m_shuffle->setVisible(!slim);
-    m_repeat->setVisible(!slim);
     m_play->setDisc(slim ? kSlimDisc : kSmallDisc);
     layout()->setSpacing(slim ? 0 : tk::ui::scaled(kSmallGap));
 }
@@ -85,6 +85,14 @@ void Transport::refresh()
 {
     const Player& player = m_playback.player();
     const bool wantsSound = player.isGoing();
+    const bool live = player.isLive();
+    for (QToolButton* button : {m_previous, m_next}) {
+        button->setHidden(live);
+    }
+    for (QToolButton* button : {m_shuffle, m_repeat}) {
+        button->setHidden(live || m_look == Look::Slim);
+    }
+    m_play->setStops(live);
     m_play->setPlaying(wantsSound);
     m_play->setBusy(wantsSound && player.state() != Player::State::Playing);
     m_next->setEnabled(!m_playback.queue().coming().isEmpty());

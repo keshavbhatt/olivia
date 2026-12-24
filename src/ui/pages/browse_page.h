@@ -31,6 +31,7 @@ public:
         TopSongs,
         NewMusic,
         Moods,
+        Radio,
     };
 
     explicit BrowsePage(const Music& music, QWidget* parent = nullptr);
@@ -54,6 +55,7 @@ private:
     [[nodiscard]] QWidget* makeChart();
     [[nodiscard]] QWidget* makeNew();
     [[nodiscard]] QWidget* makeMoods();
+    [[nodiscard]] QWidget* makeRadio();
     void showBody(QWidget* body);
 
     Music m_music;
