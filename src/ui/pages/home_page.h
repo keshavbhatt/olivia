@@ -45,6 +45,7 @@ private:
     void showNotes();
     void showEngine();
     void showShelves();
+    void showOffline();
 
     Music m_music;
     services::HomeMusic m_home;
@@ -55,11 +56,14 @@ private:
     tk::ui::NoteBox* m_noEngine;
     tk::ui::NoteBox* m_noSound;
     tk::ui::NoteBox* m_noAnswer;
+    tk::ui::NoteBox* m_offline;
     CardShelf* m_mixes;
     CardShelf* m_because;
     CardShelf* m_new;
     CardShelf* m_recent;
     CardShelf* m_popular;
+    CardShelf* m_kept;
+    CardShelf* m_files;
     QWidget* m_moodShelf;
     MoodGrid* m_moods;
     /// What the listener has elsewhere already.

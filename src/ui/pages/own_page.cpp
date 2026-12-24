@@ -7,6 +7,7 @@
 #include "tk/ui/style.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/hero.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/playlist_cards.h"
@@ -48,6 +49,7 @@ OwnPage::OwnPage(const Music& music, qint64 id, QWidget* parent)
     , m_playlist{.id = id}
     , m_update(music.catalogue)
     , m_hero(new Hero(music.covers, kCover))
+    , m_keep(new KeepOffline(music, tr("the playlist"), this))
     , m_play(tk::ui::button(tr("Play"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"play-solid"_s))
     , m_shuffle(tk::ui::button(tr("Shuffle"), tk::ui::Kind::Default, tk::ui::Size::Default, u"shuffle"_s))
     , m_more(tk::ui::iconButton(u"ellipsis"_s, tr("More")))
@@ -76,6 +78,7 @@ OwnPage::OwnPage(const Music& music, qint64 id, QWidget* parent)
     auto* page = new QWidget;
     QVBoxLayout* column = pageColumn(page);
     addInLine(column, m_hero);
+    addInLine(column, m_keep->progress());
     column->addWidget(m_songs);
     column->addWidget(m_offerPart);
     column->addStretch();
@@ -122,7 +125,8 @@ void OwnPage::addActions()
     connect(edit, &QToolButton::clicked, this, [this] { openSheet(false); });
     connect(m_more, &QToolButton::clicked, this, &OwnPage::openMenu);
     for (QWidget* action : {static_cast<QWidget*>(m_play), static_cast<QWidget*>(m_shuffle),
-                            static_cast<QWidget*>(edit), static_cast<QWidget*>(m_more)}) {
+                            static_cast<QWidget*>(m_keep->button()), static_cast<QWidget*>(edit),
+                            static_cast<QWidget*>(m_more)}) {
         m_hero->addAction(action);
     }
 }
@@ -165,6 +169,7 @@ void OwnPage::showHero()
     } else {
         m_hero->cover().setCover(m_playlist.picture);
     }
+    m_keep->setSongs(songs, m_playlist.name);
     m_play->setVisible(!songs.isEmpty());
     m_shuffle->setVisible(songs.size() > 1);
     m_songs->setVisible(!songs.isEmpty());

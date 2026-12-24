@@ -64,6 +64,8 @@ public:
         std::function<QList<core::Song>()> liked{};
         /// The listener's own files, in an order for listening.
         std::function<QList<core::Song>()> files{};
+        /// What can be heard without the internet, in an order for listening.
+        std::function<QList<core::Song>()> here{};
     };
     void setTaste(Taste taste) { m_taste = std::move(taste); }
 
@@ -83,7 +85,7 @@ public:
 
     /// Liked songs stand in for those that could not be found.
     [[nodiscard]] bool isFillingIn() const { return m_fillingIn; }
-    /// The listener's own files follow, as no songs like this one are known.
+    /// Songs on this computer follow, as no songs like this one are known.
     [[nodiscard]] bool goesOnWithFiles() const { return m_withFiles; }
 
     /// How many songs are found ahead, and how many of them are ready to be heard.

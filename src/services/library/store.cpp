@@ -53,6 +53,10 @@ const QList<QStringList>& versions()
             u"CREATE TABLE files (path TEXT PRIMARY KEY, song TEXT NOT NULL REFERENCES songs(id),"
             " folder INTEGER NOT NULL, size INTEGER NOT NULL, changed INTEGER NOT NULL,"
             " album_artist TEXT NOT NULL, disc INTEGER NOT NULL, track INTEGER NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE offline (song TEXT PRIMARY KEY REFERENCES songs(id), state INTEGER NOT NULL,"
+            " name TEXT NOT NULL, place INTEGER NOT NULL, bytes INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }

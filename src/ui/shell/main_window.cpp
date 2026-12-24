@@ -1,6 +1,7 @@
 #include "ui/shell/main_window.h"
 
 #include "core/settings/settings.h"
+#include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
@@ -12,6 +13,7 @@
 #include "ui/pages/home_page.h"
 #include "ui/pages/liked_page.h"
 #include "ui/pages/mood_page.h"
+#include "ui/pages/offline_page.h"
 #include "ui/pages/own_page.h"
 #include "ui/pages/playlists_page.h"
 #include "ui/pages/saved_page.h"
@@ -20,6 +22,7 @@
 #include "ui/parts/app_mark.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/import_sheet.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/shell/file_drop.h"
 #include "ui/shell/info_sheets.h"
@@ -115,6 +118,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(&music.places, &Places::shelfAsked, this,
             [this](const core::Shelf& shelf) { addVisit(new ShelfPage(m_music, shelf)); });
     connect(&music.places, &Places::recentAsked, this, [this] { addVisit(new RecentPage(m_music)); });
+    connect(&music.places, &Places::offlineAsked, this, [this] { openPlace(Offline); });
     connect(&music.places, &Places::filesAsked, this, [this] { openPlace(YourFiles); });
     connect(&music.places, &Places::moodsAsked, this, [this] { openBrowse(BrowsePage::Moods); });
     connect(&music.places, &Places::left, this, &MainWindow::drop);
@@ -122,6 +126,16 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
 
     QAction* import = tk::ui::addMenuItem(m_top->menu(), u"download"_s, tr("Import a playlist..."));
     connect(import, &QAction::triggered, this, [this] { openImport(m_music, this); });
+    QAction* offline = tk::ui::addMenuItem(m_top->menu(), u"wifi-off"_s, tr("Work offline"));
+    offline->setObjectName(u"workOffline"_s);
+    connect(offline, &QAction::triggered, this,
+            [this] { setWorksOffline(m_music, !m_music.connection.isTurnedOff()); });
+    const auto showConnection = [this, offline] {
+        offline->setText(m_music.connection.isTurnedOff() ? tr("Go online") : tr("Work offline"));
+        m_top->setOfflineShown(m_music.connection.isOffline());
+    };
+    connect(&music.connection, &services::Connection::changed, this, showConnection);
+    showConnection();
     m_top->menu()->addSeparator();
     m_info->fillMenu(m_top->menu());
     connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
@@ -183,6 +197,11 @@ QWidget* MainWindow::makePlace(int place)
         return makeLiked();
     case Playlists:
         return new PlaylistsPage(m_music);
+    case Offline: {
+        auto* page = new OfflinePage(m_music);
+        connect(page, &OfflinePage::likedRequested, this, [this] { openPlace(Liked); });
+        return page;
+    }
     case YourFiles:
         return new FilesPage(m_music);
     case AlbumsAndArtists:

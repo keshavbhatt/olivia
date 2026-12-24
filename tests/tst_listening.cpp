@@ -5,6 +5,8 @@
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
 #include "services/library/library.h"
+#include "services/offline/connection.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/progress.h"
@@ -120,11 +122,15 @@ private Q_SLOTS:
         m_playback = std::make_unique<services::Playback>(*m_player, *m_catalogue, [](const QStringList&) {});
         m_library = std::make_unique<services::Library>(u":memory:"_s);
         m_files = std::make_unique<services::OwnFiles>(m_library->store(), QString());
+        m_offline = std::make_unique<services::OfflineSongs>(
+            m_library->store(), *m_sounds, [](const QString&) {}, m_dir->filePath(u"offline"_s));
         m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
                                                               .catalogue = *m_catalogue,
                                                               .covers = *m_covers,
                                                               .library = *m_library,
                                                               .files = *m_files,
+                                                              .offline = *m_offline,
+                                                              .connection = m_connection,
                                                               .playback = *m_playback,
                                                               .places = m_places},
                                                     *m_look);
@@ -739,6 +745,8 @@ private:
     std::unique_ptr<services::Playback> m_playback;
     std::unique_ptr<services::Library> m_library;
     std::unique_ptr<services::OwnFiles> m_files;
+    services::Connection m_connection;
+    std::unique_ptr<services::OfflineSongs> m_offline;
     ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };

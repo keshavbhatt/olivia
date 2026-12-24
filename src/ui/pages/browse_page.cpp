@@ -254,7 +254,7 @@ void BrowsePage::askForFirstMood()
 QWidget* BrowsePage::makeChart()
 {
     if (m_chart->songs.isEmpty()) {
-        return makeFailed(tr("Could not get the charts"), m_chart->error, [this] {
+        return makeFailed(m_music, tr("Could not get the charts"), m_chart->error, [this] {
             m_chart.reset();
             showOpenTab();
         });
@@ -283,7 +283,7 @@ QWidget* BrowsePage::makeNew()
         return body;
     }
     delete body;
-    return makeFailed(tr("Could not get new music"), m_new->error, [this] {
+    return makeFailed(m_music, tr("Could not get new music"), m_new->error, [this] {
         m_new.reset();
         showOpenTab();
     });
@@ -293,7 +293,7 @@ QWidget* BrowsePage::makeMoods()
 {
     const QList<core::Shelf>& shelves = m_moods->page.shelves;
     if (shelves.isEmpty()) {
-        return makeFailed(tr("Could not get the moods"), m_moods->error, [this] {
+        return makeFailed(m_music, tr("Could not get the moods"), m_moods->error, [this] {
             m_moods.reset();
             showOpenTab();
         });

@@ -13,6 +13,8 @@
 #include "services/files/own_sounds.h"
 #include "services/library/library.h"
 #include "services/library/listening_log.h"
+#include "services/offline/connection.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "ui/look.h"
 #include "ui/parts/places.h"
@@ -50,7 +52,7 @@ void printLine(std::FILE* stream, const QString& text)
 }
 
 services::Playback::Taste tasteOf(services::Library& library, core::Settings& settings,
-                                  services::OwnFiles& files)
+                                  services::OwnFiles& files, services::OfflineSongs& offline)
 {
     return {
         .heardToday =
@@ -70,6 +72,12 @@ services::Playback::Taste tasteOf(services::Library& library, core::Settings& se
         .files =
             [&files] {
                 QList<core::Song> songs = files.songs();
+                std::ranges::shuffle(songs, *QRandomGenerator::global());
+                return songs;
+            },
+        .here =
+            [&files, &offline] {
+                QList<core::Song> songs = offline.keptSongs() + files.songs();
                 std::ranges::shuffle(songs, *QRandomGenerator::global());
                 return songs;
             },
@@ -131,18 +139,28 @@ int main(int argc, char* argv[])
     QNetworkAccessManager network;
     services::Engine engine(network, core::paths::dataDir() + u"/engine"_s, services::engine_release::home());
     services::SoundFinder sounds(engine, core::paths::cacheDir() + u"/engine"_s);
-    services::YouTubeMusic catalogue(network, services::desktopCountry());
-    services::Covers covers(core::paths::cacheDir() + u"/covers"_s);
+    services::YouTubeMusic music(network, services::desktopCountry());
+    services::Connection connection;
+    services::ConnectedCatalogue catalogue(music, connection);
+    services::Covers covers(core::paths::cacheDir() + u"/covers"_s,
+                            core::paths::dataDir() + u"/offline/covers"_s);
     services::Library library(core::paths::dataDir() + u"/library.db"_s);
     services::OwnFiles files(library.store(), core::paths::dataDir() + u"/covers"_s);
-    services::OwnSounds allSounds(files, sounds);
+    services::OfflineSongs offline(
+        library.store(), sounds, [&sounds](const QString& song) { sounds.prepareLast(song); },
+        core::paths::dataDir() + u"/offline"_s);
+    QObject::connect(&offline, &services::OfflineSongs::kept, &covers, &services::Covers::keep);
+    services::OwnSounds allSounds(files, offline, sounds);
     services::Player player(allSounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
-    services::Playback playback(player, catalogue, [&sounds](QStringList songs) {
-        songs.removeIf(core::isFile);
+    services::Playback playback(player, catalogue, [&sounds, &offline, &connection](QStringList songs) {
+        songs.removeIf([&offline](const QString& id) { return core::isFile(id) || offline.isKept(id); });
+        if (connection.isTurnedOff()) {
+            songs.clear();
+        }
         sounds.prepare(songs);
     });
     const services::ListeningLog log(player, library);
-    playback.setTaste(tasteOf(library, settings, files));
+    playback.setTaste(tasteOf(library, settings, files, offline));
     const auto keepSession = [&library, &playback, &player] {
         library.keepSession({.songs = playback.queue().songs(), .position = player.position()});
     };
@@ -151,12 +169,38 @@ int main(int argc, char* argv[])
     keeping.setInterval(kKeepAfter);
     QObject::connect(&keeping, &QTimer::timeout, &library, keepSession);
     QObject::connect(&playback, &services::Playback::queueChanged, &keeping, qOverload<>(&QTimer::start));
+    const auto followConnection = [&] {
+        const bool off = connection.isTurnedOff();
+        allSounds.setOthersOff(off);
+        covers.setOffline(off);
+        engine.setOffline(off);
+        offline.setHeld(off);
+        if (off || playback.pickError() == services::CatalogueError::Offline) {
+            playback.pickAgain();
+        }
+        if (!connection.isOffline() && offline.problem() == services::OfflineSongs::Problem::Offline) {
+            offline.retry();
+        }
+    };
+    connection.setTurnedOff(settings.worksOffline());
+    connection.followNetwork();
+    QObject::connect(&connection, &services::Connection::changed, &playback, followConnection);
+    QObject::connect(&sounds, &services::SoundSource::failed, &connection,
+                     [&connection](const QString& /*song*/, services::SoundError error) {
+                         if (error == services::SoundError::Offline) {
+                             connection.setLost(true);
+                         }
+                     });
+    QObject::connect(&sounds, &services::SoundSource::found, &connection,
+                     [&connection] { connection.setLost(false); });
     ui::Places places;
     ui::MainWindow window({.settings = settings,
                            .catalogue = catalogue,
                            .covers = covers,
                            .library = library,
                            .files = files,
+                           .offline = offline,
+                           .connection = connection,
                            .playback = playback,
                            .places = places},
                           look);
@@ -171,10 +215,12 @@ int main(int argc, char* argv[])
                              files.look();
                          }
                      });
+    engine.setOffline(connection.isTurnedOff());
     engine.start();
     tellReady();
     const services::Library::Session last = library.session();
     playback.restore(last.songs, last.position);
+    followConnection();
     window.restoreGeometry(settings.windowGeometry());
     QObject::connect(&instance, &core::SingleInstance::commandReceived, &window,
                      [&window](const QJsonObject& /*command*/) { window.bringForward(); });

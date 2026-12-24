@@ -37,6 +37,7 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, in
     , m_song(song)
     , m_actions(new QHBoxLayout)
     , m_title(new tk::ui::ElidedLabel(song.title))
+    , m_artists(new tk::ui::ElidedLabel(song.artistNames()))
 {
     using namespace tk::ui;
     setFocusPolicy(Qt::TabFocus);
@@ -44,15 +45,14 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, in
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     setAccessibleName(tr("Play %1 by %2").arg(song.title, song.artistNames()));
 
-    auto* artists = new ElidedLabel(song.artistNames());
     setRole(m_title, Role::BodyStrong);
-    setRole(artists, Role::Small);
-    setTone(artists, Tone::Muted);
+    setRole(m_artists, Role::Small);
+    setTone(m_artists, Tone::Muted);
     auto* words = new QVBoxLayout;
     words->setSpacing(gap::tight());
     words->addStretch();
     words->addWidget(m_title);
-    words->addWidget(artists);
+    words->addWidget(m_artists);
     words->addStretch();
 
     auto* row = new QHBoxLayout(this);
@@ -111,6 +111,13 @@ void SongRow::setCurrent(bool current)
         tk::ui::setTone(m_title, current ? tk::ui::Tone::Accent : tk::ui::Tone::Text);
         update();
     }
+}
+
+void SongRow::setTrouble(const QString& trouble)
+{
+    m_artists->setText(trouble);
+    tk::ui::setTone(m_artists, tk::ui::Tone::Warning);
+    tk::ui::setTone(m_title, tk::ui::Tone::Muted);
 }
 
 void SongRow::addAction(QWidget* action)

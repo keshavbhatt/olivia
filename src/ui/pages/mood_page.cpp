@@ -43,7 +43,7 @@ void MoodPage::load()
 void MoodPage::onAnswer(const services::PageAnswer& answer)
 {
     if (answer.error != services::CatalogueError::None || answer.page.shelves.isEmpty()) {
-        showBody(makeFailed(tr("Could not open this page"), answer.error, [this] { load(); }));
+        showBody(makeFailed(m_music, tr("Could not open this page"), answer.error, [this] { load(); }));
         return;
     }
     auto* body = new QWidget;

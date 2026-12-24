@@ -40,6 +40,10 @@ qt_add_library(olivia_services STATIC
     library/store.h
     logging.cpp
     logging.h
+    offline/connection.cpp
+    offline/connection.h
+    offline/offline_songs.cpp
+    offline/offline_songs.h
     playback/playback.cpp
     playback/playback.h
     player/mpv_handle.cpp

@@ -1,6 +1,8 @@
 #include "ui/pages/search_page.h"
 
 #include "services/files/own_files.h"
+#include "services/offline/connection.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
@@ -10,6 +12,7 @@
 #include "tk/ui/text.h"
 #include "ui/parts/card_grid.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/failed.h"
 #include "ui/parts/music_folders.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
@@ -153,17 +156,24 @@ void SearchPage::showFiles()
     showBody(scrolled(page, column));
 }
 
-QWidget* SearchPage::onlyFiles(const QList<core::Song>& songs)
+QWidget* SearchPage::onlyHere(const QList<core::Song>& songs)
 {
+    const QString words = tr("Offline: only songs on this computer are searched.");
     auto* page = new QWidget;
     auto* column = pageColumn(page);
-    auto* note = new tk::ui::NoteBox(
-        tk::ui::State::Note, tr("The music service did not answer: these are songs on this computer."),
-        tr("Try again"));
-    connect(note, &tk::ui::NoteBox::actionTriggered, this, &SearchPage::find);
-    addInLine(column, note);
-    column->addWidget(songList(songs));
-    column->addStretch();
+    if (m_music.connection.isTurnedOff()) {
+        auto* line = new tk::ui::Paragraph(words);
+        tk::ui::setTone(line, tk::ui::Tone::Muted);
+        addInLine(column, line);
+    } else {
+        auto* note = new tk::ui::NoteBox(tk::ui::State::Note, words, tr("Try again"));
+        connect(note, &tk::ui::NoteBox::actionTriggered, this, &SearchPage::find);
+        addInLine(column, note);
+    }
+    column->addWidget(songs.isEmpty() ? nothing() : songList(songs), songs.isEmpty() ? 1 : 0);
+    if (!songs.isEmpty()) {
+        column->addStretch();
+    }
     return scrolled(page, column);
 }
 
@@ -309,19 +319,11 @@ QWidget* SearchPage::nothing() const
 QWidget* SearchPage::failed(CatalogueError error)
 {
     const bool anySong = m_tabs->current() == All || m_tabs->current() == Songs;
-    if (const QList<core::Song> songs = m_music.files.find(m_words); anySong && !songs.isEmpty()) {
-        return onlyFiles(songs);
+    const QList<core::Song> songs = m_music.offline.find(m_words) + m_music.files.find(m_words);
+    if (anySong && (!songs.isEmpty() || m_music.connection.isTurnedOff())) {
+        return onlyHere(songs);
     }
-    auto* page = new tk::ui::EmptyState(u"wifi-off"_s, tr("Could not search"),
-                                        error == CatalogueError::Offline
-                                            ? tr("The music service did not answer.")
-                                            : tr("The music service answered in a way Olivia cannot use."),
-                                        tk::ui::EmptyKind::Failed);
-    QPushButton* again =
-        tk::ui::button(tr("Try again"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"refresh-cw"_s);
-    connect(again, &QPushButton::clicked, this, &SearchPage::find);
-    page->addAction(again);
-    return scrolled(page);
+    return scrolled(makeFailed(m_music, tr("Could not search"), error, [this] { find(); }));
 }
 
 QWidget* SearchPage::bestMatch(const core::Card& card)

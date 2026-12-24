@@ -47,6 +47,9 @@ public:
     /// Offers each song with a button that says Add, for `add`.
     void setOffer(std::function<void(const core::Song&)> add) { m_offer = std::move(add); }
 
+    /// Says on the row which songs could not be kept offline, with a way to try again.
+    void setTroubleShown(bool shown) { m_troubleShown = shown; }
+
 Q_SIGNALS:
     void songClicked(int index);
     /// The song at `from` is to stand at `to`.
@@ -72,6 +75,7 @@ private:
     Look m_look;
     bool m_addShown = false;
     bool m_own = false;
+    bool m_troubleShown = false;
     std::function<void(const core::Song&)> m_offer;
     QList<core::Song> m_songs;
     tk::ui::LongList* m_list;

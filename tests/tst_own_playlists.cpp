@@ -5,6 +5,8 @@
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
 #include "services/library/library.h"
+#include "services/offline/connection.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/fields.h"
@@ -28,6 +30,7 @@
 #include "ui/parts/song_row.h"
 #include "ui/shell/main_window.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
@@ -104,9 +107,12 @@ private Q_SLOTS:
         m_covers = std::make_unique<services::Covers>(m_dir->filePath(u"covers"_s));
         m_library = std::make_unique<services::Library>(m_dir->filePath(u"library.db"_s));
         m_files = std::make_unique<services::OwnFiles>(m_library->store(), m_dir->filePath(u"own"_s));
-        m_window = std::make_unique<ui::MainWindow>(
-            ui::Music{*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_playback, m_places},
-            *m_look);
+        m_offline = std::make_unique<services::OfflineSongs>(
+            m_library->store(), *m_sounds, [](const QString&) {}, m_dir->filePath(u"offline"_s));
+        m_window = std::make_unique<ui::MainWindow>(ui::Music{*m_settings, *m_catalogue, *m_covers,
+                                                              *m_library, *m_files, *m_offline, m_connection,
+                                                              *m_playback, m_places},
+                                                    *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
         m_window->openPlace(ui::MainWindow::Playlists);
@@ -117,6 +123,7 @@ private Q_SLOTS:
         m_window.reset();
         m_playback.reset();
         m_player.reset();
+        m_offline.reset();
         m_files.reset();
         m_library.reset();
     }
@@ -416,10 +423,39 @@ private Q_SLOTS:
         QVERIFY(m_files->songs().isEmpty());
     }
 
+    void aPlaylistIsKeptOfflineAndHeardThere()
+    {
+        FakeServer server(FakeAnswer{.body = "sound"});
+        const qint64 id = lists().add({.name = u"Late trains"_s}, songs(u"ab"_s));
+        for (const QString& one : {u"a"_s, u"b"_s}) {
+            m_sounds->sounds.insert(one, {.songId = one, .url = server.address(u'/' + one)});
+            m_sounds->ahead.append(one);
+        }
+        open(id);
+        QTRY_VERIFY(find<QPushButton>(u"keepOffline"_s) != nullptr);
+        auto* keep = find<QPushButton>(u"keepOffline"_s);
+        QCOMPARE(keep->text(), u"Keep offline"_s);
+        keep->click();
+        QTRY_COMPARE(keep->text(), u"Remove from offline"_s);
+        m_window->openPlace(ui::MainWindow::Offline);
+        QTRY_VERIFY(find<QPushButton>(u"playOffline"_s) != nullptr);
+        m_window->findChild<QAction*>(u"workOffline"_s)->trigger();
+        QVERIFY(m_connection.isTurnedOff() && m_settings->worksOffline());
+        m_window->search(u"song"_s);
+        QTRY_VERIFY(m_window->findChildren<ui::SongRow*>().size() >= 2);
+        m_window->findChild<QAction*>(u"workOffline"_s)->trigger();
+        QVERIFY(!m_connection.isTurnedOff() && !m_settings->worksOffline());
+        open(id);
+        QTRY_VERIFY(find<QPushButton>(u"keepOffline"_s) != nullptr);
+        find<QPushButton>(u"keepOffline"_s)->click();
+        QCOMPARE(m_offline->keptCount(), 0);
+    }
+
 private:
     [[nodiscard]] ui::Music music()
     {
-        return {*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_playback, m_places};
+        return {*m_settings, *m_catalogue, *m_covers,   *m_library, *m_files,
+                *m_offline,  m_connection, *m_playback, m_places};
     }
     [[nodiscard]] Playlists& lists() { return m_library->playlists(); }
     void open(qint64 id) { m_window->openPage({.kind = core::Kind::Own, .id = QString::number(id)}); }
@@ -485,6 +521,8 @@ private:
     std::unique_ptr<services::Covers> m_covers;
     std::unique_ptr<services::Library> m_library;
     std::unique_ptr<services::OwnFiles> m_files;
+    services::Connection m_connection;
+    std::unique_ptr<services::OfflineSongs> m_offline;
     ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };

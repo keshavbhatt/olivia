@@ -1,5 +1,6 @@
 #include "services/files/own_files.h"
 
+#include "core/music/song_search.h"
 #include "services/library/store.h"
 
 #include <QCollator>
@@ -550,17 +551,7 @@ QList<Card> OwnFiles::subfolders() const
 
 QList<Song> OwnFiles::find(const QString& words) const
 {
-    const QStringList wanted = words.simplified().split(u' ', Qt::SkipEmptyParts);
-    QList<Song> found;
-    if (wanted.isEmpty()) {
-        return found;
-    }
-    std::ranges::copy_if(songs(), std::back_inserter(found), [&wanted](const Song& song) {
-        const QString all = song.title + u' ' + song.artistNames() + u' ' + song.album.name;
-        return std::ranges::all_of(
-            wanted, [&all](const QString& word) { return all.contains(word, Qt::CaseInsensitive); });
-    });
-    return found;
+    return core::songsWith(songs(), words);
 }
 
 } // namespace olivia::services

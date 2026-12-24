@@ -1,11 +1,13 @@
 #include "ui/parts/song_list.h"
 
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/lists.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "ui/parts/grip.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 
@@ -83,6 +85,16 @@ QWidget* SongList::makeRow(int index)
                                : m_look == Look::Ranks ? SongRow::Look::Ranked
                                                        : SongRow::Look::Wide;
     auto* row = new SongRow(m_music.covers, song, look, index + 1);
+    if (!core::isFile(song.id)) {
+        row->addAction(new OfflineMark(m_music, song.id));
+    }
+    if (m_troubleShown && m_music.offline.state(song.id) == services::OfflineSongs::State::Failed) {
+        row->setTrouble(tr("Could not be kept"));
+        QPushButton* again = tk::ui::button(tr("Try again"), tk::ui::Kind::Default, tk::ui::Size::Small);
+        again->setAccessibleDescription(song.title);
+        connect(again, &QPushButton::clicked, this, [this, id = song.id] { m_music.offline.retry(id); });
+        row->addAction(again);
+    }
     if (m_addShown) {
         QToolButton* add = tk::ui::iconButton(u"list-plus"_s, tr("Add to the queue"), {}, tk::ui::Kind::Flat,
                                               tk::ui::Size::Small);

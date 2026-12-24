@@ -57,6 +57,8 @@ Q_SIGNALS:
     void failed(const QString& songId, olivia::services::SoundError error);
     /// A song nobody waits for is known now.
     void prepared(const QString& songId);
+    /// Nor can it be known now.
+    void notPrepared(const QString& songId, olivia::services::SoundError error);
 };
 
 } // namespace olivia::services

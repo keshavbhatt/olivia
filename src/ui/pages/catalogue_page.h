@@ -13,6 +13,7 @@ class QVBoxLayout;
 namespace olivia::ui {
 
 class Hero;
+class KeepOffline;
 class SongList;
 
 /// The page of an album, an artist or a playlist: who and what it is, its songs, and shelves of
@@ -47,6 +48,7 @@ private:
     Music m_music;
     core::Page m_page;
     Hero* m_hero;
+    KeepOffline* m_keep;
     QPushButton* m_play;
     /// Shuffle, or the radio of an artist.
     QPushButton* m_second;

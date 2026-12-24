@@ -1,5 +1,9 @@
 #include "ui/pages/home_page.h"
 
+#include "core/settings/settings.h"
+#include "services/files/own_files.h"
+#include "services/offline/connection.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
@@ -10,6 +14,7 @@
 #include "ui/parts/country.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/mood_grid.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
@@ -28,6 +33,8 @@ using services::Engine;
 
 namespace {
 
+/// Songs on a shelf of what is on this computer.
+constexpr qsizetype kOnShelf = 7;
 constexpr int kMoodRows = 2;
 
 QString engineTrouble(Engine::Problem problem)
@@ -62,11 +69,14 @@ HomePage::HomePage(const Music& music, QWidget* parent)
                                        "have changed something."),
                                     tr("Check for an update")))
     , m_noAnswer(new tk::ui::NoteBox(tk::ui::State::Error, {}, tr("Try again")))
+    , m_offline(new tk::ui::NoteBox(tk::ui::State::Note, {}, tr("Try again")))
     , m_mixes(new CardShelf(music))
     , m_because(new CardShelf(music))
     , m_new(new CardShelf(music))
     , m_recent(new CardShelf(music))
     , m_popular(new CardShelf(music))
+    , m_kept(new CardShelf(music))
+    , m_files(new CardShelf(music))
     , m_moodShelf(new QWidget)
     , m_moods(new MoodGrid(music, {}, kMoodRows))
     , m_bring(new QWidget)
@@ -85,6 +95,14 @@ HomePage::HomePage(const Music& music, QWidget* parent)
 
     connect(&m_home, &services::HomeMusic::changed, this, &HomePage::showShelves);
     connect(&music.playback.player(), &services::Player::stateChanged, this, &HomePage::showNotes);
+    connect(&music.connection, &services::Connection::changed, this, [this] {
+        if (!m_music.connection.isOffline() && m_home.error() != CatalogueError::None) {
+            m_home.refresh();
+        }
+        showShelves();
+    });
+    connect(&music.offline, &services::OfflineSongs::changed, this, &HomePage::showOffline);
+    connect(&music.files, &services::OwnFiles::changed, this, &HomePage::showOffline);
     showEngine();
     showShelves();
 }
@@ -97,13 +115,22 @@ void HomePage::addNotes(QVBoxLayout* column)
     m_noSound->setObjectName(u"noSound"_s);
     m_noAnswer->setObjectName(u"noAnswer"_s);
     for (QWidget* part : {static_cast<QWidget*>(m_fetching), static_cast<QWidget*>(m_noEngine),
-                          static_cast<QWidget*>(m_noSound), static_cast<QWidget*>(m_noAnswer)}) {
+                          static_cast<QWidget*>(m_noSound), static_cast<QWidget*>(m_noAnswer),
+                          static_cast<QWidget*>(m_offline)}) {
         addInLine(column, part);
     }
     connect(m_noEngine->actionButton(), &QPushButton::clicked, this, &HomePage::engineWanted);
     connect(m_noSound->actionButton(), &QPushButton::clicked, this, [this] {
         Q_EMIT engineWanted();
         tk::ui::showToast(window(), tr("Looking for an update. Try a song again in a moment."));
+    });
+    m_offline->setObjectName(u"offlineNote"_s);
+    connect(m_offline->actionButton(), &QPushButton::clicked, this, [this] {
+        if (m_music.connection.isTurnedOff()) {
+            setWorksOffline(m_music, false);
+        } else {
+            m_home.refresh();
+        }
     });
     connect(m_noAnswer->actionButton(), &QPushButton::clicked, &m_home, &services::HomeMusic::refresh);
 }
@@ -120,9 +147,12 @@ void HomePage::addShelves(QVBoxLayout* column)
     moods->addWidget(head);
     moods->addWidget(m_moods);
     m_recent->setAll([this] { m_music.places.showRecent(); });
+    m_kept->setAll([this] { m_music.places.showOffline(); });
+    m_files->setAll([this] { m_music.places.showFiles(); });
     for (QWidget* shelf :
          {static_cast<QWidget*>(m_mixes), static_cast<QWidget*>(m_because), static_cast<QWidget*>(m_new),
-          static_cast<QWidget*>(m_recent), static_cast<QWidget*>(m_popular), m_moodShelf}) {
+          static_cast<QWidget*>(m_recent), static_cast<QWidget*>(m_popular), static_cast<QWidget*>(m_kept),
+          static_cast<QWidget*>(m_files), m_moodShelf}) {
         addInLine(column, shelf);
     }
     QPushButton* import =
@@ -174,11 +204,45 @@ void HomePage::showNotes()
 {
     m_noSound->setVisible(m_music.playback.hasGivenUp());
     const CatalogueError error = m_home.error();
-    m_noAnswer->setVisible(error != CatalogueError::None);
+    m_noAnswer->setVisible(error != CatalogueError::None && !m_music.connection.isOffline());
     m_noAnswer->setText(error == CatalogueError::Offline
                             ? tr("Could not get new music. Check the internet connection.")
                             : tr("Could not get new music. The music service answered in a way Olivia "
                                  "cannot use."));
+}
+
+void HomePage::showOffline()
+{
+    const services::Connection& connection = m_music.connection;
+    const bool offline = connection.isOffline();
+    m_offline->setVisible(offline);
+    const bool nothing = m_music.offline.keptCount() == 0 && m_music.files.songs().isEmpty();
+    const QString state = connection.isTurnedOff() ? tr("You are working offline.") : tr("No internet.");
+    m_offline->setText(nothing ? tr("%1 Nothing is kept on this computer yet.").arg(state)
+                       : connection.isTurnedOff()
+                           ? state
+                           : tr("%1 Olivia plays what you keep on this computer.").arg(state));
+    m_offline->actionButton()->setText(connection.isTurnedOff() ? tr("Go online") : tr("Try again"));
+    const auto cards = [offline](const QList<core::Song>& songs) {
+        QList<core::Card> all;
+        for (const core::Song& song : songs.first(std::min(offline ? kOnShelf : 0, songs.size()))) {
+            all.append(core::cardOf(song));
+        }
+        return all;
+    };
+    m_kept->setShelf({.title = tr("Kept offline"), .cards = cards(m_music.offline.keptSongs())}, false);
+    m_files->setShelf({.title = tr("Your files"), .cards = cards(m_music.files.songs())}, false);
+    if (!offline) {
+        return;
+    }
+    m_head->setTitle(tr("Home"));
+    m_head->setSubtitle({});
+    m_busy->hide();
+    for (CardShelf* shelf : {m_mixes, m_because, m_new, m_recent, m_popular}) {
+        shelf->setShelf({}, false);
+    }
+    m_moodShelf->hide();
+    m_bring->hide();
 }
 
 void HomePage::showShelves()
@@ -207,6 +271,7 @@ void HomePage::showShelves()
     m_moods->setMoods(m_home.moods());
     m_moodShelf->setVisible(first && !m_home.moods().isEmpty());
     m_bring->setVisible(first);
+    showOffline();
 }
 
 } // namespace olivia::ui

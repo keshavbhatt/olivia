@@ -1,10 +1,12 @@
 #include "ui/parts/song_actions.h"
 
 #include "services/library/library.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
 
@@ -116,6 +118,25 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
     QWidget* window = button->window();
     QObject::connect(addMenuItem(menu, u"ban"_s, words("Not for me")), &QAction::triggered, window,
                      [music, song, window] { turnAway(music, song, window); });
+    if (!core::isFile(song.id)) {
+        using State = services::OfflineSongs::State;
+        services::OfflineSongs& offline = music.offline;
+        const State state = offline.state(song.id);
+        const QString text = state == State::Kept      ? words("Remove from offline")
+                             : state == State::Waiting ? words("Stop keeping offline")
+                                                       : words("Keep offline");
+        QObject::connect(addMenuItem(menu, u"download"_s, text), &QAction::triggered, window,
+                         [music, song, window, state] {
+                             if (state == State::Kept) {
+                                 removeFromOffline(music, {song}, window);
+                             } else if (state == State::Waiting) {
+                                 music.offline.remove({song.id});
+                             } else {
+                                 music.offline.keep({song}, song.title);
+                                 tk::ui::showToast(window, words("Keeping %1 offline").arg(song.title));
+                             }
+                         });
+    }
     menu->addSeparator();
     Places& places = music.places;
     if (!song.album.id.isEmpty()) {

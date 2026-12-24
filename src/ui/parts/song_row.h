@@ -42,6 +42,8 @@ public:
     void setCurrent(bool current);
     /// Adds a small button before the length, for the pointer and the keyboard.
     void addAction(QWidget* action);
+    /// Why the song cannot be heard, in place of its artists.
+    void setTrouble(const QString& trouble);
     /// The handle that moves the row, at its start.
     void addGrip(QWidget* grip);
     /// The song's menu, at the very end.
@@ -70,6 +72,7 @@ private:
     core::Song m_song;
     QHBoxLayout* m_actions;
     tk::ui::ElidedLabel* m_title;
+    tk::ui::ElidedLabel* m_artists;
     tk::ui::ElidedLabel* m_album = nullptr;
     bool m_current = false;
     bool m_hover = false;

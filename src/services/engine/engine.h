@@ -54,6 +54,8 @@ public:
     void start();
     /// Looks now; also the way to try again after a problem.
     void look();
+    /// While offline it is not looked for.
+    void setOffline(bool offline);
 
     struct Status
     {
@@ -91,6 +93,7 @@ private:
     QNetworkAccessManager& m_network;
     QString m_folder;
     QUrl m_releases;
+    bool m_offline = false;
     QTimer m_daily;
     QNetworkReply* m_reply = nullptr;
     std::unique_ptr<QSaveFile> m_file;

@@ -12,6 +12,7 @@ inline constexpr QStringView kVolume = u"player/volume";
 inline constexpr QStringView kShare = u"picks/share";
 inline constexpr QStringView kGoesOn = u"picks/goesOn";
 inline constexpr QStringView kLeavesOutToday = u"picks/leavesOutToday";
+inline constexpr QStringView kWorksOffline = u"offline/works";
 inline constexpr QStringView kLooksForFiles = u"files/look";
 inline constexpr QStringView kChartCountry = u"browse/country";
 inline constexpr QStringView kPastSearches = u"search/past";

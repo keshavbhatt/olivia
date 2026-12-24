@@ -27,6 +27,7 @@ public:
     [[nodiscard]] SearchBox& search() const { return *m_search; }
     /// Whether there is a place to go back to.
     void setBackShown(bool shown);
+    void setOfflineShown(bool shown);
 
     [[nodiscard]] QSize sizeHint() const override;
 
@@ -37,6 +38,7 @@ private:
     QMenu* m_menu;
     QToolButton* m_back;
     SearchBox* m_search;
+    QWidget* m_offline;
 };
 
 } // namespace olivia::ui

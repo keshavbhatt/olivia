@@ -20,8 +20,8 @@ class Covers : public QObject
     Q_DISABLE_COPY_MOVE(Covers)
 
 public:
-    /// `folder` is the covers' own.
-    explicit Covers(const QString& folder, QObject* parent = nullptr);
+    /// `folder` is the covers' own, and `keptFolder` that of those which must last.
+    explicit Covers(const QString& folder, QString keptFolder = {}, QObject* parent = nullptr);
     ~Covers() override;
 
     /// Hands the cover, at least `side` pixels wide where there is one, to `then`: at once when it
@@ -29,7 +29,16 @@ public:
     /// is gone.
     void ask(const QUrl& cover, int side, QObject* asker, const std::function<void(const QImage&)>& then);
 
+    /// Fetches a cover to have it without the internet.
+    void keep(const QUrl& cover);
+    /// While offline, covers come only from this computer.
+    void setOffline(bool offline) { m_offline = offline; }
+
 private:
+    [[nodiscard]] QString keptFile(const QUrl& cover) const;
+
+    QString m_keptFolder;
+    bool m_offline = false;
     QNetworkAccessManager m_network;
     QCache<QUrl, QImage> m_known;
 };

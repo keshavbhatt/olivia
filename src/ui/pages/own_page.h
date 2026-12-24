@@ -13,6 +13,7 @@ class QToolButton;
 namespace olivia::ui {
 
 class Hero;
+class KeepOffline;
 class ShelfHead;
 class SongList;
 
@@ -53,6 +54,7 @@ private:
     services::Playlists::Playlist m_playlist;
     services::PlaylistImport m_update;
     Hero* m_hero;
+    KeepOffline* m_keep;
     QPushButton* m_play;
     QPushButton* m_shuffle;
     QToolButton* m_more;

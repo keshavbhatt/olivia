@@ -146,6 +146,9 @@ void SoundFinder::find(const QString& songId)
     }
     m_wanted = songId;
     if (!m_running.isEmpty() && m_running != songId) {
+        if (m_running == m_lastRunning) {
+            m_last = m_running;
+        }
         stopRun();
     }
     next();
@@ -163,6 +166,12 @@ void SoundFinder::stopFinding()
 void SoundFinder::prepare(const QStringList& songIds)
 {
     m_ahead = songIds;
+    next();
+}
+
+void SoundFinder::prepareLast(const QString& songId)
+{
+    m_last = songId;
     next();
 }
 
@@ -194,6 +203,15 @@ void SoundFinder::next()
         if (!known(songId)) {
             run(songId);
             return;
+        }
+    }
+    if (!m_last.isEmpty() && !isResting()) {
+        const QString songId = std::exchange(m_last, {});
+        if (known(songId)) {
+            Q_EMIT prepared(songId);
+        } else {
+            m_lastRunning = songId;
+            run(songId);
         }
     }
 }
@@ -301,6 +319,8 @@ void SoundFinder::onFailed(const QString& songId, SoundError error)
     if (songId == m_wanted) {
         m_wanted.clear();
         Q_EMIT failed(songId, error);
+    } else {
+        Q_EMIT notPrepared(songId, error);
     }
     next();
 }

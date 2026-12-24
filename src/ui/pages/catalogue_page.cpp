@@ -11,6 +11,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/failed.h"
 #include "ui/parts/hero.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -73,6 +74,7 @@ CataloguePage::CataloguePage(const Music& music, const core::Card& about, QWidge
     , m_music(music)
     , m_page{.about = about}
     , m_hero(new Hero(music.covers, about.kind == Kind::Artist ? kPerson : kCover))
+    , m_keep(new KeepOffline(music, about.kind == Kind::Album ? tr("the album") : tr("the playlist"), this))
     , m_play(tk::ui::button(tr("Play"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"play-solid"_s))
     , m_second(
           about.kind == Kind::Artist
@@ -88,6 +90,7 @@ CataloguePage::CataloguePage(const Music& music, const core::Card& about, QWidge
     m_hero->cover().setRound(about.kind == Kind::Artist);
     addActions();
     addInLine(m_column, m_hero);
+    addInLine(m_column, m_keep->progress());
     m_column->addStretch();
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, tk::ui::gap::tight(), 0, 0);
@@ -124,7 +127,8 @@ void CataloguePage::addActions()
     connect(m_more, &QToolButton::clicked, this, &CataloguePage::openMenu);
 
     for (QWidget* action : {static_cast<QWidget*>(m_play), static_cast<QWidget*>(m_second),
-                            static_cast<QWidget*>(m_heart), static_cast<QWidget*>(m_more)}) {
+                            static_cast<QWidget*>(m_keep->button()), static_cast<QWidget*>(m_heart),
+                            static_cast<QWidget*>(m_more)}) {
         m_hero->addAction(action);
     }
 }
@@ -147,6 +151,9 @@ void CataloguePage::showHero()
         if (!m_ready) {
             m_hero->setLine(about.line);
         }
+    }
+    if (about.kind != Kind::Artist) {
+        m_keep->setSongs(songs, about.title);
     }
     m_play->setEnabled(!songs.isEmpty());
     m_second->setEnabled(about.kind == Kind::Artist ? !m_page.radio.isEmpty() : songs.size() > 1);
@@ -247,7 +254,7 @@ void CataloguePage::load()
 void CataloguePage::onAnswer(const services::PageAnswer& answer)
 {
     if (answer.error != CatalogueError::None) {
-        showBody(makeFailed(tr("Could not open this page"), answer.error, [this] { load(); }));
+        showBody(makeFailed(m_music, tr("Could not open this page"), answer.error, [this] { load(); }));
         return;
     }
     const core::Card known = m_page.about;

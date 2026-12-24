@@ -1,12 +1,18 @@
 #include "services/covers/covers.h"
 
+#include "services/logging.h"
+
 #include <QBuffer>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
 #include <QImageReader>
 #include <QNetworkDiskCache>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QSaveFile>
 
 #include <algorithm>
 #include <array>
@@ -21,6 +27,7 @@ constexpr qint64 kDiskBytes = 200LL * 1024 * 1024;
 constexpr int kMemoryKilobytes = 48 * 1024;
 constexpr qint64 kMostBytes = 8LL * 1024 * 1024;
 constexpr int kMostSide = 4096;
+constexpr int kKeptSide = 544;
 /// Few sizes, so that one download serves every place a cover is shown at about that size.
 constexpr std::array kSides{120, 240, 544, 1080};
 
@@ -68,8 +75,9 @@ QUrl coverAt(const QUrl& cover, int side)
     return QUrl(address);
 }
 
-Covers::Covers(const QString& folder, QObject* parent)
+Covers::Covers(const QString& folder, QString keptFolder, QObject* parent)
     : QObject(parent)
+    , m_keptFolder(std::move(keptFolder))
     , m_known(kMemoryKilobytes)
 {
     auto* disk = new QNetworkDiskCache(this);
@@ -79,6 +87,33 @@ Covers::Covers(const QString& folder, QObject* parent)
 }
 
 Covers::~Covers() = default;
+
+QString Covers::keptFile(const QUrl& cover) const
+{
+    const QByteArray address = coverAt(cover, kKeptSide).toEncoded();
+    return m_keptFolder + u'/' +
+           QString::fromLatin1(QCryptographicHash::hash(address, QCryptographicHash::Sha1).toHex());
+}
+
+void Covers::keep(const QUrl& cover)
+{
+    if (cover.isEmpty() || cover.isLocalFile() || m_keptFolder.isEmpty() || QFile::exists(keptFile(cover))) {
+        return;
+    }
+    QNetworkReply* reply = m_network.get(QNetworkRequest(coverAt(cover, kKeptSide)));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, cover] {
+        reply->deleteLater();
+        const QByteArray bytes = reply->readAll();
+        if (reply->error() != QNetworkReply::NoError || bytes.size() > kMostBytes ||
+            !QDir().mkpath(m_keptFolder)) {
+            return;
+        }
+        QSaveFile file(keptFile(cover));
+        if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+            qCWarning(lcLibrary) << "a cover could not be kept:" << file.errorString();
+        }
+    });
+}
 
 void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::function<void(const QImage&)>& then)
 {
@@ -103,18 +138,23 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
         return;
     }
     QNetworkRequest request(address);
-    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
+                         m_offline ? QNetworkRequest::AlwaysCache : QNetworkRequest::PreferCache);
     QNetworkReply* reply = m_network.get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, address, then, asker = QPointer(asker)] {
-        reply->deleteLater();
-        const QImage image = read(*reply);
-        if (!image.isNull()) {
-            m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
-        }
-        if (asker != nullptr) {
-            then(image);
-        }
-    });
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, address, cover, side, then, asker = QPointer(asker)] {
+                reply->deleteLater();
+                QImage image = read(*reply);
+                if (const QString kept = keptFile(cover); image.isNull() && QFile::exists(kept)) {
+                    image = readFile(kept, sideFor(side));
+                }
+                if (!image.isNull()) {
+                    m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
+                }
+                if (asker != nullptr) {
+                    then(image);
+                }
+            });
 }
 
 } // namespace olivia::services

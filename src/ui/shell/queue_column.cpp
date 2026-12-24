@@ -1,6 +1,7 @@
 #include "ui/shell/queue_column.h"
 
 #include "core/settings/settings.h"
+#include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
@@ -121,6 +122,7 @@ void QueueColumn::refresh()
                       .failed = playback.pickError() != services::CatalogueError::None,
                       .fillsIn = playback.isFillingIn(),
                       .files = playback.goesOnWithFiles(),
+                      .offline = m_music.connection.isOffline(),
                       .goesOn = playback.goesOn(),
                       .repeats = playback.isRepeating()};
     if (m_body != nullptr && shown == m_shown) {
@@ -292,6 +294,12 @@ void QueueColumn::addPicks(const Shown& shown)
         addWords(busyLine(tr("Finding songs like %1...").arg(shown.chosen)));
         return;
     }
+    if (shown.offline && shown.picked.isEmpty() && shown.failed) {
+        auto* none = new Paragraph(tr("Offline: keep songs here to go on with them."));
+        setTone(none, Tone::Muted);
+        addWords(none);
+        return;
+    }
     if (shown.fillsIn || (shown.picked.isEmpty() && shown.failed)) {
         StatusLine* line =
             statusLine(State::Warning, tr("Could not get songs like this one."), tr("Try again"));
@@ -308,9 +316,11 @@ void QueueColumn::addPicks(const Shown& shown)
         return;
     }
     if (!shown.picked.isEmpty()) {
-        auto* why = new ElidedLabel(shown.fillsIn ? tr("Until then: songs you liked")
-                                    : shown.files ? tr("Songs from your files")
-                                                  : tr("Songs like %1").arg(shown.chosen));
+        auto* why =
+            new ElidedLabel(shown.fillsIn                  ? tr("Until then: songs you liked")
+                            : shown.files && shown.offline ? tr("Offline: from the songs you keep here")
+                            : shown.files                  ? tr("Songs from your files")
+                                                           : tr("Songs like %1").arg(shown.chosen));
         setRole(why, Role::Small);
         setTone(why, Tone::Muted);
         addWords(why);

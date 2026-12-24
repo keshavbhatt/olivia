@@ -55,7 +55,7 @@ private:
     [[nodiscard]] QWidget* nothing() const;
     [[nodiscard]] QWidget* failed(services::CatalogueError error);
     /// The listener's own files with those words, when nothing else can be searched.
-    [[nodiscard]] QWidget* onlyFiles(const QList<core::Song>& songs);
+    [[nodiscard]] QWidget* onlyHere(const QList<core::Song>& songs);
     [[nodiscard]] QWidget* bestMatch(const core::Card& card);
     [[nodiscard]] SongList* songList(const QList<core::Song>& songs);
 

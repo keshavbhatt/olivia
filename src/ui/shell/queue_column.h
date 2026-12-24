@@ -45,6 +45,7 @@ private:
         bool failed = false;
         bool fillsIn = false;
         bool files = false;
+        bool offline = false;
         bool goesOn = true;
         bool repeats = false;
         friend bool operator==(const Shown&, const Shown&) = default;

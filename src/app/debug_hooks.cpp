@@ -20,6 +20,8 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace olivia::app {
@@ -79,8 +81,12 @@ void press(ui::MainWindow& window, const QString& what)
         field->setText(what.section(u'=', 1));
     } else if (auto* sheet = window.findChild<ui::ImportSheet*>(); sheet != nullptr && name == u"file"_s) {
         sheet->takeFile(what.section(u'=', 1));
-    } else if (auto* found = window.findChild<QAbstractButton*>(name)) {
-        found->click();
+    } else {
+        const QList<QAbstractButton*> buttons = window.findChildren<QAbstractButton*>(name);
+        const auto shown = std::ranges::find_if(buttons, &QWidget::isVisible);
+        if (shown != buttons.end()) {
+            (*shown)->click();
+        }
     }
 }
 

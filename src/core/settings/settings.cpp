@@ -130,6 +130,16 @@ void Settings::setGoesOn(bool goesOn)
     }
 }
 
+bool Settings::worksOffline() const
+{
+    return m_store.value(keys::kWorksOffline, false).toBool();
+}
+
+void Settings::setWorksOffline(bool offline)
+{
+    std::ignore = store(keys::kWorksOffline, offline);
+}
+
 bool Settings::looksForFiles() const
 {
     return m_store.value(keys::kLooksForFiles, true).toBool();

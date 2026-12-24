@@ -15,6 +15,7 @@ class PageHead;
 
 namespace olivia::ui {
 
+class KeepOffline;
 class SongList;
 struct Playlist;
 
@@ -46,6 +47,7 @@ private:
     tk::ui::PageHead* m_head;
     QPushButton* m_play;
     QPushButton* m_shuffle;
+    KeepOffline* m_keep;
     SongList* m_list;
     QStackedLayout* m_body;
     bool m_stale = true;

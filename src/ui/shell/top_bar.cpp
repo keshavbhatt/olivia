@@ -3,6 +3,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/search_box.h"
 
@@ -25,6 +26,7 @@ TopBar::TopBar(const Music& music, QWidget* parent)
     , m_menu(new QMenu(this))
     , m_back(tk::ui::iconButton(u"arrow-left"_s, tr("Back"), QKeySequence(Qt::ALT | Qt::Key_Left)))
     , m_search(new SearchBox(music))
+    , m_offline(new tk::ui::Badge(tr("Offline")))
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
@@ -42,6 +44,8 @@ TopBar::TopBar(const Music& music, QWidget* parent)
     row->addWidget(m_back);
     row->addWidget(m_search, 1);
     row->addStretch();
+    row->addWidget(m_offline);
+    m_offline->hide();
     row->addWidget(open);
 }
 
@@ -50,6 +54,11 @@ TopBar::~TopBar() = default;
 void TopBar::setBackShown(bool shown)
 {
     m_back->setVisible(shown);
+}
+
+void TopBar::setOfflineShown(bool shown)
+{
+    m_offline->setVisible(shown);
 }
 
 QSize TopBar::sizeHint() const

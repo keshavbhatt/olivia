@@ -85,9 +85,17 @@ void Engine::start()
     }
 }
 
+void Engine::setOffline(bool offline)
+{
+    m_offline = offline;
+    if (!offline && m_daily.isActive() && isDue()) {
+        look();
+    }
+}
+
 void Engine::look()
 {
-    if (m_reply != nullptr) {
+    if (m_reply != nullptr || m_offline) {
         return;
     }
     m_problem = Problem::None;

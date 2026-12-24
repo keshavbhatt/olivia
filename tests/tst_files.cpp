@@ -5,6 +5,7 @@
 #include "services/files/own_sounds.h"
 #include "services/files/tags.h"
 #include "services/library/library.h"
+#include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "services/player/player.h"
 
@@ -206,7 +207,9 @@ private Q_SLOTS:
     {
         read();
         FakeSounds others;
-        services::OwnSounds sounds(*m_files, others);
+        services::OfflineSongs offline(
+            m_library->store(), others, [](const QString&) {}, m_dir->filePath(u"offline"_s));
+        services::OwnSounds sounds(*m_files, offline, others);
         FakeCatalogue catalogue;
         services::Player player(sounds, "null");
         services::Playback playback(player, catalogue, [](const QStringList&) {});
@@ -228,7 +231,9 @@ private Q_SLOTS:
     {
         read();
         FakeSounds others;
-        services::OwnSounds sounds(*m_files, others);
+        services::OfflineSongs offline(
+            m_library->store(), others, [](const QString&) {}, m_dir->filePath(u"offline"_s));
+        services::OwnSounds sounds(*m_files, offline, others);
         FakeCatalogue catalogue;
         core::Song same = m_files->songs().first();
         same.id = u"known"_s;
@@ -249,7 +254,9 @@ private Q_SLOTS:
     {
         read();
         FakeSounds others;
-        services::OwnSounds sounds(*m_files, others);
+        services::OfflineSongs offline(
+            m_library->store(), others, [](const QString&) {}, m_dir->filePath(u"offline"_s));
+        services::OwnSounds sounds(*m_files, offline, others);
         QSignalSpy failed(&sounds, &services::SoundSource::failed);
         const QString id = m_files->songs().first().id;
         QVERIFY(QFile::remove(m_files->pathOf(id)));

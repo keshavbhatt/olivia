@@ -32,6 +32,8 @@ public:
     [[nodiscard]] std::optional<Sound> known(const QString& songId) const override;
     /// Songs that may be wanted soon, the likeliest first, in place of the ones named before.
     void prepare(const QStringList& songIds);
+    /// A song to be kept: it is looked for when nothing else is.
+    void prepareLast(const QString& songId);
 
     /// How long preparing rests after the first refusal; twice as long after each one more.
     static constexpr std::chrono::minutes kFirstRest{1};
@@ -51,6 +53,8 @@ private:
     QHash<QString, Sound> m_known;
     QString m_wanted;
     QStringList m_ahead;
+    QString m_last;
+    QString m_lastRunning;
     QString m_running;
     QPointer<QProcess> m_process;
     QTimer m_rest;

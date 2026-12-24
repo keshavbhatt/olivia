@@ -241,7 +241,7 @@ private Q_SLOTS:
     {
         m_playback->setTaste({.liked = [] { return QList<Song>{song(u"a"_s), song(u"b"_s), song(u"c"_s)}; }});
         m_playback->play(song(u"a"_s));
-        m_catalogue->answer(0, {.error = CatalogueError::Offline});
+        m_catalogue->answer(0, {.error = CatalogueError::Refused});
         const QStringList liked{u"b"_s, u"c"_s};
         QTRY_COMPARE(ids(m_playback->queue().coming()), liked);
         QVERIFY(m_playback->isFillingIn());
@@ -251,6 +251,16 @@ private Q_SLOTS:
         m_catalogue->answer(1, {.songs = {song(u"d"_s)}});
         QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"d"_s});
         QVERIFY(!m_playback->isFillingIn());
+    }
+
+    void withoutInternetItGoesOnWithWhatIsHere()
+    {
+        m_playback->setTaste({.liked = [] { return QList<Song>{song(u"b"_s)}; },
+                              .here = [] { return QList<Song>{song(u"a"_s), song(u"c"_s)}; }});
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.error = CatalogueError::Offline});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"c"_s});
+        QVERIFY(m_playback->goesOnWithFiles() && !m_playback->isFillingIn());
     }
 
     void picksFollowTheTaste()

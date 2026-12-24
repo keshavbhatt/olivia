@@ -5,6 +5,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "ui/parts/offline_parts.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/song_list.h"
@@ -26,6 +27,7 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     , m_head(new tk::ui::PageHead(tr("Liked songs")))
     , m_play(tk::ui::button(tr("Play"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"play-solid"_s))
     , m_shuffle(tk::ui::button(tr("Shuffle"), tk::ui::Kind::Default, tk::ui::Size::Default, u"shuffle"_s))
+    , m_keep(new KeepOffline(music, tr("your liked songs"), this))
     , m_list(new SongList(music))
     , m_body(new QStackedLayout)
 {
@@ -34,14 +36,17 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     m_play->setObjectName(u"playLiked"_s);
     m_head->addAction(m_play);
     m_head->addAction(m_shuffle);
+    m_head->addAction(m_keep->button());
     connect(m_play, &QPushButton::clicked, this, &LikedPage::onPlay);
     connect(m_shuffle, &QPushButton::clicked, this, [this] { shuffleAll(m_music, all(), this); });
     connect(m_list, &SongList::songClicked, this,
             [this](int index) { m_music.playback.play(m_list->songs(), index, tr("Liked songs")); });
 
-    auto* head = new QHBoxLayout;
+    auto* head = new QVBoxLayout;
     head->setContentsMargins(pad::page(), 0, pad::page(), 0);
+    head->setSpacing(gap::groups());
     head->addWidget(m_head);
+    head->addWidget(m_keep->progress());
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, gap::tight(), 0, 0);
     column->setSpacing(gap::groups());
@@ -70,8 +75,9 @@ Playlist LikedPage::all() const
 
 QWidget* LikedPage::makeNone()
 {
-    auto* none = new tk::ui::EmptyState(u"heart"_s, tr("No liked songs yet"),
-                                        tr("Press the heart on any song to find it here again."));
+    auto* none = new tk::ui::EmptyState(
+        u"heart"_s, tr("No liked songs yet"),
+        tr("Press the heart on any song. Olivia also learns from it what to play next."));
     QPushButton* find = tk::ui::button(tr("Find something to like"), tk::ui::Kind::Default,
                                        tk::ui::Size::Default, u"search"_s);
     connect(find, &QPushButton::clicked, this, &LikedPage::findMusicRequested);
@@ -104,6 +110,7 @@ void LikedPage::refresh()
     m_list->setSongs(m_music.library.liked());
     const qsizetype count = m_list->songs().size();
     m_head->setSubtitle(count > 0 ? songsInWords(m_list->songs()) : QString());
+    m_keep->setSongs(m_list->songs(), tr("your liked songs"));
     m_play->setVisible(count > 0);
     m_shuffle->setVisible(count > 1);
     m_body->setCurrentIndex(count > 0 ? 1 : 0);

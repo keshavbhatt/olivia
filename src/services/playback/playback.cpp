@@ -257,8 +257,9 @@ void Playback::onState()
 void Playback::onFailed()
 {
     // What is wrong with one song leaves the next one; what is wrong with all of them does not.
-    const bool onlyThis = m_player.error() == SoundError::Unavailable ||
-                          m_player.error() == SoundError::NotThere || m_player.error() == SoundError::Unknown;
+    const bool onlyThis =
+        m_player.error() == SoundError::Unavailable || m_player.error() == SoundError::NotThere ||
+        m_player.error() == SoundError::Unknown || (m_player.error() == SoundError::Offline && m_withFiles);
     ++m_failures;
     if (!onlyThis || m_failures >= kMostFailures || m_queue.coming().isEmpty()) {
         return;
@@ -346,7 +347,8 @@ void Playback::findPicks()
         return;
     }
     const qsizetype ahead = m_queue.part(Queue::Part::Picked).size();
-    if (m_picking || ahead >= kLeastAhead || (m_fillingIn && ahead > 0)) {
+    if (m_picking || ahead >= kLeastAhead ||
+        ((m_fillingIn || m_pickError == CatalogueError::Offline) && ahead > 0)) {
         return;
     }
     // With no more songs like the chosen one, it goes on from the last song that is to come.
@@ -377,17 +379,20 @@ void Playback::ask(const Song& song)
 
 void Playback::fillIn()
 {
-    // A file the catalogue does not know goes on with the other files, as does any song without
-    // the internet; a song of the catalogue without others like it ends there.
+    // A file the catalogue does not know goes on with the other files, and any song without the
+    // internet with what is on this computer; a song of the catalogue without others like it
+    // ends there.
     const bool ofFiles = m_queue.current() && core::isFile(m_queue.current()->id);
-    const bool failed = m_pickError != CatalogueError::None;
+    const bool offline = m_pickError == CatalogueError::Offline;
     QList<Song> songs;
-    if (m_taste.files && (ofFiles || m_pickError == CatalogueError::Offline)) {
+    if (offline && m_taste.here) {
+        songs = core::picksFrom(m_taste.here(), heard());
+    } else if (ofFiles && m_taste.files) {
         songs = core::picksFrom(m_taste.files(), heard());
     }
     m_withFiles = !songs.isEmpty();
-    m_fillingIn = songs.isEmpty() && failed && m_taste.liked;
-    if (m_fillingIn) {
+    m_fillingIn = false;
+    if (songs.isEmpty() && m_pickError != CatalogueError::None && !offline && m_taste.liked) {
         songs = core::picksFrom(m_taste.liked(), heard());
         m_fillingIn = !songs.isEmpty();
     }

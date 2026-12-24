@@ -32,6 +32,11 @@ Olivia, written anew for music.
 - **Playlists of your own**: with folders, a picture you choose, the ones you use most pinned to the
   top, and songs you move by their handle. Olivia offers songs that would fit, and saves your queue as a
   playlist.
+- **Keep offline**: keep a song, an album, a playlist or all your liked songs on this computer and
+  hear them in Olivia without the internet. They are fetched in the background, and go on where they
+  were at the next start.
+- **Work offline** when you choose to, from the main menu, or when the internet is gone: Home, Search
+  and the songs that follow turn to what is on this computer.
 - **Your own music files**: choose your folders and play them by song, album, artist or folder, with
   their covers. New files are found by themselves, a drive that is away keeps its place in your
   playlists, and files dropped on the window play at once.

@@ -59,6 +59,10 @@ public:
     [[nodiscard]] bool looksForFiles() const;
     void setLooksForFiles(bool looks);
 
+    /// Whether nothing is asked of the internet.
+    [[nodiscard]] bool worksOffline() const;
+    void setWorksOffline(bool offline);
+
     /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
     [[nodiscard]] QString chartCountry() const;
     void setChartCountry(const QString& country);
