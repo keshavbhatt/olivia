@@ -10,6 +10,7 @@
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/playlist_sheets.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 #include "ui/shell/picks_menu.h"
@@ -196,7 +197,22 @@ void QueueColumn::addChosen(Queue::Part part, const QString& title, qsizetype& m
     using namespace tk::ui;
     QToolButton* clear = iconButton(u"x"_s, tr("Clear these songs"), {}, Kind::Flat, Size::Small);
     connect(clear, &QToolButton::clicked, this, [this, part] { m_music.playback.clear(part); });
-    addHead(title, {clear});
+    QList<QWidget*> actions{clear};
+    if (part == Queue::Part::Queued || m_music.playback.queue().part(Queue::Part::Queued).isEmpty()) {
+        QToolButton* save =
+            iconButton(u"list-plus"_s, tr("Save the queue as a playlist"), {}, Kind::Flat, Size::Small);
+        save->setObjectName(u"saveQueue"_s);
+        connect(save, &QToolButton::clicked, this, [this] {
+            const Queue& queue = m_music.playback.queue();
+            QList<core::Song> songs = queue.part(Queue::Part::Queued) + queue.part(Queue::Part::List);
+            if (queue.current()) {
+                songs.prepend(*queue.current());
+            }
+            openNewPlaylist(m_music, songs, window());
+        });
+        actions.prepend(save);
+    }
+    addHead(title, actions);
     addSongs(part, most);
     const qsizetype more = m_music.playback.queue().part(part).size() - most;
     if (more > 0) {

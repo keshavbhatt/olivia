@@ -67,6 +67,11 @@ CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
     setCursor(Qt::PointingHandCursor);
     setAccessibleName((card.song ? tr("Play %1") : tr("Open %1")).arg(card.title));
     m_cover->setRound(card.kind == Kind::Artist);
+    if (card.kind == Kind::Folder) {
+        m_cover->setStandIn(u"folder"_s);
+    } else if (card.kind == Kind::Own) {
+        m_cover->setStandIn(u"list-music"_s);
+    }
     setRole(m_title, Role::BodyStrong);
     setRole(m_line, Role::Small);
     setTone(m_line, Tone::Muted);
@@ -114,7 +119,7 @@ void CardTile::paintEvent(QPaintEvent* event)
 {
     QWidget::paintEvent(event);
     if (!std::exchange(m_seen, true)) {
-        if (m_card.songs.isEmpty()) {
+        if (m_card.songs.isEmpty() || m_card.picture.isLocalFile()) {
             m_cover->setCover(m_card.picture);
         } else {
             m_cover->setCovers(coversOf(m_card.songs));
@@ -124,7 +129,9 @@ void CardTile::paintEvent(QPaintEvent* event)
 
 void CardTile::showPlay()
 {
-    m_play->setVisible(underMouse());
+    const bool playable =
+        m_card.kind != Kind::Folder && (m_card.kind != Kind::Own || !m_card.songs.isEmpty());
+    m_play->setVisible(playable && underMouse());
     m_play->raise();
 }
 

@@ -13,6 +13,10 @@ qt_add_library(olivia_ui STATIC
     pages/catalogue_page.h
     pages/home_page.cpp
     pages/home_page.h
+    pages/own_page.cpp
+    pages/own_page.h
+    pages/playlists_page.cpp
+    pages/playlists_page.h
     pages/liked_page.cpp
     pages/liked_page.h
     pages/mood_page.cpp
@@ -37,7 +41,19 @@ qt_add_library(olivia_ui STATIC
     parts/play_button.h
     parts/card_grid.cpp
     parts/card_grid.h
+    parts/picture_button.cpp
+    parts/picture_button.h
     parts/places.h
+    parts/playlist_cards.cpp
+    parts/playlist_cards.h
+    parts/playlist_sheets.cpp
+    parts/playlist_sheets.h
+    parts/import_sheet.cpp
+    parts/import_sheet.h
+    parts/grip.cpp
+    parts/grip.h
+    parts/hero.cpp
+    parts/hero.h
     parts/play_actions.cpp
     parts/play_actions.h
     parts/scrolled.cpp

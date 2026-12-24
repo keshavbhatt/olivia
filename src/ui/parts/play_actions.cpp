@@ -1,6 +1,7 @@
 #include "ui/parts/play_actions.h"
 
 #include "services/catalogue/catalogue.h"
+#include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/overlays.h"
 
@@ -74,6 +75,8 @@ Playlist playlistOf(const core::Page& page)
     case Kind::Playlist:
     case Kind::Song:
     case Kind::Mood:
+    case Kind::Own:
+    case Kind::Folder:
         break;
     }
     return {.songs = page.songs(), .name = page.about.title, .subject = words("The playlist")};
@@ -83,6 +86,13 @@ void playCard(const Music& music, const core::Card& card, QWidget* part)
 {
     if (card.song) {
         music.playback.play(*card.song);
+        return;
+    }
+    if (card.kind == Kind::Own) {
+        const Playlist own{.songs = music.library.playlists().songs(card.id.toLongLong()),
+                           .name = card.title,
+                           .subject = words("The playlist")};
+        playAll(music, own, part);
         return;
     }
     if (!card.songs.isEmpty()) {

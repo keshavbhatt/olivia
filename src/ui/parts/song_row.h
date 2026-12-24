@@ -42,6 +42,8 @@ public:
     void setCurrent(bool current);
     /// Adds a small button before the length, for the pointer and the keyboard.
     void addAction(QWidget* action);
+    /// The handle that moves the row, at its start.
+    void addGrip(QWidget* grip);
     /// The song's menu, at the very end.
     void addMenu(QWidget* opener);
 

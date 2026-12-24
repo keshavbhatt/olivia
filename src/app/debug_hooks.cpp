@@ -6,6 +6,7 @@
 #include "tk/ui/testing.h"
 #include "ui/look.h"
 #include "ui/pages/browse_page.h"
+#include "ui/parts/import_sheet.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
@@ -60,11 +61,26 @@ void openPage(ui::MainWindow& window, const QString& what, const QString& which)
         window.openBrowse(static_cast<ui::BrowsePage::Tab>(which.toInt()));
         return;
     }
-    const core::Kind kind = what == u"artist"_s  ? core::Kind::Artist
-                            : what == u"album"_s ? core::Kind::Album
-                            : what == u"mood"_s  ? core::Kind::Mood
-                                                 : core::Kind::Playlist;
+    const core::Kind kind = what == u"own"_s      ? core::Kind::Own
+                            : what == u"folder"_s ? core::Kind::Folder
+                            : what == u"artist"_s ? core::Kind::Artist
+                            : what == u"album"_s  ? core::Kind::Album
+                            : what == u"mood"_s   ? core::Kind::Mood
+                                                  : core::Kind::Playlist;
     window.openPage({.kind = kind, .id = which, .title = u"..."_s});
+}
+
+/// A button by its name, or "field=words" for a field.
+void press(ui::MainWindow& window, const QString& what)
+{
+    const QString name = what.section(u'=', 0, 0);
+    if (auto* field = window.findChild<QLineEdit*>(name)) {
+        field->setText(what.section(u'=', 1));
+    } else if (auto* sheet = window.findChild<ui::ImportSheet*>(); sheet != nullptr && name == u"file"_s) {
+        sheet->takeFile(what.section(u'=', 1));
+    } else if (auto* found = window.findChild<QAbstractButton*>(name)) {
+        found->click();
+    }
 }
 
 } // namespace
@@ -111,13 +127,12 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
             }
         });
     }
-    if (const QString button = qEnvironmentVariable("OLIVIA_DEBUG_PRESS"); !button.isEmpty()) {
-        constexpr int kOnceLoaded = 3000;
-        QTimer::singleShot(kOnceLoaded, &window, [&window, button] {
-            if (auto* found = window.findChild<QAbstractButton*>(button)) {
-                found->click();
-            }
-        });
+    const QStringList buttons = qEnvironmentVariable("OLIVIA_DEBUG_PRESS").split(u',', Qt::SkipEmptyParts);
+    for (qsizetype i = 0; i < buttons.size(); ++i) {
+        constexpr int kOnceLoaded = 2500;
+        constexpr int kBetween = 500;
+        const int when = kOnceLoaded + (kBetween * static_cast<int>(i));
+        QTimer::singleShot(when, &window, [&window, what = buttons.at(i)] { press(window, what); });
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_TYPE"); !words.isEmpty()) {
         QTimer::singleShot(0, &window, [&window, words] {

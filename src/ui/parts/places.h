@@ -4,6 +4,8 @@
 
 #include <QObject>
 
+class QWidget;
+
 namespace olivia::ui {
 
 /// Where any part of the window asks for a page.
@@ -23,12 +25,15 @@ public:
     void showAll(const core::Shelf& shelf) { Q_EMIT shelfAsked(shelf); }
     void showRecent() { Q_EMIT recentAsked(); }
     void showMoods() { Q_EMIT moodsAsked(); }
+    /// `page` shows something that is no more.
+    void leave(QWidget* page) { Q_EMIT left(page); }
 
 Q_SIGNALS:
     void asked(const core::Card& card);
     void shelfAsked(const core::Shelf& shelf);
     void recentAsked();
     void moodsAsked();
+    void left(QWidget* page);
 };
 
 } // namespace olivia::ui

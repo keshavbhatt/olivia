@@ -3,16 +3,15 @@
 #include "core/music/page.h"
 #include "core/music/queue.h"
 #include "core/music/song.h"
+#include "services/library/playlists.h"
+#include "services/library/store.h"
 
 #include <QDateTime>
 #include <QObject>
 #include <QSet>
-#include <QSqlDatabase>
 #include <QString>
 
 #include <chrono>
-
-class QSqlQuery;
 
 namespace olivia::services {
 
@@ -35,7 +34,10 @@ public:
     ~Library() override;
 
     /// False when the file cannot be used; everything then lasts until the app is closed.
-    [[nodiscard]] bool isKept() const { return m_kept; }
+    [[nodiscard]] bool isKept() const { return m_store.isKept(); }
+
+    /// The listener's own.
+    [[nodiscard]] Playlists& playlists() { return m_playlists; }
 
     void setLiked(const core::Song& song, bool liked);
     [[nodiscard]] bool isLiked(const QString& songId) const { return m_liked.contains(songId); }
@@ -89,19 +91,12 @@ Q_SIGNALS:
     void played();
 
 private:
-    bool open(const QString& file);
-    bool run(const QString& statement) const;
-    static bool run(QSqlQuery& query);
     void keepState(const QString& name, const QString& value);
     [[nodiscard]] QString state(const QString& name) const;
-    [[nodiscard]] QSqlQuery prepared(const QString& statement) const;
-    void keepSong(const core::Song& song);
-    [[nodiscard]] QList<core::Song> songsOf(QSqlQuery& query) const;
     [[nodiscard]] QSet<QString> idsIn(const QString& table, const QString& column) const;
 
-    QString m_name;
-    QSqlDatabase m_store;
-    bool m_kept = false;
+    Store m_store;
+    Playlists m_playlists;
     QSet<QString> m_liked;
     QSet<QString> m_notForMe;
     QSet<QString> m_likedPages;

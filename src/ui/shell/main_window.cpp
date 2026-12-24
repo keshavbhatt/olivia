@@ -2,6 +2,7 @@
 
 #include "core/settings/settings.h"
 #include "services/playback/playback.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/cover_colours.h"
@@ -10,11 +11,14 @@
 #include "ui/pages/home_page.h"
 #include "ui/pages/liked_page.h"
 #include "ui/pages/mood_page.h"
+#include "ui/pages/own_page.h"
+#include "ui/pages/playlists_page.h"
 #include "ui/pages/saved_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/pages/shelf_page.h"
 #include "ui/parts/app_mark.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/import_sheet.h"
 #include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/player_bar.h"
@@ -27,6 +31,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPainter>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -109,8 +114,12 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
             [this](const core::Shelf& shelf) { addVisit(new ShelfPage(m_music, shelf)); });
     connect(&music.places, &Places::recentAsked, this, [this] { addVisit(new RecentPage(m_music)); });
     connect(&music.places, &Places::moodsAsked, this, [this] { openBrowse(BrowsePage::Moods); });
+    connect(&music.places, &Places::left, this, &MainWindow::drop);
     connect(m_home, &HomePage::engineWanted, this, &MainWindow::engineWanted);
 
+    QAction* import = tk::ui::addMenuItem(m_top->menu(), u"download"_s, tr("Import a playlist..."));
+    connect(import, &QAction::triggered, this, [this] { openImport(m_music, this); });
+    m_top->menu()->addSeparator();
     m_info->fillMenu(m_top->menu());
     connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
     connect(&m_top->search(), &SearchBox::searched, this, &MainWindow::search);
@@ -167,6 +176,8 @@ QWidget* MainWindow::makePlace(int place)
         return m_browse;
     case Liked:
         return makeLiked();
+    case Playlists:
+        return new PlaylistsPage(m_music);
     case AlbumsAndArtists:
         return new SavedPage(m_music);
     default:
@@ -217,12 +228,34 @@ void MainWindow::openPage(const core::Card& card)
     if (card.id.isEmpty() || (open != nullptr && open->about().id == card.id)) {
         return;
     }
-    if (!card.songs.isEmpty()) {
+    if (card.kind == core::Kind::Own) {
+        openOwn(card.id.toLongLong());
+    } else if (card.kind == core::Kind::Folder) {
+        addVisit(new FolderPage(m_music, card.id.toLongLong()));
+    } else if (!card.songs.isEmpty()) {
         addVisit(new ShelfPage(m_music, {.title = card.title, .songs = card.songs}));
     } else if (card.kind == core::Kind::Mood) {
         addVisit(new MoodPage(m_music, card));
     } else {
         addVisit(new CataloguePage(m_music, card));
+    }
+}
+
+void MainWindow::openOwn(qint64 id)
+{
+    const auto* open = qobject_cast<OwnPage*>(m_pages->currentWidget());
+    if (open == nullptr || open->id() != id) {
+        addVisit(new OwnPage(m_music, id));
+    }
+}
+
+void MainWindow::drop(QWidget* page)
+{
+    if (page == m_pages->currentWidget()) {
+        goBack();
+    } else if (m_trail.removeOne(page)) {
+        m_pages->removeWidget(page);
+        page->deleteLater();
     }
 }
 

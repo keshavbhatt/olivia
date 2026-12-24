@@ -76,6 +76,9 @@ private:
     [[nodiscard]] QWidget* makeLiked();
     [[nodiscard]] QWidget* makePlace(int place);
     void addVisit(QWidget* page);
+    void openOwn(qint64 id);
+    /// Out of the trail; what it showed is no more.
+    void drop(QWidget* page);
     void onPageChanged();
     void placeQueue();
 

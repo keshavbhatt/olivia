@@ -42,6 +42,8 @@ QLatin1StringView only(core::Kind kind)
         return kPlaylistsOnly;
     case core::Kind::Song:
     case core::Kind::Mood:
+    case core::Kind::Own:
+    case core::Kind::Folder:
         break;
     }
     return kSongsOnly;

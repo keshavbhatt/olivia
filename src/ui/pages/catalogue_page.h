@@ -10,13 +10,9 @@ class QPushButton;
 class QToolButton;
 class QVBoxLayout;
 
-namespace tk::ui {
-class ElidedLabel;
-}
-
 namespace olivia::ui {
 
-class Cover;
+class Hero;
 class SongList;
 
 /// The page of an album, an artist or a playlist: who and what it is, its songs, and shelves of
@@ -36,8 +32,7 @@ private:
     void load();
     void loadMore();
     void onAnswer(const services::PageAnswer& answer);
-    [[nodiscard]] QWidget* makeHero();
-    [[nodiscard]] QWidget* makeActions();
+    void addActions();
     void showHero();
     void showLike();
     void showPlaying();
@@ -51,10 +46,7 @@ private:
 
     Music m_music;
     core::Page m_page;
-    Cover* m_cover;
-    tk::ui::ElidedLabel* m_kind;
-    tk::ui::ElidedLabel* m_title;
-    tk::ui::ElidedLabel* m_line;
+    Hero* m_hero;
     QPushButton* m_play;
     /// Shuffle, or the radio of an artist.
     QPushButton* m_second;

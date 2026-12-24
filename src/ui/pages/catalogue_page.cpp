@@ -10,6 +10,7 @@
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/failed.h"
+#include "ui/parts/hero.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -71,10 +72,7 @@ CataloguePage::CataloguePage(const Music& music, const core::Card& about, QWidge
     : QWidget(parent)
     , m_music(music)
     , m_page{.about = about}
-    , m_cover(new Cover(music.covers, about.kind == Kind::Artist ? kPerson : kCover))
-    , m_kind(new tk::ui::ElidedLabel)
-    , m_title(new tk::ui::ElidedLabel)
-    , m_line(new tk::ui::ElidedLabel)
+    , m_hero(new Hero(music.covers, about.kind == Kind::Artist ? kPerson : kCover))
     , m_play(tk::ui::button(tr("Play"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"play-solid"_s))
     , m_second(
           about.kind == Kind::Artist
@@ -87,7 +85,9 @@ CataloguePage::CataloguePage(const Music& music, const core::Card& about, QWidge
     setObjectName(u"cataloguePage"_s);
     auto* page = new QWidget;
     m_column = pageColumn(page);
-    addInLine(m_column, makeHero());
+    m_hero->cover().setRound(about.kind == Kind::Artist);
+    addActions();
+    addInLine(m_column, m_hero);
     m_column->addStretch();
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, tk::ui::gap::tight(), 0, 0);
@@ -102,32 +102,7 @@ CataloguePage::CataloguePage(const Music& music, const core::Card& about, QWidge
 
 CataloguePage::~CataloguePage() = default;
 
-QWidget* CataloguePage::makeHero()
-{
-    using namespace tk::ui;
-    m_cover->setRound(m_page.about.kind == Kind::Artist);
-    setRole(m_kind, Role::Small);
-    setTone(m_kind, Tone::Muted);
-    setRole(m_title, Role::Title);
-    setTone(m_line, Tone::Muted);
-    auto* words = new QVBoxLayout;
-    words->setSpacing(gap::related());
-    words->addStretch();
-    words->addWidget(m_kind);
-    words->addWidget(m_title);
-    words->addWidget(m_line);
-    words->addWidget(makeActions());
-
-    auto* hero = new QWidget;
-    auto* row = new QHBoxLayout(hero);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(gap::sections());
-    row->addWidget(m_cover, 0, Qt::AlignBottom);
-    row->addLayout(words, 1);
-    return hero;
-}
-
-QWidget* CataloguePage::makeActions()
+void CataloguePage::addActions()
 {
     m_play->setObjectName(u"playPage"_s);
     m_heart->setObjectName(u"likePage"_s);
@@ -148,36 +123,29 @@ QWidget* CataloguePage::makeActions()
     });
     connect(m_more, &QToolButton::clicked, this, &CataloguePage::openMenu);
 
-    auto* actions = new QWidget;
-    auto* row = new QHBoxLayout(actions);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(tk::ui::gap::related());
-    row->addWidget(m_play);
-    row->addWidget(m_second);
-    row->addWidget(m_heart);
-    row->addWidget(m_more);
-    row->addStretch();
-    return actions;
+    for (QWidget* action : {static_cast<QWidget*>(m_play), static_cast<QWidget*>(m_second),
+                            static_cast<QWidget*>(m_heart), static_cast<QWidget*>(m_more)}) {
+        m_hero->addAction(action);
+    }
 }
 
 void CataloguePage::showHero()
 {
     const core::Card& about = m_page.about;
     const QList<core::Song> songs = m_page.songs();
-    m_cover->setCover(about.picture);
-    m_title->setText(about.title);
+    m_hero->cover().setCover(about.picture);
+    m_hero->setTitle(about.title);
     if (about.kind == Kind::Artist) {
-        m_kind->hide();
-        m_line->setText(m_ready ? listeners(about.line) : QString());
+        m_hero->setLine(m_ready ? listeners(about.line) : QString());
     } else {
         const QString kind = about.kind == Kind::Album ? tr("Album") : tr("Playlist");
-        m_kind->setText(m_ready && !about.line.isEmpty() ? QString(kind + u", "_s + about.line) : kind);
+        m_hero->setKind(m_ready && !about.line.isEmpty() ? QString(kind + u", "_s + about.line) : kind);
         const QString by = namesOf(m_page.artists);
         const QString count = songs.isEmpty() ? QString() : songsInWords(songs);
-        m_line->setText(by.isEmpty() || count.isEmpty() ? QString(by + count)
+        m_hero->setLine(by.isEmpty() || count.isEmpty() ? QString(by + count)
                                                         : QString(by + u" \u2022 "_s + count));
         if (!m_ready) {
-            m_line->setText(about.line);
+            m_hero->setLine(about.line);
         }
     }
     m_play->setEnabled(!songs.isEmpty());

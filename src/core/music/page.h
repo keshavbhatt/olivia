@@ -18,6 +18,10 @@ enum class Kind
     Playlist,
     /// A mood or a genre: a page of shelves.
     Mood,
+    /// A playlist of the listener's own; its id is the library's.
+    Own,
+    /// A folder of those.
+    Folder,
 };
 
 /// Something shown by its picture: an album, an artist or a playlist, which has a page of its

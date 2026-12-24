@@ -29,4 +29,9 @@ Olivia, written anew for music.
 - **Browse** the top songs of 68 countries, new albums and songs, and moods and genres.
 - **Pages for albums, artists and playlists**, with Play, Shuffle and an artist's own radio. Playing an
   album takes the queue's place, and Undo gives it back.
+- **Playlists of your own**: with folders, a picture you choose, the ones you use most pinned to the
+  top, and songs you move by their handle. Olivia offers songs that would fit, and saves your queue as a
+  playlist.
+- **Bring your playlists**: from a YouTube link, which can be updated later, or from Spotify by a CSV
+  file.
 - **Albums and artists** you like have a place of their own.

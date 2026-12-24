@@ -70,6 +70,14 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
         then(*known);
         return;
     }
+    if (cover.isLocalFile()) {
+        const QImage image(cover.toLocalFile());
+        if (!image.isNull()) {
+            m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
+        }
+        then(image);
+        return;
+    }
     if (address.scheme() != u"https"_s && address.scheme() != u"http"_s) {
         then({});
         return;

@@ -3,7 +3,11 @@
 #include "core/music/song.h"
 #include "ui/music.h"
 
+#include <QTimer>
 #include <QWidget>
+
+#include <functional>
+#include <utility>
 
 namespace tk::ui {
 class LongList;
@@ -38,19 +42,44 @@ public:
     [[nodiscard]] const QList<core::Song>& songs() const { return m_songs; }
     /// Puts "Add to the queue" on every row.
     void setAddShown(bool shown) { m_addShown = shown; }
+    /// For a playlist of the listener's own: a handle on every row, and a way out in its menu.
+    void setOwn(bool own) { m_own = own; }
+    /// Offers each song with a button that says Add, for `add`.
+    void setOffer(std::function<void(const core::Song&)> add) { m_offer = std::move(add); }
 
 Q_SIGNALS:
     void songClicked(int index);
+    /// The song at `from` is to stand at `to`.
+    void moved(int from, int to);
+    void removeAsked(int index);
+
+protected:
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
     void showPlaying();
     [[nodiscard]] QWidget* makeRow(int index);
+    void addGrip(SongRow* row, int index);
+    void hold(int index);
+    void drop(bool take);
+    void placeLine();
+    void scrollAlong();
 
     Music m_music;
     Look m_look;
     bool m_addShown = false;
+    bool m_own = false;
+    std::function<void(const core::Song&)> m_offer;
     QList<core::Song> m_songs;
     tk::ui::LongList* m_list;
+    /// Where the row that is held would go.
+    QWidget* m_line;
+    int m_held = -1;
+    int m_gap = -1;
+    QTimer m_along;
 };
 
 } // namespace olivia::ui

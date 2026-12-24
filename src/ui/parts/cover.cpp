@@ -46,6 +46,12 @@ void Cover::setRound(bool round)
     update();
 }
 
+void Cover::setStandIn(const QString& glyph)
+{
+    m_standIn = glyph;
+    update();
+}
+
 void Cover::setSide(int px)
 {
     m_fixed = px;
@@ -120,7 +126,7 @@ void Cover::paintEvent(QPaintEvent* /*event*/)
         const int side = width() >= scaled(48) ? size::iconLarge() : size::icon();
         p.fillPath(shape, tokens().fill);
         p.drawPixmap(QPointF((width() - side) / 2.0, (height() - side) / 2.0),
-                     icons::pixmap(u"music"_s, tokens().muted, side, devicePixelRatioF()));
+                     icons::pixmap(m_standIn, tokens().muted, side, devicePixelRatioF()));
         return;
     }
     const QSize wanted = size() * devicePixelRatioF();

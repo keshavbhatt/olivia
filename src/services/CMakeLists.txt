@@ -22,6 +22,12 @@ qt_add_library(olivia_services STATIC
     library/library.h
     library/listening_log.cpp
     library/listening_log.h
+    library/playlist_import.cpp
+    library/playlist_import.h
+    library/playlists.cpp
+    library/playlists.h
+    library/store.cpp
+    library/store.h
     logging.cpp
     logging.h
     playback/playback.cpp

@@ -26,6 +26,8 @@ public:
     void setCover(const QUrl& cover);
     /// Four pictures as one; the first alone when there are fewer.
     void setCovers(const QList<QUrl>& covers);
+    /// The glyph that stands in for a picture that is not there.
+    void setStandIn(const QString& glyph);
     /// A circle, for people.
     void setRound(bool round);
     /// This many real px, instead of the side it was made with.
@@ -47,6 +49,7 @@ private:
     int m_side;
     int m_fixed = 0;
     bool m_round = false;
+    QString m_standIn = QStringLiteral("music");
     QUrl m_cover;
     QList<QUrl> m_quarters;
     QImage m_image;

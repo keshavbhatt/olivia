@@ -5,6 +5,8 @@
 
 #include <QObject>
 
+#include <functional>
+
 class QToolButton;
 class QWidget;
 
@@ -35,9 +37,12 @@ private:
 /// A small heart for a row.
 [[nodiscard]] QToolButton* likeButton(const Music& music, const core::Song& song);
 /// Opens the song's menu under `button`.
-void openSongMenu(const Music& music, const core::Song& song, QWidget* button);
+/// `remove` takes the song out of the listener's playlist it stands in.
+void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
+                  const std::function<void()>& remove = {});
 /// "More for this song", as small as a row needs.
-[[nodiscard]] QToolButton* moreButton(const Music& music, const core::Song& song);
+[[nodiscard]] QToolButton* moreButton(const Music& music, const core::Song& song,
+                                      const std::function<void()>& remove = {});
 /// Takes the song and what is like it out of what Olivia picks, and says so with a way back.
 void turnAway(const Music& music, const core::Song& song, QWidget* window);
 

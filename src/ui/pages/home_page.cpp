@@ -1,17 +1,20 @@
 #include "ui/pages/home_page.h"
 
 #include "services/playback/playback.h"
+#include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/country.h"
+#include "ui/parts/import_sheet.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/places.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
 
+#include <QHBoxLayout>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
@@ -66,6 +69,7 @@ HomePage::HomePage(const Music& music, QWidget* parent)
     , m_popular(new CardShelf(music))
     , m_moodShelf(new QWidget)
     , m_moods(new MoodGrid(music, {}, kMoodRows))
+    , m_bring(new QWidget)
 {
     setObjectName(u"homePage"_s);
     m_head->addAction(m_busy);
@@ -121,6 +125,14 @@ void HomePage::addShelves(QVBoxLayout* column)
           static_cast<QWidget*>(m_recent), static_cast<QWidget*>(m_popular), m_moodShelf}) {
         addInLine(column, shelf);
     }
+    QPushButton* import =
+        tk::ui::button(tr("Import a playlist"), tk::ui::Kind::Default, tk::ui::Size::Default, u"download"_s);
+    connect(import, &QPushButton::clicked, this, [this] { openImport(m_music, window()); });
+    auto* row = new QHBoxLayout(m_bring);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(import);
+    row->addStretch();
+    addInLine(column, m_bring);
 }
 
 void HomePage::showEvent(QShowEvent* event)
@@ -189,6 +201,7 @@ void HomePage::showShelves()
          m_home.popular(), asking);
     m_moods->setMoods(m_home.moods());
     m_moodShelf->setVisible(first && !m_home.moods().isEmpty());
+    m_bring->setVisible(first);
 }
 
 } // namespace olivia::ui

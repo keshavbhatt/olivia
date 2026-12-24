@@ -6,6 +6,7 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "ui/parts/places.h"
+#include "ui/parts/playlist_sheets.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -84,7 +85,8 @@ void turnAway(const Music& music, const core::Song& song, QWidget* window)
                       });
 }
 
-void openSongMenu(const Music& music, const core::Song& song, QWidget* button)
+void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
+                  const std::function<void()>& remove)
 {
     using tk::ui::addMenuItem;
     auto* menu = new QMenu(button);
@@ -97,6 +99,13 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button)
         QObject::connect(addMenuItem(menu, u"list-plus"_s, words("Add to the queue")), &QAction::triggered,
                          &playback, [&playback, song] { playback.playLast(song); });
     }
+    if (remove) {
+        QObject::connect(addMenuItem(menu, u"x"_s, words("Remove from this playlist")), &QAction::triggered,
+                         button->window(), remove);
+    }
+    QObject::connect(addMenuItem(menu, u"list-music"_s, words("Add to a playlist...")), &QAction::triggered,
+                     button->window(),
+                     [music, song, window = button->window()] { openAddToPlaylist(music, {song}, window); });
     QObject::connect(addMenuItem(menu, u"radio"_s, words("Start radio from this song")), &QAction::triggered,
                      &playback, [&playback, song] { playback.goOnFrom(song); });
     menu->addSeparator();
@@ -141,13 +150,13 @@ QToolButton* likeButton(const Music& music, const core::Song& song)
     return button;
 }
 
-QToolButton* moreButton(const Music& music, const core::Song& song)
+QToolButton* moreButton(const Music& music, const core::Song& song, const std::function<void()>& remove)
 {
     QToolButton* more = tk::ui::iconButton(u"ellipsis"_s, words("More for this song"), {}, tk::ui::Kind::Flat,
                                            tk::ui::Size::Small);
     more->setObjectName(u"songMenuButton"_s);
     QObject::connect(more, &QToolButton::clicked, more,
-                     [music, song, more] { openSongMenu(music, song, more); });
+                     [music, song, more, remove] { openSongMenu(music, song, more, remove); });
     return more;
 }
 

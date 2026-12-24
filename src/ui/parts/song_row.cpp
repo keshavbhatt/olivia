@@ -118,6 +118,11 @@ void SongRow::addAction(QWidget* action)
     m_actions->addWidget(action);
 }
 
+void SongRow::addGrip(QWidget* grip)
+{
+    static_cast<QHBoxLayout*>(layout())->insertWidget(0, grip);
+}
+
 void SongRow::addMenu(QWidget* opener)
 {
     opener->setCursor(Qt::ArrowCursor);
@@ -133,7 +138,7 @@ void SongRow::resizeEvent(QResizeEvent* event)
 void SongRow::placeAlbum()
 {
     if (m_album != nullptr) {
-        m_album->setVisible(width() >= tk::ui::scaled(kAlbumFrom));
+        m_album->setVisible(!m_song.album.name.isEmpty() && width() >= tk::ui::scaled(kAlbumFrom));
     }
 }
 

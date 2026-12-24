@@ -62,6 +62,8 @@ private:
     CardShelf* m_popular;
     QWidget* m_moodShelf;
     MoodGrid* m_moods;
+    /// What the listener has elsewhere already.
+    QWidget* m_bring;
 };
 
 } // namespace olivia::ui
