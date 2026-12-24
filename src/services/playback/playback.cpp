@@ -174,6 +174,13 @@ QList<Song> Playback::picks(QList<Song> candidates) const
     if (m_taste.favoured) {
         candidates = core::favouredFirst(candidates, m_taste.favoured);
     }
+    if (m_taste.known) {
+        QList<Song> known = m_taste.known();
+        if (m_taste.never) {
+            known.removeIf(m_taste.never);
+        }
+        candidates = core::sharedOut(candidates, known, m_share);
+    }
     if (m_taste.heardToday) {
         const QList<Song> fresh = core::picksFrom(candidates, m_taste.heardToday() + heard());
         if (!fresh.isEmpty()) {
@@ -181,6 +188,22 @@ QList<Song> Playback::picks(QList<Song> candidates) const
         }
     }
     return core::picksFrom(candidates, heard());
+}
+
+void Playback::pickAnew()
+{
+    if (m_fillingIn || !m_goesOn) {
+        return;
+    }
+    if (m_found.isEmpty()) {
+        if (!m_picking) {
+            pickAgain();
+        }
+        return;
+    }
+    m_queue.setPicked({});
+    m_queue.addPicked(picks(m_found));
+    refresh();
 }
 
 void Playback::setGoesOn(bool goesOn)
@@ -315,12 +338,14 @@ void Playback::findPicks()
         if (m_queue.part(Queue::Part::List).size() < kLeastAhead) {
             m_pickedFrom = chosen;
             m_more.clear();
+            m_found.clear();
             m_queue.setPicked({});
             ask(chosen);
         }
         return;
     }
-    if (m_picking || m_queue.part(Queue::Part::Picked).size() >= kLeastAhead) {
+    const qsizetype ahead = m_queue.part(Queue::Part::Picked).size();
+    if (m_picking || ahead >= kLeastAhead || (m_fillingIn && ahead > 0)) {
         return;
     }
     // With no more songs like the chosen one, it goes on from the last song that is to come.
@@ -335,6 +360,7 @@ void Playback::ask(const QString& songId)
 {
     m_picking = true;
     m_pickError = CatalogueError::None;
+    m_fillingIn = false;
     const int asked = ++m_asked;
     if (m_more.isEmpty()) {
         m_seed = songId;
@@ -352,7 +378,13 @@ void Playback::onPicks(const SongPage& page)
     m_picking = false;
     m_pickError = page.error;
     m_more = page.next;
+    m_found += page.songs;
     m_queue.addPicked(picks(page.songs));
+    if (page.error != CatalogueError::None && m_queue.coming().isEmpty() && m_taste.liked) {
+        const QList<Song> liked = core::picksFrom(m_taste.liked(), heard());
+        m_fillingIn = !liked.isEmpty();
+        m_queue.addPicked(liked);
+    }
     if (std::exchange(m_waiting, false) && m_queue.next()) {
         start();
     } else {

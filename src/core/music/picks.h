@@ -21,4 +21,16 @@ namespace olivia::core {
 [[nodiscard]] QList<Song> favouredFirst(const QList<Song>& songs,
                                         const std::function<bool(const Song&)>& isFavoured);
 
+/// How many of the songs that follow the listener knows already.
+enum class Share
+{
+    Familiar, ///< the known ones first, new ones when they run out
+    Mix,      ///< by turns
+    New,      ///< none, as long as there are others
+};
+
+/// The candidates in the order `share` asks for. Of the songs in `known`, those by the artists of
+/// the candidates join them.
+[[nodiscard]] QList<Song> sharedOut(const QList<Song>& candidates, const QList<Song>& known, Share share);
+
 } // namespace olivia::core

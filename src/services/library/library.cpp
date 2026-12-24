@@ -338,6 +338,15 @@ QList<Song> Library::recentlyPlayed(int most) const
     return songsOf(query);
 }
 
+QList<Song> Library::known(int most) const
+{
+    QSqlQuery query =
+        prepared(u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays) OR id IN (SELECT song "
+                 "FROM likes) ORDER BY random() LIMIT ?"_s);
+    query.addBindValue(most);
+    return songsOf(query);
+}
+
 QList<Song> Library::playedSince(const QDateTime& since) const
 {
     QSqlQuery query =

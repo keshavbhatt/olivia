@@ -21,8 +21,10 @@
 #include <QCommandLineParser>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QRandomGenerator>
 #include <QTimer>
 
+#include <algorithm>
 #include <cstdio>
 
 using namespace Qt::StringLiterals;
@@ -32,6 +34,8 @@ namespace {
 
 /// The queue is kept this long after it changed, also in case the computer stops.
 constexpr std::chrono::seconds kKeepAfter(2);
+/// Of the songs the picks may draw on.
+constexpr int kMostKnown = 1000;
 
 QString words(const char* text)
 {
@@ -41,6 +45,26 @@ QString words(const char* text)
 void printLine(std::FILE* stream, const QString& text)
 {
     std::fputs((text + u'\n').toLocal8Bit().constData(), stream);
+}
+
+services::Playback::Taste tasteOf(services::Library& library, core::Settings& settings)
+{
+    return {
+        .heardToday =
+            [&library, &settings] {
+                return settings.leavesOutToday() ? library.playedSince(QDate::currentDate().startOfDay())
+                                                 : QList<core::Song>();
+            },
+        .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); },
+        .favoured = [&library](const core::Song& song) { return library.isFavoured(song); },
+        .known = [&library] { return library.known(kMostKnown); },
+        .liked =
+            [&library] {
+                QList<core::Song> liked = library.liked();
+                std::ranges::shuffle(liked, *QRandomGenerator::global());
+                return liked;
+            },
+    };
 }
 
 } // namespace
@@ -105,10 +129,7 @@ int main(int argc, char* argv[])
                                 [&sounds](const QStringList& songs) { sounds.prepare(songs); });
     services::Library library(core::paths::dataDir() + u"/library.db"_s);
     const services::ListeningLog log(player, library);
-    playback.setTaste(
-        {.heardToday = [&library] { return library.playedSince(QDate::currentDate().startOfDay()); },
-         .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); },
-         .favoured = [&library](const core::Song& song) { return library.isFavoured(song); }});
+    playback.setTaste(tasteOf(library, settings));
     const auto keepSession = [&library, &playback, &player] {
         library.keepSession({.songs = playback.queue().songs(), .position = player.position()});
     };

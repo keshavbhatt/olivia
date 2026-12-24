@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/picks.h"
 #include "core/music/queue.h"
 #include "services/catalogue/catalogue.h"
 #include "services/player/player.h"
@@ -57,8 +58,16 @@ public:
         std::function<bool(const core::Song&)> never{};
         /// What the listener is known to like comes earlier.
         std::function<bool(const core::Song&)> favoured{};
+        /// Songs the listener has heard or liked.
+        std::function<QList<core::Song>()> known{};
+        /// Songs to go on with when none like the chosen one can be found.
+        std::function<QList<core::Song>()> liked{};
     };
     void setTaste(Taste taste) { m_taste = std::move(taste); }
+
+    /// Picks again from the songs already found: the share or the taste has changed.
+    void pickAnew();
+    void setShare(core::Share share) { m_share = share; }
 
     /// Whether songs like it follow what the listener chose.
     void setGoesOn(bool goesOn);
@@ -69,6 +78,9 @@ public:
     [[nodiscard]] bool isPicking() const { return m_picking; }
     /// Why no songs like it could be found; None when they were.
     [[nodiscard]] CatalogueError pickError() const { return m_pickError; }
+
+    /// Liked songs stand in for those that could not be found.
+    [[nodiscard]] bool isFillingIn() const { return m_fillingIn; }
 
     /// How many songs are found ahead, and how many of them are ready to be heard.
     static constexpr qsizetype kLeastAhead = 5;
@@ -120,6 +132,10 @@ private:
     /// The listener is waiting for the picks: nothing else is left to play.
     bool m_waiting = false;
     CatalogueError m_pickError = CatalogueError::None;
+    bool m_fillingIn = false;
+    core::Share m_share = core::Share::Mix;
+    /// Every song found for the one the listener chose.
+    QList<core::Song> m_found;
     /// The song the picks go on from, and where more of them are.
     QString m_pickedFrom;
     QString m_more;

@@ -9,9 +9,11 @@
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QFont>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPixmap>
 #include <QStringList>
 #include <QTimer>
@@ -29,7 +31,12 @@ void grab(ui::MainWindow& window, const QString& file)
     for (const QString& fault : tk::ui::testing::allFaults(&window)) {
         qWarning("fault: %s", qPrintable(fault));
     }
-    QCoreApplication::exit(window.grab().save(file) ? 0 : 3);
+    QPixmap picture = window.grab();
+    // A menu is a window of its own.
+    if (QWidget* menu = QApplication::activePopupWidget()) {
+        QPainter(&picture).drawPixmap(window.mapFromGlobal(menu->pos()), menu->grab());
+    }
+    QCoreApplication::exit(picture.save(file) ? 0 : 3);
 }
 
 void openSheet(ui::InfoSheets& info, const QString& name)
@@ -101,6 +108,14 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
         catalogue.searchSongs(words).then(&window, [&playback](const services::SongPage& page) {
             if (!page.songs.isEmpty()) {
                 playback.play(page.songs.first());
+            }
+        });
+    }
+    if (const QString button = qEnvironmentVariable("OLIVIA_DEBUG_PRESS"); !button.isEmpty()) {
+        constexpr int kOnceLoaded = 3000;
+        QTimer::singleShot(kOnceLoaded, &window, [&window, button] {
+            if (auto* found = window.findChild<QAbstractButton*>(button)) {
+                found->click();
             }
         });
     }

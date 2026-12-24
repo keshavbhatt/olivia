@@ -220,6 +220,39 @@ private Q_SLOTS:
         QVERIFY(m_player->position() < 23s);
     }
 
+    void anotherShareChangesThePicksAtOnce()
+    {
+        m_playback->setTaste({.known = [] { return QList<Song>{song(u"c"_s)}; }});
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s), song(u"c"_s), song(u"d"_s)}});
+        const QStringList mix{u"b"_s, u"c"_s, u"d"_s};
+        QTRY_COMPARE(ids(m_playback->queue().coming()), mix);
+        m_playback->setShare(olivia::core::Share::Familiar);
+        m_playback->pickAnew();
+        const QStringList familiar{u"c"_s, u"b"_s, u"d"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), familiar);
+        m_playback->setShare(olivia::core::Share::New);
+        m_playback->pickAnew();
+        const QStringList fresh{u"b"_s, u"d"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), fresh);
+    }
+
+    void likedSongsStandInWhenNoneAreFound()
+    {
+        m_playback->setTaste({.liked = [] { return QList<Song>{song(u"a"_s), song(u"b"_s), song(u"c"_s)}; }});
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.error = CatalogueError::Offline});
+        const QStringList liked{u"b"_s, u"c"_s};
+        QTRY_COMPARE(ids(m_playback->queue().coming()), liked);
+        QVERIFY(m_playback->isFillingIn());
+        QCOMPARE(m_catalogue->asked.size(), 1);
+        m_playback->pickAgain();
+        QCOMPARE(m_catalogue->asked.size(), 2);
+        m_catalogue->answer(1, {.songs = {song(u"d"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"d"_s});
+        QVERIFY(!m_playback->isFillingIn());
+    }
+
     void picksFollowTheTaste()
     {
         m_playback->setTaste({.heardToday = [] { return QList<Song>{song(u"b"_s)}; },

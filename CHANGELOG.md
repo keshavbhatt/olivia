@@ -14,6 +14,8 @@ Olivia, written anew for music.
   what plays, in dark, light and black.
 - **One song is enough**: play a song and songs like it follow by themselves. They stand in the
   queue before they play, so you can skip to one, take one out or ask for others.
+- **How Olivia picks** is yours to choose: songs you know, songs that are new to you, or a mix. Without
+  an answer from the internet, songs you liked go on.
 - **Liked songs**: press the heart on any song and find it again under Liked.
 - **Not for me**: a song you turn away is not picked again, and songs you heard today are left out
   while there are others.

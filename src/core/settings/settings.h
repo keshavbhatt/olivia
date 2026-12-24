@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/music/picks.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QSettings>
@@ -43,11 +45,21 @@ public:
     /// 0 to 100.
     [[nodiscard]] int volume() const;
     void setVolume(int volume);
-    /// The latest words searched for, newest first.
+    /// How many songs the listener knows are among those that follow; a mix by default.
+    [[nodiscard]] Share share() const;
+    void setShare(Share share);
+    /// Whether similar songs follow when the queue ends.
+    [[nodiscard]] bool goesOn() const;
+    void setGoesOn(bool goesOn);
+    /// Whether they leave out what was heard today.
+    [[nodiscard]] bool leavesOutToday() const;
+    void setLeavesOutToday(bool leavesOut);
+
     /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
     [[nodiscard]] QString chartCountry() const;
     void setChartCountry(const QString& country);
 
+    /// The latest words searched for, newest first.
     [[nodiscard]] QStringList pastSearches() const;
     void addPastSearch(const QString& words);
     void clearPastSearches();
@@ -59,6 +71,7 @@ Q_SIGNALS:
     void themeChanged();
     void textSizeChanged();
     void coverColoursChanged();
+    void picksChanged();
 
 private:
     [[nodiscard]] bool store(QStringView key, const QVariant& value);

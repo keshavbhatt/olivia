@@ -11,6 +11,7 @@ class QVBoxLayout;
 namespace olivia::ui {
 
 class Cover;
+class PicksMenu;
 
 /// Beside the open place: the cover of what plays, the songs the listener queued, and those
 /// Olivia goes on with.
@@ -42,6 +43,7 @@ private:
         QString chosen;
         bool picking = false;
         bool failed = false;
+        bool fillsIn = false;
         bool goesOn = true;
         bool repeats = false;
         friend bool operator==(const Shown&, const Shown&) = default;
@@ -49,7 +51,7 @@ private:
 
     void refresh();
     void fitWidth();
-    void addHead(const QString& title, QWidget* action = nullptr);
+    void addHead(const QString& title, const QList<QWidget*>& actions = {});
     void addWords(QWidget* words, Qt::Alignment alignment = {});
     void addSongs(core::Queue::Part part, qsizetype most);
     /// A part the listener chose: its head, the first songs, and a way to the others.
@@ -59,6 +61,7 @@ private:
 
     Music m_music;
     Cover* m_cover;
+    PicksMenu* m_menu;
     QScrollArea* m_body = nullptr;
     QVBoxLayout* m_bodyColumn = nullptr;
     QVBoxLayout* m_column;

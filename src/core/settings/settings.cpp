@@ -104,6 +104,44 @@ void Settings::setVolume(int volume)
     m_store.setValue(keys::kVolume, std::clamp(volume, 0, kFullVolume));
 }
 
+Share Settings::share() const
+{
+    const QString share = m_store.value(keys::kShare).toString();
+    return share == u"familiar"_s ? Share::Familiar : share == u"new"_s ? Share::New : Share::Mix;
+}
+
+void Settings::setShare(Share share)
+{
+    const QString name = share == Share::Familiar ? u"familiar"_s : share == Share::New ? u"new"_s : u"mix"_s;
+    if (store(keys::kShare, name)) {
+        Q_EMIT picksChanged();
+    }
+}
+
+bool Settings::goesOn() const
+{
+    return m_store.value(keys::kGoesOn, true).toBool();
+}
+
+void Settings::setGoesOn(bool goesOn)
+{
+    if (store(keys::kGoesOn, goesOn)) {
+        Q_EMIT picksChanged();
+    }
+}
+
+bool Settings::leavesOutToday() const
+{
+    return m_store.value(keys::kLeavesOutToday, true).toBool();
+}
+
+void Settings::setLeavesOutToday(bool leavesOut)
+{
+    if (store(keys::kLeavesOutToday, leavesOut)) {
+        Q_EMIT picksChanged();
+    }
+}
+
 QString Settings::chartCountry() const
 {
     const QString country = m_store.value(keys::kChartCountry).toString();

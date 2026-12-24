@@ -145,6 +145,13 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     all->addLayout(top, 1);
     all->addWidget(m_bar);
 
+    const auto followPicks = [this] {
+        m_music.playback.setGoesOn(m_music.settings.goesOn());
+        m_music.playback.setShare(m_music.settings.share());
+        m_music.playback.pickAnew();
+    };
+    connect(&music.settings, &core::Settings::picksChanged, this, followPicks);
+    followPicks();
     openPlace(Home);
     placeQueue();
 }

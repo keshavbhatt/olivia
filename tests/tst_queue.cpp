@@ -155,6 +155,22 @@ private Q_SLOTS:
         QCOMPARE(sorted.first(), u"0"_s);
     }
 
+    void theShareSaysHowManyAreKnown()
+    {
+        const QList<Song> found{song(u"n1"_s, u"A"_s), song(u"k1"_s, u"B"_s), song(u"n2"_s, u"C"_s),
+                                song(u"n3"_s, u"D"_s)};
+        const QList<Song> known{song(u"k1"_s, u"B"_s), song(u"k2"_s, u"A"_s), song(u"far"_s, u"Z"_s)};
+        const QStringList familiar{u"k1"_s, u"k2"_s, u"n1"_s, u"n2"_s, u"n3"_s};
+        const QStringList mix{u"n1"_s, u"k1"_s, u"n2"_s, u"k2"_s, u"n3"_s};
+        const QStringList fresh{u"n1"_s, u"n2"_s, u"n3"_s};
+        QCOMPARE(ids(sharedOut(found, known, Share::Familiar)), familiar);
+        QCOMPARE(ids(sharedOut(found, known, Share::Mix)), mix);
+        QCOMPARE(ids(sharedOut(found, known, Share::New)), fresh);
+        // Known songs are better than none.
+        QCOMPARE(sharedOut(found, found, Share::New).size(), 4);
+        QCOMPARE(sharedOut(found, {}, Share::Mix), found);
+    }
+
     void noArtistFollowsItself()
     {
         const QList<Song> heard{song(u"h"_s, u"A"_s)};

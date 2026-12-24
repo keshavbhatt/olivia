@@ -1,7 +1,9 @@
 #include "ui/shell/queue_column.h"
 
+#include "core/settings/settings.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -10,6 +12,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
+#include "ui/shell/picks_menu.h"
 
 #include <QHBoxLayout>
 #include <QPainter>
@@ -51,6 +54,7 @@ QueueColumn::QueueColumn(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
     , m_cover(new Cover(music.covers, kCover))
+    , m_menu(new PicksMenu(music.settings, this))
     , m_column(new QVBoxLayout(this))
     , m_queuedRows(kMostRows)
     , m_listRows(kListRows)
@@ -114,6 +118,7 @@ void QueueColumn::refresh()
                       .chosen = queue.chosen() ? queue.chosen()->title : QString(),
                       .picking = playback.isPicking(),
                       .failed = playback.pickError() != services::CatalogueError::None,
+                      .fillsIn = playback.isFillingIn(),
                       .goesOn = playback.goesOn(),
                       .repeats = playback.isRepeating()};
     if (m_body != nullptr && shown == m_shown) {
@@ -164,7 +169,7 @@ void QueueColumn::refresh()
     m_column->addWidget(area, 1);
 }
 
-void QueueColumn::addHead(const QString& title, QWidget* action)
+void QueueColumn::addHead(const QString& title, const QList<QWidget*>& actions)
 {
     auto* row = new QHBoxLayout;
     // In line with the covers of the rows.
@@ -172,7 +177,7 @@ void QueueColumn::addHead(const QString& title, QWidget* action)
     row->setSpacing(tk::ui::gap::related());
     row->addWidget(tk::ui::label(title, tk::ui::Role::BodyStrong));
     row->addStretch();
-    if (action != nullptr) {
+    for (QWidget* action : actions) {
         row->addWidget(action);
     }
     m_bodyColumn->addLayout(row);
@@ -191,7 +196,7 @@ void QueueColumn::addChosen(Queue::Part part, const QString& title, qsizetype& m
     using namespace tk::ui;
     QToolButton* clear = iconButton(u"x"_s, tr("Clear these songs"), {}, Kind::Flat, Size::Small);
     connect(clear, &QToolButton::clicked, this, [this, part] { m_music.playback.clear(part); });
-    addHead(title, clear);
+    addHead(title, {clear});
     addSongs(part, most);
     const qsizetype more = m_music.playback.queue().part(part).size() - most;
     if (more > 0) {
@@ -254,24 +259,30 @@ void QueueColumn::addPicks(const Shown& shown)
         setTone(off, Tone::Muted);
         addWords(off);
         QPushButton* on = button(tr("Go on with similar songs"), Kind::Default, Size::Small, u"sparkles"_s);
-        connect(on, &QPushButton::clicked, this, [this] { m_music.playback.setGoesOn(true); });
+        connect(on, &QPushButton::clicked, this, [this] { m_music.settings.setGoesOn(true); });
         addWords(on, Qt::AlignLeading);
         return;
     }
     QToolButton* other = iconButton(u"refresh-cw"_s, tr("Other picks"), {}, Kind::Flat, Size::Small);
     other->setEnabled(!shown.picking);
     connect(other, &QToolButton::clicked, &playback, &Playback::pickAgain);
-    addHead(tr("Goes on with"), other);
+    QToolButton* tune =
+        iconButton(u"sliders-horizontal"_s, tr("How Olivia picks"), {}, Kind::Flat, Size::Small);
+    tune->setObjectName(u"tunePicks"_s);
+    connect(tune, &QToolButton::clicked, m_menu, [this, tune] { popUnder(m_menu, tune); });
+    addHead(tr("Goes on with"), {other, tune});
     if (shown.picked.isEmpty() && shown.picking) {
         addWords(busyLine(tr("Finding songs like %1...").arg(shown.chosen)));
         return;
     }
-    if (shown.picked.isEmpty() && shown.failed) {
+    if (shown.fillsIn || (shown.picked.isEmpty() && shown.failed)) {
         StatusLine* line =
             statusLine(State::Warning, tr("Could not get songs like this one."), tr("Try again"));
         connect(line, &StatusLine::actionTriggered, &playback, &Playback::pickAgain);
         addWords(line);
-        return;
+        if (!shown.fillsIn) {
+            return;
+        }
     }
     if (shown.picked.isEmpty() && !shown.list.isEmpty()) {
         auto* later = new Paragraph(tr("Similar songs, once these have played."));
@@ -280,7 +291,8 @@ void QueueColumn::addPicks(const Shown& shown)
         return;
     }
     if (!shown.picked.isEmpty()) {
-        auto* why = new ElidedLabel(tr("Songs like %1").arg(shown.chosen));
+        auto* why = new ElidedLabel(shown.fillsIn ? tr("Until then: songs you liked")
+                                                  : tr("Songs like %1").arg(shown.chosen));
         setRole(why, Role::Small);
         setTone(why, Tone::Muted);
         addWords(why);

@@ -24,6 +24,7 @@
 #include "ui/parts/song_row.h"
 #include "ui/shell/backdrop.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/picks_menu.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
 #include "ui/shell/suggestion_list.h"
@@ -518,6 +519,33 @@ private Q_SLOTS:
         noFaults();
         m_window->setEngine({.state = Engine::State::Ready});
         QVERIFY(!m_window->findChild<tk::ui::NoteBox*>(u"noEngine"_s)->isVisible());
+    }
+
+    void howOliviaPicksIsChosenBesideThePicks()
+    {
+        m_playback->setTaste({.known = [this] { return QList<Song>{song(u"c"_s, u"Monsoon Radio"_s)}; }});
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        m_catalogue->answer(m_catalogue->asked.size() - 1,
+                            {.songs = {song(u"b"_s, u"Paper Lanterns"_s), song(u"c"_s, u"Monsoon Radio"_s)}});
+        QTRY_VERIFY(m_window->findChild<QToolButton*>(u"tunePicks"_s) != nullptr);
+        m_window->findChild<QToolButton*>(u"tunePicks"_s)->click();
+        auto* menu = m_window->findChild<ui::PicksMenu*>();
+        QTRY_VERIFY(menu->isVisible());
+        noFaults();
+        for (const int share : {0, 1, 2}) {
+            menu->findChild<tk::ui::SegmentBox*>()->segment(share)->click();
+            noFaults();
+        }
+        QCOMPARE(m_settings->share(), core::Share::New);
+        QTRY_COMPARE(m_playback->queue().coming().size(), 1);
+        QVERIFY(menu->isVisible());
+        menu->findChild<tk::ui::Switch*>()->click();
+        QVERIFY(!m_settings->goesOn());
+        QVERIFY(m_playback->queue().coming().isEmpty());
+        menu->close();
+        QTRY_VERIFY(button(u"Go on with similar songs"_s) != nullptr);
+        button(u"Go on with similar songs"_s)->click();
+        QVERIFY(m_playback->goesOn());
     }
 
     void aLongListShowsItsNextSongsAndTheWayToTheRest()

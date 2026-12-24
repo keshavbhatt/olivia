@@ -60,6 +60,8 @@ qt_add_library(olivia_ui STATIC
     shell/info_sheets.h
     shell/main_window.cpp
     shell/main_window.h
+    shell/picks_menu.cpp
+    shell/picks_menu.h
     shell/player_bar.cpp
     shell/player_bar.h
     shell/queue_column.cpp

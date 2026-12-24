@@ -82,4 +82,45 @@ QList<Song> favouredFirst(const QList<Song>& songs, const std::function<bool(con
     return sorted;
 }
 
+QList<Song> sharedOut(const QList<Song>& candidates, const QList<Song>& known, Share share)
+{
+    QSet<QString> knownKeys;
+    for (const Song& song : known) {
+        knownKeys.insert(songKey(song));
+        knownKeys.insert(song.id);
+    }
+    QList<Song> familiar;
+    QList<Song> fresh;
+    QSet<QString> artists;
+    QSet<QString> taken;
+    for (const Song& song : candidates) {
+        const bool isKnown = knownKeys.contains(songKey(song)) || knownKeys.contains(song.id);
+        (isKnown ? familiar : fresh).append(song);
+        artists.insert(firstArtist(song));
+        taken.insert(songKey(song));
+    }
+    if (share == Share::New) {
+        return fresh.isEmpty() ? candidates : fresh;
+    }
+    for (const Song& song : known) {
+        if (artists.contains(firstArtist(song)) && !taken.contains(songKey(song))) {
+            familiar.append(song);
+        }
+    }
+    if (share == Share::Familiar) {
+        return familiar + fresh;
+    }
+    QList<Song> mixed;
+    mixed.reserve(familiar.size() + fresh.size());
+    for (qsizetype i = 0; i < std::max(familiar.size(), fresh.size()); ++i) {
+        if (i < fresh.size()) {
+            mixed.append(fresh.at(i));
+        }
+        if (i < familiar.size()) {
+            mixed.append(familiar.at(i));
+        }
+    }
+    return mixed;
+}
+
 } // namespace olivia::core

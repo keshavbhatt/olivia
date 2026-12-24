@@ -38,7 +38,7 @@ namespace {
 
 /// What was read this long ago is asked for again.
 constexpr auto kFresh = 6h;
-constexpr int kCountryWidth = 150;
+constexpr int kCountryWidth = 124;
 
 QWidget* waiting(const QString& words)
 {

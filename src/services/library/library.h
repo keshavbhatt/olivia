@@ -56,6 +56,8 @@ public:
     void addPlay(const core::Song& song, std::chrono::milliseconds heard, const QDateTime& at);
     /// Every song once, the latest first.
     [[nodiscard]] QList<core::Song> recentlyPlayed(int most) const;
+    /// Songs that were liked or heard at any time, in no order.
+    [[nodiscard]] QList<core::Song> known(int most) const;
     [[nodiscard]] QList<core::Song> playedSince(const QDateTime& since) const;
 
     /// The songs heard and liked most, one for each artist.
