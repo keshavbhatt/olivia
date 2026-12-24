@@ -373,10 +373,10 @@ QList<Song> Library::favourites(int most) const
     }
     // A like weighs as much as three plays, and what was heard long ago weighs less.
     QSqlQuery query = m_store.prepared(
-        u"SELECT songs.*, (SELECT total(CASE WHEN at > ? THEN 1.0 ELSE 0.3 END) FROM "
-        u"plays WHERE song = songs.id AND at > ?)"
-        " + 3 * (SELECT count(*) FROM likes WHERE song = songs.id) AS weight"
-        " FROM songs WHERE weight > 0 AND id NOT LIKE 'radio:%' ORDER BY weight DESC, title LIMIT 200"_s);
+        u"SELECT songs.* FROM (SELECT song, sum(points) AS weight FROM"
+        " (SELECT song, CASE WHEN at > ? THEN 1.0 ELSE 0.3 END AS points FROM plays WHERE at > ?"
+        " UNION ALL SELECT song, 3.0 FROM likes) GROUP BY song) JOIN songs ON songs.id = song"
+        " WHERE id NOT LIKE 'radio:%' ORDER BY weight DESC, title LIMIT 200"_s);
     constexpr int kLately = 30;
     query.addBindValue(QDateTime::currentDateTime().addDays(-kLately).toMSecsSinceEpoch());
     query.addBindValue(m_learnsFrom);

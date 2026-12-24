@@ -4,6 +4,7 @@
 #include "services/library/listening_log.h"
 #include "services/player/player.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -123,6 +124,32 @@ private Q_SLOTS:
         QCOMPARE(library.likedPages(olivia::core::Kind::Artist).size(), 1);
         library.setLiked(artist, false);
         QVERIFY(library.likedPages(olivia::core::Kind::Artist).isEmpty());
+    }
+
+    void aLargeLibraryAnswersAtOnce()
+    {
+        Library library(u":memory:"_s);
+        constexpr int kSongs = 3000;
+        QList<Song> songs;
+        for (int i = 0; i < kSongs; ++i) {
+            songs.append(song(u"many"_s + QString::number(i)));
+        }
+        library.store().begin();
+        for (const Song& one : songs) {
+            library.setLiked(one, true);
+        }
+        QList<Library::Play> plays;
+        const QDateTime now = QDateTime::currentDateTime();
+        for (int i = 0; i < 6 * kSongs; ++i) {
+            plays.append({.songId = songs.at(i % kSongs).id, .at = now.addSecs(-i), .heard = 60s});
+        }
+        library.store().commit();
+        library.restorePlays(plays);
+        QElapsedTimer spent;
+        spent.start();
+        QVERIFY(!library.favourites(14).isEmpty());
+        // It took minutes while each song looked through all that was played.
+        QVERIFY2(spent.elapsed() < 1000, qPrintable(QString::number(spent.elapsed())));
     }
 
     void favouritesAreOnePerArtist()

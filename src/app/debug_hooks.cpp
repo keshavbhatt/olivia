@@ -33,6 +33,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <functional>
 
 using namespace Qt::StringLiterals;
 
@@ -68,6 +69,34 @@ void filmChange(ui::MainWindow& window, ui::Look& look, const QString& film)
                 window.grab().save(film + QString::number(i) + u".png"_s);
             });
         }
+    });
+}
+
+/// Tells how long the window stands still for each place, twice, and for the page of each playlist
+/// named in `lists`.
+void timePlaces(ui::MainWindow& window, const QStringList& lists)
+{
+    constexpr int kOnceLoaded = 4000;
+    QTimer::singleShot(kOnceLoaded, &window, [&window, lists] {
+        const auto time = [&window](const QString& what, const std::function<void()>& open) {
+            QElapsedTimer spent;
+            spent.start();
+            open();
+            QCoreApplication::processEvents();
+            window.repaint();
+            qInfo("%s: %lld ms", qPrintable(what), spent.elapsed());
+        };
+        for (int round = 0; round < 2; ++round) {
+            for (int place = 0; place < ui::MainWindow::kPlaces; ++place) {
+                time(u"place "_s + QString::number(place), [&window, place] { window.openPlace(place); });
+            }
+        }
+        for (const QString& list : lists) {
+            time(u"playlist "_s + list, [&window, list] {
+                window.openPage({.kind = core::Kind::Own, .id = list, .title = u"..."_s});
+            });
+        }
+        QCoreApplication::quit();
     });
 }
 
@@ -238,6 +267,9 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, const ui::Music& 
             field->insert(words);
             Q_EMIT field->textEdited(field->text());
         });
+    }
+    if (const QString lists = qEnvironmentVariable("OLIVIA_DEBUG_TIMES"); !lists.isEmpty()) {
+        timePlaces(window, lists.split(u','));
     }
     if (const QString film = qEnvironmentVariable("OLIVIA_DEBUG_FILM"); !film.isEmpty()) {
         filmChange(window, look, film);

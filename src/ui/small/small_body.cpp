@@ -297,6 +297,7 @@ void SmallBody::refresh()
     m_view->setVisible(some && now.look != core::Settings::Visualizer::Off);
     m_wordsRoom->setVisible(some && now.lyrics);
     m_words->setVisible(some && now.lyrics && !core::isRadio(song.id));
+    m_lyrics->setVisible(!core::isRadio(song.id));
     m_next->setVisible(some && now.upNext);
     const int foot = m_next->isHidden() ? tk::ui::scaled(kSide) : 0;
     layout()->setContentsMargins(0, tk::ui::scaled(kTop), 0, foot);
