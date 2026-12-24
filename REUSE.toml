@@ -20,3 +20,9 @@ path = ["src/ui/resources/glyphs/**", "libs/ktechpit-style/resources/icons/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Lucide Contributors"
 SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = "libs/mpv/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2017 the mpv developers"
+SPDX-License-Identifier = "ISC"

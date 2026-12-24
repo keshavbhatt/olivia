@@ -10,8 +10,13 @@ set(OLIVIA_TEST_ENV
 )
 if(OLIVIA_SNAP_RUNTIME)
     list(APPEND OLIVIA_TEST_ENV
+        "OLIVIA_DEV_RUN=1"
         "LD_LIBRARY_PATH=${OLIVIA_SNAP_RUNTIME_LIB_PATH}"
         "QT_PLUGIN_PATH=${OLIVIA_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/qt6/plugins")
+endif()
+
+if(OLIVIA_TEST_LIBMPV)
+    list(APPEND OLIVIA_TEST_ENV "OLIVIA_LIBMPV=${OLIVIA_TEST_LIBMPV}")
 endif()
 
 # olivia_add_test(<name> <library>...): tests/<name>.cpp linked to the given libraries.
@@ -22,12 +27,15 @@ function(olivia_add_test name)
     set_target_properties(${name} PROPERTIES CXX_CLANG_TIDY "")
     target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${OLIVIA_TEST_ENV}" TIMEOUT 60)
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${OLIVIA_TEST_ENV}" TIMEOUT 30)
 endfunction()
 
 olivia_add_test(tst_core olivia_core)
 olivia_add_test(tst_catalogue olivia_services)
 target_compile_definitions(tst_catalogue PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+olivia_add_test(tst_engine olivia_services)
+target_compile_definitions(tst_engine PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+olivia_add_test(tst_player olivia_services)
 olivia_add_test(tst_dye olivia_ui)
 target_compile_definitions(tst_dye PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 olivia_add_test(tst_smoke olivia_ui ktechpit::style_testing)

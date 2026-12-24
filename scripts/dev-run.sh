@@ -22,6 +22,7 @@ if [ "${1:-}" = "--ctest" ]; then
 fi
 
 olivia_prepare_core24_farm "$BUILD"
+olivia_find_host_player "$BUILD"
 olivia_export_runtime_env "$BUILD"
 
 if [ "${1:-}" = "--" ]; then

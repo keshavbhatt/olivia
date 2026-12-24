@@ -5,8 +5,24 @@ qt_add_library(olivia_services STATIC
     catalogue/youtube_music.h
     catalogue/youtube_music_answers.cpp
     catalogue/youtube_music_answers.h
+    engine/engine.cpp
+    engine/engine.h
+    engine/engine_release.cpp
+    engine/engine_release.h
+    engine/sound_finder.cpp
+    engine/sound_finder.h
     logging.cpp
     logging.h
+    player/mpv_handle.cpp
+    player/mpv_handle.h
+    player/mpv_library.cpp
+    player/mpv_library.h
+    player/player.cpp
+    player/player.h
+    player/sound_source.cpp
+    player/sound_source.h
 )
 olivia_set_warnings(olivia_services)
 target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Network)
+# libmpv is opened while the app runs, so only its headers are needed.
+target_include_directories(olivia_services SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")

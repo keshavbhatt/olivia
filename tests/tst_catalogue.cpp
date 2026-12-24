@@ -1,3 +1,4 @@
+#include "fake_server.h"
 #include "services/catalogue/youtube_music.h"
 #include "services/catalogue/youtube_music_answers.h"
 
@@ -6,8 +7,6 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QSet>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTest>
 
 #include <algorithm>
@@ -25,46 +24,6 @@ QByteArray data(const char* name)
     QFile file(QStringLiteral(OLIVIA_TEST_DATA "/catalogue/") + QString::fromLatin1(name));
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
-
-/// Answers every request with one status and body, and keeps what it was asked.
-class OneAnswerServer : public QTcpServer
-{
-public:
-    OneAnswerServer(int status, QByteArray body)
-        : m_status(status)
-        , m_body(std::move(body))
-    {
-        listen(QHostAddress::LocalHost);
-        connect(this, &QTcpServer::newConnection, this, [this] {
-            QTcpSocket* socket = nextPendingConnection();
-            connect(socket, &QTcpSocket::readyRead, this, [this, socket] { read(socket); });
-        });
-    }
-
-    [[nodiscard]] QUrl address() const { return QUrl(u"http://127.0.0.1:%1/v1/"_s.arg(serverPort())); }
-    [[nodiscard]] QByteArray head() const { return m_asked.left(m_asked.indexOf("\r\n\r\n")); }
-    [[nodiscard]] QJsonObject question() const
-    {
-        return QJsonDocument::fromJson(m_asked.mid(m_asked.indexOf("\r\n\r\n") + 4)).object();
-    }
-
-private:
-    void read(QTcpSocket* socket)
-    {
-        m_asked += socket->readAll();
-        if (question().isEmpty()) {
-            return;
-        }
-        socket->write("HTTP/1.1 " + QByteArray::number(m_status) +
-                      " X\r\nConnection: close\r\nContent-Length: " + QByteArray::number(m_body.size()) +
-                      "\r\n\r\n" + m_body);
-        socket->disconnectFromHost();
-    }
-
-    int m_status;
-    QByteArray m_body;
-    QByteArray m_asked;
-};
 
 } // namespace
 
@@ -143,15 +102,15 @@ private Q_SLOTS:
 
     void asksWithoutTellingWhoAsks()
     {
-        const OneAnswerServer server(200, data("radio.json"));
-        YouTubeMusic music(m_network, u"IN"_s, server.address());
+        FakeServer server({.body = data("radio.json")});
+        YouTubeMusic music(m_network, u"IN"_s, server.address(u"/v1/"_s));
         QFuture<SongPage> future = music.songsLike(u"song0000001"_s);
         QTRY_VERIFY(future.isFinished());
         QCOMPARE(future.result().songs.size(), 2); // without the song it began from
-        QVERIFY(server.head().startsWith("POST /v1/next?"));
-        QVERIFY(!server.head().toLower().contains("cookie"));
-        QVERIFY(!server.head().toLower().contains("olivia"));
-        const QJsonObject question = server.question();
+        QVERIFY(server.lastHead().startsWith("POST /v1/next?"));
+        QVERIFY(!server.lastHead().toLower().contains("cookie"));
+        QVERIFY(!server.lastHead().toLower().contains("olivia"));
+        const QJsonObject question = QJsonDocument::fromJson(server.lastBody()).object();
         QCOMPARE(question.value(u"playlistId").toString(), u"RDAMVMsong0000001"_s);
         QCOMPARE(question.value(u"context")[u"client"][u"gl"].toString(), u"IN"_s);
     }
@@ -170,8 +129,8 @@ private Q_SLOTS:
     {
         QFETCH(const int, status);
         QFETCH(const CatalogueError, error);
-        const OneAnswerServer server(status, "{}");
-        YouTubeMusic music(m_network, {}, server.address());
+        FakeServer server({.status = status, .body = "{}"});
+        YouTubeMusic music(m_network, {}, server.address(u"/v1/"_s));
         QFuture<SongPage> future = music.searchSongs(u"x"_s);
         QTRY_VERIFY(future.isFinished());
         QCOMPARE(future.result().error, error);
@@ -181,8 +140,8 @@ private Q_SLOTS:
     {
         QUrl nobody;
         {
-            const OneAnswerServer server(200, {});
-            nobody = server.address();
+            FakeServer server({});
+            nobody = server.address(u"/v1/"_s);
         }
         YouTubeMusic music(m_network, {}, nobody);
         QFuture<Suggestions> future = music.suggest(u"x"_s);

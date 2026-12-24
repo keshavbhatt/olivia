@@ -33,6 +33,7 @@ fi
 
 mkdir -p "$BUILD"
 olivia_prepare_core24_farm "$BUILD"
+olivia_find_host_player "$BUILD"
 
 # The SDK's build tools (moc, rcc, ...) run on the SDK's libraries; the few of those the host
 # lacks are linked in from core24 or the runtime snap.
@@ -68,6 +69,7 @@ read -r -a EXTRA_ARGS <<< "${OLIVIA_CMAKE_ARGS:-}"
     -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-rpath-link,$link_path" \
     -DOLIVIA_SNAP_RUNTIME="$OLIVIA_RT" \
     -DOLIVIA_SNAP_RUNTIME_LIB_PATH="$(olivia_runtime_lib_path "$BUILD")" \
+    -DOLIVIA_TEST_LIBMPV="${OLIVIA_HOST_LIBMPV:-}" \
     "${EXTRA_ARGS[@]}"
 "$CMAKE" --build "$BUILD" -j"$JOBS"
 
