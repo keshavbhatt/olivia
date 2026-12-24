@@ -30,6 +30,13 @@ olivia_add_test(tst_dye olivia_ui)
 target_compile_definitions(tst_dye PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 olivia_add_test(tst_smoke olivia_ui ktechpit::style_testing)
 
+olivia_add_test(tst_changelog Qt6::Core)
+target_compile_definitions(tst_changelog PRIVATE
+    OLIVIA_VERSION="${PROJECT_VERSION}"
+    OLIVIA_CHANGELOG_PATH="${PROJECT_SOURCE_DIR}/CHANGELOG.md"
+    OLIVIA_README_PATH="${PROJECT_SOURCE_DIR}/README.md"
+)
+
 # The design system's guards over the window's code: spacing and margins from tokens, and no
 # colour or size of its own.
 find_package(Python3 COMPONENTS Interpreter)
