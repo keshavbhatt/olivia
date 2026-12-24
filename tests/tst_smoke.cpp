@@ -1,13 +1,22 @@
 #include "core/settings/settings.h"
+#include "tk/ui/overlays.h"
+#include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
+#include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
+#include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <functional>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 using namespace olivia;
@@ -19,6 +28,8 @@ class SmokeTest : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationVersion(u"2.0.0"_s);
         QGuiApplication::setApplicationDisplayName(u"Olivia"_s);
         m_settings = std::make_unique<core::Settings>(m_dir.filePath(u"olivia.conf"_s));
         m_look = std::make_unique<ui::Look>(*qApp, *m_settings);
@@ -46,6 +57,55 @@ private Q_SLOTS:
                 QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
             }
         }
+    }
+
+    void everyInfoSheetOpensAndCloses()
+    {
+        ui::InfoSheets& info = m_window->info();
+        const QList<QPair<QString, std::function<void()>>> sheets{
+            {u"aboutSheet"_s, [&info] { info.openAbout(); }},
+            {u"whatsNewSheet"_s, [&info] { info.openWhatsNew(); }},
+            {u"reportSheet"_s, [&info] { info.openReport(); }},
+            {u"shortcutSheet"_s, [&info] { info.openShortcuts(); }},
+            {u"moreAppsSheet"_s, [&info] { info.openMoreApps(); }},
+        };
+        for (const QSize size : {QSize(1280, 800), QSize(760, 520)}) {
+            m_window->resize(size);
+            for (const auto& [name, open] : sheets) {
+                open();
+                QCoreApplication::processEvents();
+                tk::ui::Sheet* sheet = openSheet();
+                QVERIFY2(sheet != nullptr && sheet->objectName() == name, qPrintable(name));
+                const QStringList faults = tk::ui::testing::allFaults(m_window.get());
+                QVERIFY2(faults.isEmpty(), qPrintable(name + u'\n' + faults.join(u'\n')));
+                sheet->requestClose();
+                QTRY_VERIFY(openSheet() == nullptr);
+            }
+        }
+    }
+
+    void theKeysOfTheMenuWorkWithoutOpeningIt()
+    {
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        QTest::keyClick(m_window.get(), Qt::Key_Question, Qt::ControlModifier);
+        QTRY_VERIFY(openSheet() != nullptr);
+        QCOMPARE(openSheet()->objectName(), u"shortcutSheet"_s);
+        openSheet()->requestClose();
+        QTRY_VERIFY(openSheet() == nullptr);
+    }
+
+    void aboutLeadsToWhatsNew()
+    {
+        m_window->info().openAbout();
+        auto* about = qobject_cast<tk::ui::AboutSheet*>(openSheet());
+        QVERIFY(about != nullptr);
+        Q_EMIT about->whatsNewRequested();
+        QTRY_VERIFY(qobject_cast<tk::ui::WhatsNewSheet*>(openSheet()) != nullptr);
+        auto* news = qobject_cast<tk::ui::WhatsNewSheet*>(openSheet());
+        QVERIFY(news->versionList()->itemText(0).contains(QCoreApplication::applicationVersion()));
+        news->requestClose();
+        QTRY_VERIFY(openSheet() == nullptr);
     }
 
     void theWindowTakesTheRecordsColours()
@@ -83,6 +143,17 @@ private Q_SLOTS:
     }
 
 private:
+    [[nodiscard]] tk::ui::Sheet* openSheet() const
+    {
+        const QList<tk::ui::Sheet*> sheets = m_window->findChildren<tk::ui::Sheet*>();
+        for (tk::ui::Sheet* sheet : sheets) {
+            if (sheet->isOpen()) {
+                return sheet;
+            }
+        }
+        return nullptr;
+    }
+
     /// A pixel of the open place, away from its words.
     QColor pageColour()
     {

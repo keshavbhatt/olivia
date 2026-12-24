@@ -1,4 +1,5 @@
 #include "core/profile.h"
+#include "core/release_notes.h"
 #include "core/settings/settings.h"
 #include "core/single_instance.h"
 
@@ -56,6 +57,24 @@ private Q_SLOTS:
         QCOMPARE(settings.textSize(), 1.0);
         settings.setTextSize(9);
         QCOMPARE(settings.textSize(), 1.5);
+    }
+
+    void readsTheChangelog()
+    {
+        const QList<ReleaseNotes> notes = releaseNotesFrom(
+            u"# Changelog\n\nNot part of a version.\n\n## [2.1.0] - unreleased\n\nTwo\nlines.\n\n### "
+            u"Added\n\n"
+            "- **Bold** and `code`,\n  going on.\n- A [link](https://example.com).\n\n### Fixed\n\n- One.\n\n"
+            "## [2.0.0] - 2027-01-01\n\nFirst.\n"_s);
+        QCOMPARE(notes.size(), 2);
+        QCOMPARE(notes.first().version, u"2.1.0"_s);
+        QCOMPARE(notes.first().intro, u"Two lines."_s);
+        QCOMPARE(notes.first().groups.size(), 2);
+        QCOMPARE(notes.first().groups.first().kind, u"Added"_s);
+        const QStringList added{u"Bold and code, going on."_s, u"A link."_s};
+        QCOMPARE(notes.first().groups.first().changes, added);
+        QCOMPARE(notes.last().intro, u"First."_s);
+        QVERIFY(releaseNotesFrom({}).isEmpty());
     }
 
     void profilesKeepApart()

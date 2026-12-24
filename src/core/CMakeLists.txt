@@ -8,6 +8,8 @@ qt_add_library(olivia_core STATIC
     music/song.h
     profile.cpp
     profile.h
+    release_notes.cpp
+    release_notes.h
     settings/settings.cpp
     settings/settings.h
     settings/settings_keys.h

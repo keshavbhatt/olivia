@@ -3,6 +3,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
+#include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
 #include <QApplication>
@@ -10,6 +11,8 @@
 #include <QPixmap>
 #include <QStringList>
 #include <QTimer>
+
+using namespace Qt::StringLiterals;
 
 namespace olivia::app {
 
@@ -23,6 +26,21 @@ void grab(ui::MainWindow& window, const QString& file)
         qWarning("fault: %s", qPrintable(fault));
     }
     QCoreApplication::exit(window.grab().save(file) ? 0 : 3);
+}
+
+void openSheet(ui::InfoSheets& info, const QString& name)
+{
+    if (name == u"about"_s) {
+        info.openAbout();
+    } else if (name == u"news"_s) {
+        info.openWhatsNew();
+    } else if (name == u"report"_s) {
+        info.openReport();
+    } else if (name == u"shortcuts"_s) {
+        info.openShortcuts();
+    } else if (name == u"apps"_s) {
+        info.openMoreApps();
+    }
 }
 
 } // namespace
@@ -50,6 +68,10 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look)
     bool given = false;
     if (const int place = qEnvironmentVariableIntValue("OLIVIA_DEBUG_OPEN", &given); given) {
         window.openPlace(place);
+    }
+    if (const QString sheet = qEnvironmentVariable("OLIVIA_DEBUG_SHEET"); !sheet.isEmpty()) {
+        tk::ui::setAnimationsOff(true);
+        QTimer::singleShot(0, &window, [&window, sheet] { openSheet(window.info(), sheet); });
     }
     if (const QString file = qEnvironmentVariable("OLIVIA_DEBUG_GRAB"); !file.isEmpty()) {
         tk::ui::setAnimationsOff(true);

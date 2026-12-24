@@ -10,6 +10,7 @@ class Rail;
 
 namespace olivia::ui {
 
+class InfoSheets;
 class PlayerBar;
 
 /// The window: the rail of places at the left, the open place beside it, and the player bar
@@ -38,6 +39,7 @@ public:
 
     void openPlace(int place);
     [[nodiscard]] int place() const;
+    [[nodiscard]] InfoSheets& info() const { return *m_info; }
     /// In front of the other windows, out of the taskbar if it was there.
     void bringForward();
 
@@ -45,6 +47,7 @@ private:
     tk::ui::Rail* m_rail;
     QStackedWidget* m_pages;
     PlayerBar* m_bar;
+    InfoSheets* m_info;
 };
 
 } // namespace olivia::ui
