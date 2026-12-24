@@ -19,7 +19,7 @@ constexpr int kApart = 50;
 constexpr double kLeastSaturation = 24;
 constexpr double kMostSaturation = 72;
 /// The share of the picture that must have a colour for it to count as coloured.
-constexpr double kColoured = 0.04;
+constexpr double kColoured = 0.01;
 /// How much of the main hue's weight the second one needs.
 constexpr double kNoticed = 0.03;
 

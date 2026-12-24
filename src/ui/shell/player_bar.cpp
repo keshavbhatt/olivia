@@ -5,6 +5,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/look.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/play_button.h"
 #include "ui/parts/seek_line.h"
@@ -267,7 +268,7 @@ void PlayerBar::onPosition()
 void PlayerBar::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter p(this);
-    p.fillRect(rect(), tk::ui::tokens().bar);
+    p.fillRect(rect(), Look::barOverBackdrop(Look::kPlayerBar));
 }
 
 } // namespace olivia::ui

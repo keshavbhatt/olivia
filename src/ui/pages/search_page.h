@@ -25,9 +25,6 @@ public:
 
     void search(const QString& words);
 
-protected:
-    void paintEvent(QPaintEvent* event) override;
-
 private:
     void onAnswer(const QString& words, const services::SongPage& page);
     void showBody(QWidget* body);

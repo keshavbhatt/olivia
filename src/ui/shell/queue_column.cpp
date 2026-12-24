@@ -6,6 +6,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/look.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/song_row.h"
 
@@ -82,7 +83,7 @@ void QueueColumn::resizeEvent(QResizeEvent* event)
 void QueueColumn::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter p(this);
-    p.fillRect(rect(), tk::ui::tokens().bar);
+    p.fillRect(rect(), Look::barOverBackdrop(Look::kSideBar));
 }
 
 void QueueColumn::refresh()
@@ -108,7 +109,7 @@ void QueueColumn::refresh()
 
     auto* page = new QWidget;
     m_bodyColumn = new QVBoxLayout(page);
-    m_bodyColumn->setContentsMargins(gap::groups(), 0, 0, gap::groups());
+    m_bodyColumn->setContentsMargins(gap::related(), 0, 0, gap::groups());
     m_bodyColumn->setSpacing(gap::tight());
     if (!shown.queued.isEmpty()) {
         addHead(tr("Your queue"));
@@ -128,7 +129,7 @@ void QueueColumn::refresh()
     area->setWidgetResizable(true);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
-    keepRightMargin(area, m_bodyColumn, [] { return gap::groups(); });
+    keepRightMargin(area, m_bodyColumn, [] { return gap::related(); });
     m_body = area;
     m_column->addWidget(area, 1);
 }
@@ -136,12 +137,22 @@ void QueueColumn::refresh()
 void QueueColumn::addHead(const QString& title, QWidget* action)
 {
     auto* row = new QHBoxLayout;
+    // In line with the covers of the rows.
+    row->setContentsMargins(tk::ui::gap::related(), 0, tk::ui::gap::related(), 0);
     row->setSpacing(tk::ui::gap::related());
     row->addWidget(tk::ui::label(title, tk::ui::Role::BodyStrong));
     row->addStretch();
     if (action != nullptr) {
         row->addWidget(action);
     }
+    m_bodyColumn->addLayout(row);
+}
+
+void QueueColumn::addWords(QWidget* words, Qt::Alignment alignment)
+{
+    auto* row = new QHBoxLayout;
+    row->setContentsMargins(tk::ui::gap::related(), 0, tk::ui::gap::related(), 0);
+    row->addWidget(words, 0, alignment);
     m_bodyColumn->addLayout(row);
 }
 
@@ -169,10 +180,10 @@ void QueueColumn::addPicks(const Shown& shown)
         addHead(tr("Goes on with"));
         auto* off = new Paragraph(tr("Olivia stops when the queue ends."));
         setTone(off, Tone::Muted);
-        m_bodyColumn->addWidget(off);
+        addWords(off);
         QPushButton* on = button(tr("Go on with similar songs"), Kind::Default, Size::Small, u"sparkles"_s);
         connect(on, &QPushButton::clicked, this, [this] { m_music.playback.setGoesOn(true); });
-        m_bodyColumn->addWidget(on, 0, Qt::AlignLeading);
+        addWords(on, Qt::AlignLeading);
         return;
     }
     QToolButton* other = iconButton(u"refresh-cw"_s, tr("Other picks"), {}, Kind::Flat, Size::Small);
@@ -180,21 +191,21 @@ void QueueColumn::addPicks(const Shown& shown)
     connect(other, &QToolButton::clicked, &playback, &Playback::pickAgain);
     addHead(tr("Goes on with"), other);
     if (shown.picked.isEmpty() && shown.picking) {
-        m_bodyColumn->addWidget(busyLine(tr("Finding songs like %1...").arg(shown.chosen)));
+        addWords(busyLine(tr("Finding songs like %1...").arg(shown.chosen)));
         return;
     }
     if (shown.picked.isEmpty() && shown.failed) {
         StatusLine* line =
             statusLine(State::Warning, tr("Could not get songs like this one."), tr("Try again"));
         connect(line, &StatusLine::actionTriggered, &playback, &Playback::pickAgain);
-        m_bodyColumn->addWidget(line);
+        addWords(line);
         return;
     }
     if (!shown.picked.isEmpty()) {
         auto* why = new ElidedLabel(tr("Songs like %1").arg(shown.chosen));
         setRole(why, Role::Small);
         setTone(why, Tone::Muted);
-        m_bodyColumn->addWidget(why);
+        addWords(why);
         m_bodyColumn->addSpacing(gap::small());
         addSongs(Queue::Part::Picked);
     }

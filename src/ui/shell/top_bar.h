@@ -33,9 +33,6 @@ public:
 Q_SIGNALS:
     void backClicked();
 
-protected:
-    void paintEvent(QPaintEvent* event) override;
-
 private:
     QMenu* m_menu;
     QToolButton* m_back;

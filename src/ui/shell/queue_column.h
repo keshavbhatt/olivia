@@ -45,6 +45,7 @@ private:
     void refresh();
     void fitWidth();
     void addHead(const QString& title, QWidget* action = nullptr);
+    void addWords(QWidget* words, Qt::Alignment alignment = {});
     void addSongs(core::Queue::Part part);
     void addPicks(const Shown& shown);
 

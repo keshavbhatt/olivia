@@ -20,6 +20,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QPainter>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -71,6 +72,7 @@ QWidget* emptyPlace(const QString& name)
 MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
+    , m_look(look)
     , m_rail(new tk::ui::Rail(QGuiApplication::applicationDisplayName(), u"headphones"_s))
     , m_pages(new QStackedWidget)
     , m_bar(new PlayerBar(music))
@@ -91,7 +93,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     }
     m_rail->addStretch();
     m_pages->addWidget(m_search);
-    connect(m_rail, &tk::ui::Rail::currentChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    connect(m_rail, &tk::ui::Rail::currentChanged, this, &MainWindow::openPlace);
     connect(m_pages, &QStackedWidget::currentChanged, this, [this] {
         const bool searching = m_pages->currentWidget() == m_search;
         m_top->setBackShown(searching);
@@ -109,8 +111,14 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     });
     connect(&music.playback, &services::Playback::queueChanged, this, &MainWindow::placeQueue);
     const Cover* cover = &m_bar->cover();
-    connect(cover, &Cover::imageChanged, this, [&look, cover] {
-        look.setRecord(cover->image().isNull() ? std::nullopt : std::optional(coloursOf(cover->image())));
+    connect(cover, &Cover::imageChanged, this, [this, cover] {
+        m_backdrop.setCover(m_look.showsBackdrop() ? cover->image() : QImage());
+        m_look.setRecord(cover->image().isNull() ? std::nullopt : std::optional(coloursOf(cover->image())));
+        update();
+    });
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::changed, this, [this, cover] {
+        m_backdrop.setCover(m_look.showsBackdrop() ? cover->image() : QImage());
+        update();
     });
 
     auto* place = new QVBoxLayout;
@@ -136,6 +144,7 @@ MainWindow::~MainWindow() = default;
 
 void MainWindow::openPlace(int place)
 {
+    m_lastPlace = place;
     m_rail->setCurrent(place);
     m_pages->setCurrentIndex(place);
 }
@@ -150,12 +159,13 @@ void MainWindow::search(const QString& words)
     m_top->search().setWords(words);
     m_search->search(words);
     m_pages->setCurrentWidget(m_search);
+    m_rail->setCurrent(-1);
     m_search->setFocus();
 }
 
 void MainWindow::leaveSearch()
 {
-    openPlace(m_rail->current());
+    openPlace(m_lastPlace);
 }
 
 void MainWindow::setEngineReady(bool ready)
@@ -169,6 +179,13 @@ void MainWindow::placeQueue()
     const bool shown = some && m_queueWanted.value_or(width() >= tk::ui::scaled(kQueueFrom));
     m_queue->setVisible(shown);
     m_bar->setQueueShown(shown);
+}
+
+void MainWindow::paintEvent(QPaintEvent* /*event*/)
+{
+    QPainter p(this);
+    m_backdrop.paint(p, size());
+    p.fillRect(m_rail->geometry(), Look::barOverBackdrop(Look::kSideBar));
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event)

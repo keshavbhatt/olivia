@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/music.h"
+#include "ui/shell/backdrop.h"
 
 #include <QWidget>
 
@@ -55,6 +56,7 @@ public:
     void bringForward();
 
 protected:
+    void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
 
@@ -63,6 +65,9 @@ private:
     void placeQueue();
 
     Music m_music;
+    Look& m_look;
+    Backdrop m_backdrop;
+    int m_lastPlace = Home;
     tk::ui::Rail* m_rail;
     QStackedWidget* m_pages;
     PlayerBar* m_bar;

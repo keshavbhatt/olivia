@@ -8,7 +8,6 @@
 
 #include <QHBoxLayout>
 #include <QMenu>
-#include <QPainter>
 #include <QToolButton>
 
 using namespace Qt::StringLiterals;
@@ -56,12 +55,6 @@ void TopBar::setBackShown(bool shown)
 QSize TopBar::sizeHint() const
 {
     return {QWidget::sizeHint().width(), tk::ui::scaled(kHeight)};
-}
-
-void TopBar::paintEvent(QPaintEvent* /*event*/)
-{
-    QPainter p(this);
-    p.fillRect(rect(), tk::ui::tokens().bg);
 }
 
 } // namespace olivia::ui

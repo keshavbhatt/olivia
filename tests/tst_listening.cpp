@@ -5,6 +5,7 @@
 #include "services/covers/covers.h"
 #include "services/playback/playback.h"
 #include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/cover_colours.h"
@@ -12,6 +13,7 @@
 #include "ui/parts/play_button.h"
 #include "ui/parts/seek_line.h"
 #include "ui/parts/song_row.h"
+#include "ui/shell/backdrop.h"
 #include "ui/shell/main_window.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
@@ -22,6 +24,7 @@
 #include <QImage>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPainter>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -148,6 +151,36 @@ private Q_SLOTS:
         QVERIFY(qAbs(m_look->dyestuff().hue - 150) < 5);
     }
 
+    void wordsReadOverAnyCover()
+    {
+        using tk::ui::contrast;
+        ui::Backdrop backdrop;
+        for (const core::Settings::Theme theme :
+             {core::Settings::Theme::Dark, core::Settings::Theme::Light}) {
+            m_settings->setTheme(theme);
+            for (const QColor& colour : {QColor(255, 255, 255), QColor(0, 0, 0), QColor(255, 235, 0),
+                                         QColor(0, 30, 255), QColor(255, 0, 0), QColor(0, 255, 120)}) {
+                QImage cover(64, 64, QImage::Format_RGB32);
+                cover.fill(colour);
+                m_look->setRecord(ui::coloursOf(cover));
+                backdrop.setCover(cover);
+                QImage page(QSize(80, 80), QImage::Format_RGB32);
+                QPainter p(&page);
+                backdrop.paint(p, page.size());
+                p.fillRect(0, 0, 40, 80, ui::Look::barOverBackdrop(ui::Look::kSideBar));
+                p.end();
+                const tk::ui::Tokens& t = tk::ui::tokens();
+                for (const QColor& under : {page.pixelColor(10, 40), page.pixelColor(70, 40)}) {
+                    for (const QColor& ink : {t.text, t.muted, t.accent, t.danger, t.warning}) {
+                        QVERIFY2(
+                            contrast(ink, under) >= 4.5,
+                            qPrintable(colour.name() + u" ink "_s + ink.name() + u" on "_s + under.name()));
+                    }
+                }
+            }
+        }
+    }
+
     void aPressOnTheLineMovesInTheSong()
     {
         if (!m_player->isUsable()) {
@@ -230,6 +263,7 @@ private Q_SLOTS:
         QVERIFY(!back->isVisible());
         m_window->search(u"lantern"_s);
         QVERIFY(back->isVisible());
+        QCOMPARE(m_window->findChild<tk::ui::Rail*>()->current(), -1);
         back->click();
         QCOMPARE(m_window->place(), static_cast<int>(ui::MainWindow::Liked));
         QVERIFY(!back->isVisible());
@@ -270,7 +304,10 @@ private:
     {
         return m_window->findChild<tk::ui::ElidedLabel*>(u"playerLine"_s)->text();
     }
-    [[nodiscard]] ui::PlayButton* playButton() const { return m_window->findChild<ui::PlayButton*>(); }
+    [[nodiscard]] ui::PlayButton* playButton() const
+    {
+        return m_window->findChild<ui::PlayButton*>(u"playButton"_s);
+    }
     [[nodiscard]] ui::QueueColumn* queue() const { return m_window->findChild<ui::QueueColumn*>(); }
     [[nodiscard]] ui::SuggestionList* list() const { return m_window->findChild<ui::SuggestionList*>(); }
     [[nodiscard]] QList<ui::SongRow*> queueRows() const

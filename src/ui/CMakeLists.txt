@@ -21,6 +21,8 @@ qt_add_library(olivia_ui STATIC
     parts/song_row.h
     parts/time_text.cpp
     parts/time_text.h
+    shell/backdrop.cpp
+    shell/backdrop.h
     shell/info_sheets.cpp
     shell/info_sheets.h
     shell/main_window.cpp

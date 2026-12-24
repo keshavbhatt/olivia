@@ -9,10 +9,10 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/play_button.h"
 #include "ui/parts/song_row.h"
 
 #include <QHBoxLayout>
-#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QToolButton>
@@ -46,12 +46,6 @@ SearchPage::SearchPage(const Music& music, QWidget* parent)
 }
 
 SearchPage::~SearchPage() = default;
-
-void SearchPage::paintEvent(QPaintEvent* /*event*/)
-{
-    QPainter p(this);
-    p.fillRect(rect(), tk::ui::tokens().bg);
-}
 
 void SearchPage::search(const QString& words)
 {
@@ -127,20 +121,20 @@ QWidget* SearchPage::bestMatch(const core::Song& song)
     setRole(title, Role::Title);
     auto* by = new ElidedLabel(tr("Song by %1").arg(song.artistNames()));
     setTone(by, Tone::Muted);
-    QPushButton* play = button(tr("Play"), Kind::Primary, Size::Default, u"play-solid"_s);
+    auto* play = new PlayButton;
     play->setObjectName(u"playBest"_s);
-    connect(play, &QPushButton::clicked, this, [this, song] { m_music.playback.play(song); });
+    play->setAccessibleDescription(song.title);
+    connect(play, &QAbstractButton::clicked, this, [this, song] { m_music.playback.play(song); });
+    auto* corner = new QVBoxLayout(cover);
+    corner->setContentsMargins(0, 0, gap::tight(), gap::related());
+    corner->addWidget(play, 0, Qt::AlignRight | Qt::AlignBottom);
 
-    auto* actions = new QHBoxLayout;
-    actions->addWidget(play);
-    actions->addStretch();
     auto* words = new QVBoxLayout;
     words->setSpacing(gap::small());
     words->addStretch();
     words->addWidget(label(tr("Best match"), Role::Small, Tone::Muted));
     words->addWidget(title);
     words->addWidget(by);
-    words->addLayout(actions);
 
     auto* best = new QWidget;
     auto* row = new QHBoxLayout(best);
@@ -156,11 +150,15 @@ QWidget* SearchPage::found(const QList<core::Song>& songs)
     using namespace tk::ui;
     auto* page = new QWidget;
     auto* column = new QVBoxLayout(page);
-    column->setContentsMargins(pad::page(), 0, 0, pad::page());
+    // The rows reach out by their own padding, so that their covers stand under the headings.
+    column->setContentsMargins(pad::page() - gap::related(), 0, 0, pad::page());
     column->setSpacing(gap::items());
-    column->addWidget(bestMatch(songs.first()));
-    column->addSpacing(gap::items());
-    column->addWidget(label(tr("Songs"), Role::Heading));
+    auto* heads = new QVBoxLayout;
+    heads->setContentsMargins(gap::related(), 0, 0, 0);
+    heads->setSpacing(gap::sections());
+    heads->addWidget(bestMatch(songs.first()));
+    heads->addWidget(label(tr("Songs"), Role::Heading));
+    column->addLayout(heads);
 
     auto* rows = new QWidget;
     auto* list = new QVBoxLayout(rows);
@@ -192,7 +190,7 @@ QWidget* SearchPage::found(const QList<core::Song>& songs)
     area->setWidgetResizable(true);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
-    keepRightMargin(area, column, [] { return pad::page(); });
+    keepRightMargin(area, column, [] { return pad::page() - gap::related(); });
     return area;
 }
 

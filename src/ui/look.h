@@ -28,6 +28,12 @@ public:
 
     /// The colours of the record that plays; none gives Olivia's own back.
     void setRecord(const std::optional<Dyestuff>& record);
+    /// Whether the cover shows behind the window: not with its colours turned off, nor on black.
+    [[nodiscard]] bool showsBackdrop() const;
+    /// A bar over the backdrop, see-through by `share` of its colour.
+    [[nodiscard]] static QColor barOverBackdrop(double share);
+    static constexpr double kSideBar = 0.72;
+    static constexpr double kPlayerBar = 0.88;
     /// What the window is dyed with now.
     [[nodiscard]] Dyestuff dyestuff() const;
 
