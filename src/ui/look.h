@@ -37,9 +37,14 @@ public:
     /// What the window is dyed with now.
     [[nodiscard]] Dyestuff dyestuff() const;
 
+Q_SIGNALS:
+    /// Every colour changes next.
+    void aboutToChange();
+
 private:
     void applyTheme();
     void repaint();
+    void setColours();
 
     const core::Settings& m_settings;
     std::optional<Dyestuff> m_record;

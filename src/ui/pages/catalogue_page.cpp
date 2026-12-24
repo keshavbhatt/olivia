@@ -11,6 +11,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/failed.h"
 #include "ui/parts/hero.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
@@ -307,6 +308,7 @@ void CataloguePage::loadMore()
 
 void CataloguePage::showBody(QWidget* body)
 {
+    fadeOver(this, Pace::Quick);
     if (m_body != nullptr) {
         m_body->hide();
         m_body->deleteLater();

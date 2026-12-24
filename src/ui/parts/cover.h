@@ -5,7 +5,12 @@
 #include <QImage>
 #include <QPixmap>
 #include <QUrl>
+#include <QVariantAnimation>
 #include <QWidget>
+
+#include <memory>
+
+class QPainter;
 
 namespace olivia::services {
 class Covers;
@@ -54,6 +59,11 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    /// What it draws now goes over into what it draws next.
+    void fade();
+    void draw(QPainter& painter);
+    void take(const QImage& image);
+
     services::Covers& m_covers;
     int m_side;
     int m_fixed = 0;
@@ -64,6 +74,8 @@ private:
     QList<QUrl> m_quarters;
     QImage m_image;
     QPixmap m_drawn;
+    QPixmap m_before;
+    std::unique_ptr<QVariantAnimation> m_coming;
 };
 
 } // namespace olivia::ui

@@ -23,6 +23,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QFont>
 #include <QLineEdit>
 #include <QPainter>
@@ -45,6 +46,28 @@ QWidget& shownWindow(ui::MainWindow& window)
 {
     ui::SmallPlayer* small = window.smallPlayer();
     return small != nullptr && small->isVisible() ? static_cast<QWidget&>(*small) : window;
+}
+
+/// Pictures of the window while it takes the colours of another record, and how long that held it
+/// up.
+void filmChange(ui::MainWindow& window, ui::Look& look, const QString& film)
+{
+    constexpr int kFrames = 8;
+    constexpr int kEvery = 60;
+    constexpr int kOnceLoaded = 4000;
+    QTimer::singleShot(kOnceLoaded, &window, [&window, &look, film] {
+        QElapsedTimer spent;
+        spent.start();
+        look.setRecord(ui::Dyestuff{.hue = 20, .saturation = 70, .second = 330});
+        const qint64 colours = spent.restart();
+        window.repaint();
+        qInfo("colours: %lld ms, painting: %lld ms", colours, spent.elapsed());
+        for (int i = 0; i < kFrames; ++i) {
+            QTimer::singleShot(i * kEvery, &window, [&window, film, i] {
+                window.grab().save(film + QString::number(i) + u".png"_s);
+            });
+        }
+    });
 }
 
 void grab(ui::MainWindow& main, const QString& file)
@@ -212,8 +235,11 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, const ui::Music& 
             Q_EMIT field->textEdited(field->text());
         });
     }
+    if (const QString film = qEnvironmentVariable("OLIVIA_DEBUG_FILM"); !film.isEmpty()) {
+        filmChange(window, look, film);
+    }
     if (const QString file = qEnvironmentVariable("OLIVIA_DEBUG_GRAB"); !file.isEmpty()) {
-        tk::ui::setAnimationsOff(true);
+        tk::ui::setAnimationsOff(!qEnvironmentVariableIsSet("OLIVIA_DEBUG_FILM"));
         const int settle = qEnvironmentVariableIntValue("OLIVIA_DEBUG_SETTLE");
         QTimer::singleShot(settle > 0 ? settle : kSettleMs, &window, [&window, file] { grab(window, file); });
     }

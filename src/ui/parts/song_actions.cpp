@@ -7,6 +7,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
@@ -63,7 +64,11 @@ void LikeButton::setSong(const core::Song& song)
 
 void LikeButton::toggleLike()
 {
-    m_music.library.setLiked(m_song, !m_music.library.isLiked(m_song.id));
+    const bool liked = !m_music.library.isLiked(m_song.id);
+    if (liked) {
+        flyHeart(m_button);
+    }
+    m_music.library.setLiked(m_song, liked);
 }
 
 void LikeButton::refresh()

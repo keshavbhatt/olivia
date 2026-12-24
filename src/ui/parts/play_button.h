@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QTimer>
+#include <QVariantAnimation>
 
 namespace olivia::ui {
 
@@ -22,6 +23,8 @@ public:
     void setStops(bool stops);
     /// `side` px across at the base text size; 40 by default.
     void setDisc(int side);
+    /// Grows to its size whenever it is shown.
+    void setPops(bool pops) { m_pops = pops; }
     [[nodiscard]] bool isPlaying() const { return m_playing; }
     [[nodiscard]] bool isBusy() const { return m_busy; }
 
@@ -30,6 +33,7 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     void nameIt();
@@ -40,6 +44,8 @@ private:
     int m_angle = 0;
     int m_disc;
     QTimer m_turning;
+    bool m_pops = false;
+    QVariantAnimation m_growing;
 };
 
 } // namespace olivia::ui

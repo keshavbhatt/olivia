@@ -68,6 +68,8 @@ qt_add_library(olivia_ui STATIC
     parts/playlist_sheets.h
     parts/import_sheet.cpp
     parts/import_sheet.h
+    parts/motion.cpp
+    parts/motion.h
     parts/music_folders.cpp
     parts/music_folders.h
     parts/grip.cpp

@@ -35,8 +35,9 @@ Look::Look(QApplication& app, const Settings& settings)
     tk::ui::setTextSize(settings.textSize());
 
     connect(&settings, &Settings::themeChanged, this, [this] {
+        Q_EMIT aboutToChange();
         applyTheme();
-        repaint(); // from dark to black the module's own theme stays the same
+        setColours(); // from dark to black the module's own theme stays the same
     });
     connect(&settings, &Settings::textSizeChanged, this,
             [this] { tk::ui::setTextSize(m_settings.textSize()); });
@@ -97,6 +98,12 @@ void Look::applyTheme()
 }
 
 void Look::repaint()
+{
+    Q_EMIT aboutToChange();
+    setColours();
+}
+
+void Look::setColours()
 {
     tk::ui::setConfig(tk::ui::Config(tk::ui::config()));
 }

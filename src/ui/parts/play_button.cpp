@@ -23,6 +23,8 @@ constexpr int kStillAngle = 40;
 constexpr int kCircle = 360;
 /// QPainter counts sixteenths of a degree.
 constexpr int kSixteenths = 16;
+constexpr double kPopsFrom = 0.6;
+constexpr int kPopMs = 180;
 
 } // namespace
 
@@ -39,6 +41,10 @@ PlayButton::PlayButton(QWidget* parent)
         update();
     });
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+    m_growing.setStartValue(kPopsFrom);
+    m_growing.setEndValue(1.0);
+    m_growing.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&m_growing, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
     m_playing = true;
     setPlaying(false);
 }
@@ -97,6 +103,15 @@ void PlayButton::setBusy(bool busy)
     update();
 }
 
+void PlayButton::showEvent(QShowEvent* event)
+{
+    QAbstractButton::showEvent(event);
+    if (const int ms = tk::ui::duration(kPopMs); m_pops && ms > 0) {
+        m_growing.setDuration(ms);
+        m_growing.start();
+    }
+}
+
 void PlayButton::paintEvent(QPaintEvent* /*event*/)
 {
     using namespace tk::ui;
@@ -104,6 +119,13 @@ void PlayButton::paintEvent(QPaintEvent* /*event*/)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QPointF middle = QRectF(rect()).center();
+    if (m_growing.state() == QAbstractAnimation::Running) {
+        const double share = m_growing.currentValue().toDouble();
+        p.setOpacity(share);
+        p.translate(middle);
+        p.scale(share, share);
+        p.translate(-middle);
+    }
     qreal disc = scaled(m_disc);
     if (m_busy) {
         // The ring fits inside the button's height, so the disc steps back a little.

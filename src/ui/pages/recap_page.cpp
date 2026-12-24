@@ -9,6 +9,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/recap_view.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
@@ -157,6 +158,7 @@ void RecapPage::showPeriod()
 
 void RecapPage::showBody(QWidget* body)
 {
+    fadeOver(this, Pace::Quick);
     if (m_body != nullptr) {
         m_body->hide();
         m_body->deleteLater();

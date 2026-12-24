@@ -28,6 +28,7 @@
 #include "ui/parts/backup_sheet.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/import_sheet.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/settings/settings_sheet.h"
@@ -178,6 +179,12 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
         takeCover();
     });
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::changed, this, &MainWindow::takeCover);
+    connect(&look, &Look::aboutToChange, this, [this] {
+        fadeOver(this, Pace::Slow);
+        if (m_small != nullptr) {
+            fadeOver(m_small.get(), Pace::Slow);
+        }
+    });
 
     auto* place = new QVBoxLayout;
     place->setSpacing(0);
@@ -253,6 +260,9 @@ QWidget* MainWindow::makeLiked()
 void MainWindow::openPlace(int place)
 {
     setNowPlayingOpen(false);
+    if (place != m_pages->currentIndex()) {
+        fadeOver(m_pages, Pace::Quick);
+    }
     m_lastPlace = place;
     m_pages->setCurrentIndex(place);
     m_rail->setCurrent(place);
@@ -361,6 +371,7 @@ void MainWindow::addVisit(QWidget* page)
         m_pages->removeWidget(oldest);
         oldest->deleteLater();
     }
+    fadeOver(m_pages, Pace::Quick);
     m_trail.append(page);
     m_pages->addWidget(page);
     m_pages->setCurrentWidget(page);
@@ -377,6 +388,7 @@ void MainWindow::goBack()
         openPlace(m_lastPlace);
         return;
     }
+    fadeOver(m_pages, Pace::Quick);
     QWidget* left = m_trail.takeLast();
     m_pages->setCurrentWidget(m_trail.last());
     m_pages->removeWidget(left);
@@ -458,6 +470,7 @@ void MainWindow::setNowPlayingOpen(bool open)
     if (!open) {
         setFullScreen(false);
     }
+    fadeOver(this, Pace::Calm);
     m_shell->setVisible(!open);
     m_now->setVisible(open);
     if (open) {

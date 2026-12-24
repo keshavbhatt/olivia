@@ -14,6 +14,7 @@
 #include "ui/parts/country.h"
 #include "ui/parts/failed.h"
 #include "ui/parts/mood_grid.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -349,6 +350,7 @@ QWidget* BrowsePage::makeRadio()
 
 void BrowsePage::showBody(QWidget* body)
 {
+    fadeOver(this, Pace::Quick);
     if (m_body != nullptr) {
         m_body->hide();
         m_body->deleteLater();

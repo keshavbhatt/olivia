@@ -13,6 +13,7 @@
 #include "ui/parts/card_grid.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/failed.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/music_folders.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
@@ -299,6 +300,7 @@ void SearchPage::loadMore()
 
 void SearchPage::showBody(QWidget* body)
 {
+    fadeOver(this, Pace::Quick);
     m_songs = nullptr;
     m_grid = nullptr;
     m_more = nullptr;

@@ -4,6 +4,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/parts/failed.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
 
@@ -60,6 +61,7 @@ void MoodPage::onAnswer(const services::PageAnswer& answer)
 
 void MoodPage::showBody(QWidget* body)
 {
+    fadeOver(this, Pace::Quick);
     if (m_body != nullptr) {
         m_body->hide();
         m_body->deleteLater();

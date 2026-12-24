@@ -84,6 +84,7 @@ CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
     m_play->setFocusPolicy(Qt::NoFocus);
     m_play->setAccessibleName(tr("Play %1").arg(card.title));
     m_play->setToolTip(tk::ui::plainTip(m_play->accessibleName()));
+    m_play->setPops(true);
     m_play->hide();
     connect(m_play, &QAbstractButton::clicked, this, [this] { playCard(m_music, m_card, this); });
 }

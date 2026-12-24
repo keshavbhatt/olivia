@@ -16,6 +16,7 @@
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/look.h"
+#include "ui/parts/motion.h"
 #include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
@@ -143,6 +144,29 @@ private Q_SLOTS:
         supporter.pretend(false);
         QCOMPARE(m_window->findChild<QAction*>(u"support"_s)->text(), u"Support Olivia"_s);
         QDesktopServices::unsetUrlHandler(u"https"_s);
+    }
+
+    void whatMovesIsGoneAfterwards()
+    {
+        tk::ui::setAnimationsOff(false);
+        const auto passing = [this] {
+            const QList<QWidget*> all = m_window->findChildren<QWidget*>();
+            return std::ranges::count_if(all, [](const QWidget* one) {
+                return one->testAttribute(Qt::WA_TransparentForMouseEvents) &&
+                       one->property("floating").toBool() && one->isVisible();
+            });
+        };
+        m_window->openPlace(ui::MainWindow::Home);
+        m_window->openPlace(ui::MainWindow::Browse);
+        QVERIFY(passing() > 0);
+        m_look->setRecord(ui::Dyestuff{.hue = 20, .saturation = 60, .second = 200});
+        ui::flyHeart(m_window.get());
+        QTRY_COMPARE(passing(), 0);
+        QVERIFY2(settledFaults().isEmpty(), qPrintable(settledFaults().join(u'\n')));
+        tk::ui::setAnimationsOff(true);
+        m_window->openPlace(ui::MainWindow::Home);
+        QCOMPARE(passing(), 0);
+        m_look->setRecord({});
     }
 
     void everyInfoSheetOpensAndCloses()

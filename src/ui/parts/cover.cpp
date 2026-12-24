@@ -4,6 +4,7 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
+#include "ui/parts/motion.h"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -98,22 +99,46 @@ void Cover::setCover(const QUrl& cover)
     }
     m_cover = cover;
     m_quarters.clear();
-    const auto take = [this](const QImage& image) {
-        m_image = image;
-        m_drawn = {};
-        update();
-        Q_EMIT imageChanged();
-    };
     if (cover.isEmpty()) {
         take({});
         return;
     }
     // The old one stays until the new one is there, so nothing flashes.
-    m_covers.ask(cover, tk::ui::scaled(m_side) * kSharp, this, [this, cover, take](const QImage& image) {
+    m_covers.ask(cover, tk::ui::scaled(m_side) * kSharp, this, [this, cover](const QImage& image) {
         if (cover == m_cover) {
             take(image);
         }
     });
+}
+
+void Cover::take(const QImage& image)
+{
+    fade();
+    m_image = image;
+    m_drawn = {};
+    update();
+    Q_EMIT imageChanged();
+}
+
+void Cover::fade()
+{
+    const int ms = tk::ui::duration(Pace::Calm);
+    if (ms == 0 || !isVisible()) {
+        return;
+    }
+    QPixmap before(size() * devicePixelRatioF());
+    before.setDevicePixelRatio(devicePixelRatioF());
+    before.fill(Qt::transparent);
+    QPainter painter(&before);
+    draw(painter);
+    painter.end();
+    m_before = before;
+    m_coming = std::make_unique<QVariantAnimation>();
+    m_coming->setStartValue(0.0);
+    m_coming->setEndValue(1.0);
+    m_coming->setDuration(ms);
+    connect(m_coming.get(), &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
+    m_coming->start();
 }
 
 void Cover::setCovers(const QList<QUrl>& covers)
@@ -133,6 +158,7 @@ void Cover::setCovers(const QList<QUrl>& covers)
             if (asked != m_quarters || image.isNull()) {
                 return;
             }
+            fade();
             const int least = std::min(image.width(), image.height());
             const QRect middle((image.width() - least) / 2, (image.height() - least) / 2, least, least);
             QPainter p(&m_image);
@@ -147,8 +173,21 @@ void Cover::setCovers(const QList<QUrl>& covers)
 
 void Cover::paintEvent(QPaintEvent* /*event*/)
 {
-    using namespace tk::ui;
     QPainter p(this);
+    const double there = m_coming != nullptr ? m_coming->currentValue().toDouble() : 1.0;
+    if (there < 1.0) {
+        p.drawPixmap(rect(), m_before);
+        p.setOpacity(there);
+    } else {
+        m_before = {};
+        m_coming.reset();
+    }
+    draw(p);
+}
+
+void Cover::draw(QPainter& p)
+{
+    using namespace tk::ui;
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     const qreal corner = m_round ? width() / 2.0 : m_side >= kLargeSide ? radius::card() : radius::control;

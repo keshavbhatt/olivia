@@ -233,8 +233,12 @@ private Q_SLOTS:
         tk::ui::SettingsSheet* sheet = open(SettingsPlace::Playback);
         for (int page = 0; page < sheet->pageCount(); ++page) {
             sheet->setCurrentPage(page);
-            QTest::qWait(50);
-            QCOMPARE(tk::ui::testing::allFaults(m_window.get()), QStringList());
+            QStringList faults;
+            const bool fits = QTest::qWaitFor([this, &faults] {
+                faults = tk::ui::testing::allFaults(m_window.get());
+                return faults.isEmpty();
+            });
+            QVERIFY2(fits, qPrintable(faults.join(u'\n')));
         }
         m_settings->setTextSize(1);
     }
