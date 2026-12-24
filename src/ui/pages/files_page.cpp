@@ -9,6 +9,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/card_grid.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/music_folders.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -100,6 +101,7 @@ void FilesPage::makeHead(QVBoxLayout* column)
     m_foldersButton->setObjectName(u"musicFolders"_s);
     m_head->addAction(m_play);
     m_head->addAction(m_foldersButton);
+    new HeadFold(m_head);
     m_reading->setRing(true);
     m_notes->setSpacing(gap::related());
     auto* head = new QVBoxLayout;

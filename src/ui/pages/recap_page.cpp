@@ -9,6 +9,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/motion.h"
 #include "ui/parts/recap_view.h"
 #include "ui/parts/scrolled.h"
@@ -67,6 +68,7 @@ RecapPage::RecapPage(const Music& music, QWidget* parent)
     m_head->addAction(m_span);
     m_head->addAction(m_period);
     m_head->addAction(m_save);
+    new HeadFold(m_head);
     auto* head = new QHBoxLayout;
     head->setContentsMargins(pad::page(), 0, pad::page(), 0);
     head->addWidget(m_head);

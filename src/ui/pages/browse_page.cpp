@@ -13,6 +13,7 @@
 #include "tk/ui/surfaces.h"
 #include "ui/parts/country.h"
 #include "ui/parts/failed.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/motion.h"
 #include "ui/parts/places.h"
@@ -121,6 +122,7 @@ QWidget* BrowsePage::makeHead()
     auto* title = new PageHead(tr("Browse"));
     title->addAction(m_play);
     title->addAction(m_country);
+    new HeadFold(title);
     auto* head = new QWidget;
     auto* column = new QVBoxLayout(head);
     column->setContentsMargins(0, 0, 0, 0);

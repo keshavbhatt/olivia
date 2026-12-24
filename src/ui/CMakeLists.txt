@@ -74,6 +74,8 @@ qt_add_library(olivia_ui STATIC
     parts/music_folders.h
     parts/grip.cpp
     parts/grip.h
+    parts/head_fold.cpp
+    parts/head_fold.h
     parts/hero.cpp
     parts/hero.h
     parts/backup_sheet.cpp

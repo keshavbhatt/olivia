@@ -7,6 +7,7 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -66,6 +67,7 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     m_head->addAction(m_keep->button());
     m_sort->setObjectName(u"sortLiked"_s);
     m_head->addAction(m_sort);
+    new HeadFold(m_head);
     m_list->setFindShown(true);
     connect(m_sort, &QToolButton::clicked, this, &LikedPage::openSort);
     connect(&music.settings, &core::Settings::likedOrderChanged, this, &LikedPage::refresh);

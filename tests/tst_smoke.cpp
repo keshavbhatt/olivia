@@ -16,6 +16,7 @@
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/look.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/motion.h"
 #include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
@@ -144,6 +145,33 @@ private Q_SLOTS:
         supporter.pretend(false);
         QCOMPARE(m_window->findChild<QAction*>(u"support"_s)->text(), u"Support Olivia"_s);
         QDesktopServices::unsetUrlHandler(u"https"_s);
+    }
+
+    void aHeadFoldsItsButtonsBeforeItsTitle()
+    {
+        QWidget window;
+        auto* head = new tk::ui::PageHead(u"A long title"_s, &window);
+        QPushButton* first =
+            tk::ui::button(u"Do the first"_s, tk::ui::Kind::Default, tk::ui::Size::Default, u"play"_s);
+        QPushButton* second =
+            tk::ui::button(u"Do the second"_s, tk::ui::Kind::Default, tk::ui::Size::Default, u"plus"_s);
+        head->addAction(first);
+        head->addAction(second);
+        new ui::HeadFold(head);
+        window.show();
+        head->resize(1400, 60);
+        QCoreApplication::processEvents();
+        const int all =
+            head->sizeHint().width() + head->findChild<QLabel*>(u"pageTitle"_s)->sizeHint().width();
+        head->resize(all - 10, 60);
+        QTRY_VERIFY(second->text().isEmpty());
+        QCOMPARE(second->accessibleName(), u"Do the second"_s);
+        QVERIFY(!first->text().isEmpty());
+        head->resize(all - 120, 60);
+        QTRY_VERIFY(first->text().isEmpty());
+        head->resize(all + 10, 60);
+        QTRY_COMPARE(first->text(), u"Do the first"_s);
+        QCOMPARE(second->text(), u"Do the second"_s);
     }
 
     void whatMovesIsGoneAfterwards()

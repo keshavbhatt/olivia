@@ -8,6 +8,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/card_grid.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
@@ -86,6 +87,7 @@ void ShelfPage::addSongs(QVBoxLayout* column, const QList<core::Song>& songs)
         tk::ui::button(tr("Play all"), tk::ui::Kind::Default, tk::ui::Size::Default, u"play"_s);
     connect(play, &QPushButton::clicked, this, [this, list] { playAll(m_music, list, this); });
     m_head->addAction(play);
+    new HeadFold(m_head);
     auto* rows = new SongList(m_music);
     rows->setSongs(songs);
     connect(rows, &SongList::songClicked, this,

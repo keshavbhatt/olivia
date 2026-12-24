@@ -6,6 +6,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/parts/card_grid.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_cards.h"
@@ -107,6 +108,7 @@ QWidget* PlaylistsPage::makeHead()
     row->addWidget(folder);
     auto* head = new PageHead(tr("Playlists"));
     head->addAction(m_actions);
+    new HeadFold(head);
     return head;
 }
 
@@ -187,6 +189,7 @@ FolderPage::FolderPage(const Music& music, qint64 id, QWidget* parent)
     connect(m_more, &QToolButton::clicked, this, &FolderPage::openMenu);
     m_head->addAction(fresh);
     m_head->addAction(m_more);
+    new HeadFold(m_head);
     pageWithHead(this, m_head, m_body);
     m_body->addWidget(scrolled(new EmptyState(u"folder"_s, tr("This folder is empty"),
                                               tr("Choose it for a playlist under Name and picture."))));

@@ -8,6 +8,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/parts/head_fold.h"
 #include "ui/parts/music_folders.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/play_actions.h"
@@ -43,6 +44,7 @@ OfflinePage::OfflinePage(const Music& music, QWidget* parent)
     setObjectName(u"offlinePage"_s);
     m_play->setObjectName(u"playOffline"_s);
     m_head->addAction(m_play);
+    new HeadFold(m_head);
     QPushButton* stop = button(tr("Stop"), tk::ui::Kind::Default, Size::Small);
     stop->setObjectName(u"stopKeeping"_s);
     auto* working = new QHBoxLayout(m_working);

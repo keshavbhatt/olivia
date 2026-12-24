@@ -66,6 +66,7 @@ namespace {
 constexpr QKeyCombination kSettingsKey(Qt::ControlModifier, Qt::Key_Comma);
 constexpr QSize kStartSize(1280, 800);
 constexpr QSize kLeastSize(760, 520);
+constexpr QSize kLeastLarge(1000, 660);
 /// Pages kept to go back to.
 constexpr qsizetype kLongestTrail = 30;
 /// From this width on the queue has room beside the page.
@@ -108,7 +109,12 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_queue(new QueueColumn(music))
 {
     setWindowTitle(QGuiApplication::applicationDisplayName());
-    setMinimumSize(kLeastSize);
+    const auto fitLeast = [this] {
+        // Larger text needs a larger window, as far as most screens have room for one.
+        setMinimumSize((QSizeF(kLeastSize) * tk::ui::textScale()).toSize().boundedTo(kLeastLarge));
+    };
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, fitLeast);
+    fitLeast();
     resize(kStartSize);
     const auto showSupporter = [this] { m_rail->setPicture(appMark(m_music.supporter.isSupporter())); };
     connect(&music.supporter, &services::Supporter::changed, this, showSupporter);
