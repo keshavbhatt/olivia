@@ -5,6 +5,9 @@ qt_add_library(olivia_services STATIC
     catalogue/youtube_music.h
     catalogue/youtube_music_answers.cpp
     catalogue/youtube_music_answers.h
+    catalogue/youtube_music_pages.cpp
+    catalogue/youtube_music_rows.cpp
+    catalogue/youtube_music_rows.h
     covers/covers.cpp
     covers/covers.h
     engine/engine.cpp

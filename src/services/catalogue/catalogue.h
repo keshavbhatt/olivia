@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/page.h"
 #include "core/music/song.h"
 
 #include <QFuture>
@@ -26,6 +27,12 @@ struct SongPage
     CatalogueError error = CatalogueError::None;
 };
 
+struct PageAnswer
+{
+    core::Page page{};
+    CatalogueError error = CatalogueError::None;
+};
+
 struct Suggestions
 {
     QStringList words{};
@@ -41,6 +48,14 @@ public:
     virtual ~Catalogue() = default;
 
     [[nodiscard]] virtual QFuture<SongPage> searchSongs(const QString& words) = 0;
+    /// The best match, and artists, albums and playlists on a shelf each.
+    [[nodiscard]] virtual QFuture<PageAnswer> searchAll(const QString& words) = 0;
+    /// One kind on one shelf, which morePage() goes on with.
+    [[nodiscard]] virtual QFuture<PageAnswer> search(const QString& words, core::Kind kind) = 0;
+    [[nodiscard]] virtual QFuture<PageAnswer> open(const QString& pageId) = 0;
+    [[nodiscard]] virtual QFuture<PageAnswer> morePage(const QString& next) = 0;
+    /// Songs that go with a page, from its `radio`.
+    [[nodiscard]] virtual QFuture<SongPage> radio(const QString& radio) = 0;
     [[nodiscard]] virtual QFuture<Suggestions> suggest(const QString& typed) = 0;
     /// Songs that go well after this one, without the song itself.
     [[nodiscard]] virtual QFuture<SongPage> songsLike(const QString& songId) = 0;

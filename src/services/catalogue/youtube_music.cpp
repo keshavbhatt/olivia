@@ -24,6 +24,26 @@ namespace {
 constexpr auto kPatience = 15s;
 /// Asks the search for songs alone, without videos, albums and artists.
 constexpr QLatin1StringView kSongsOnly("EgWKAQIIAWoKEAkQBRAKEAMQBA==");
+constexpr QLatin1StringView kAlbumsOnly("EgWKAQIYAWoKEAoQAxAEEAkQBQ==");
+constexpr QLatin1StringView kArtistsOnly("EgWKAQIgAWoKEAoQAxAEEAkQBQ==");
+constexpr QLatin1StringView kPlaylistsOnly("EgeKAQQoAEABagoQAxAEEAoQCRAF");
+/// Results go on where they were found, pages where they were opened.
+constexpr QLatin1StringView kInResults("search ");
+
+QLatin1StringView only(core::Kind kind)
+{
+    switch (kind) {
+    case core::Kind::Album:
+        return kAlbumsOnly;
+    case core::Kind::Artist:
+        return kArtistsOnly;
+    case core::Kind::Playlist:
+        return kPlaylistsOnly;
+    case core::Kind::Song:
+        break;
+    }
+    return kSongsOnly;
+}
 
 QUrl serviceAddress()
 {
@@ -71,6 +91,54 @@ QFuture<SongPage> YouTubeMusic::searchSongs(const QString& words)
 {
     return answerOf<SongPage>(post(u"search"_s, {{u"query"_s, words}, {u"params"_s, QString(kSongsOnly)}}),
                               youtube_music::songsFromSearch);
+}
+
+QFuture<PageAnswer> YouTubeMusic::searchAll(const QString& words)
+{
+    return answerOf<PageAnswer>(post(u"search"_s, {{u"query"_s, words}}), youtube_music::mixedResultsFrom);
+}
+
+QFuture<PageAnswer> YouTubeMusic::search(const QString& words, core::Kind kind)
+{
+    return answerOf<PageAnswer>(post(u"search"_s, {{u"query"_s, words}, {u"params"_s, QString(only(kind))}}),
+                                [](const QByteArray& answer) {
+                                    PageAnswer results = youtube_music::resultsFrom(answer);
+                                    if (!results.page.next.isEmpty()) {
+                                        results.page.next.prepend(kInResults);
+                                    }
+                                    return results;
+                                });
+}
+
+QFuture<PageAnswer> YouTubeMusic::open(const QString& pageId)
+{
+    return answerOf<PageAnswer>(
+        post(u"browse"_s, {{u"browseId"_s, pageId}}),
+        [pageId](const QByteArray& answer) { return youtube_music::pageFrom(answer, pageId); });
+}
+
+QFuture<PageAnswer> YouTubeMusic::morePage(const QString& next)
+{
+    const bool inResults = next.startsWith(kInResults);
+    const QString from = inResults ? next.sliced(kInResults.size()) : next;
+    return answerOf<PageAnswer>(post(inResults ? u"search"_s : u"browse"_s, {{u"continuation"_s, from}}),
+                                [inResults](const QByteArray& answer) {
+                                    PageAnswer results = youtube_music::morePageFrom(answer);
+                                    if (inResults && !results.page.next.isEmpty()) {
+                                        results.page.next.prepend(kInResults);
+                                    }
+                                    return results;
+                                });
+}
+
+QFuture<SongPage> YouTubeMusic::radio(const QString& radio)
+{
+    const QString song = radio.section(u' ', 0, 0);
+    QJsonObject question{{u"playlistId"_s, radio.section(u' ', 1)}, {u"isAudioOnly"_s, true}};
+    if (!song.isEmpty()) {
+        question.insert(u"videoId"_s, song);
+    }
+    return answerOf<SongPage>(post(u"next"_s, question), youtube_music::songsFromRadio);
 }
 
 QFuture<Suggestions> YouTubeMusic::suggest(const QString& typed)

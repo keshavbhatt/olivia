@@ -2,6 +2,7 @@
 
 #include "services/catalogue/catalogue.h"
 
+#include <QHash>
 #include <QPromise>
 #include <QStringList>
 
@@ -17,6 +18,23 @@ public:
         searched.append(words);
         return QtFuture::makeReadyValueFuture(found);
     }
+    QFuture<olivia::services::PageAnswer> searchAll(const QString& /*words*/) override
+    {
+        return QtFuture::makeReadyValueFuture(mixed);
+    }
+    QFuture<olivia::services::PageAnswer> search(const QString& words, olivia::core::Kind kind) override
+    {
+        searched.append(words);
+        return QtFuture::makeReadyValueFuture(kinds.value(kind));
+    }
+    QFuture<olivia::services::PageAnswer> open(const QString& pageId) override
+    {
+        opened.append(pageId);
+        return QtFuture::makeReadyValueFuture(
+            pages.value(pageId, {.error = olivia::services::CatalogueError::Offline}));
+    }
+    QFuture<olivia::services::PageAnswer> morePage(const QString& next) override { return open(next); }
+    QFuture<olivia::services::SongPage> radio(const QString& radio) override { return ask(radio); }
     QFuture<olivia::services::Suggestions> suggest(const QString& /*typed*/) override
     {
         return QtFuture::makeReadyValueFuture(suggested);
@@ -31,6 +49,10 @@ public:
     }
 
     olivia::services::SongPage found;
+    olivia::services::PageAnswer mixed;
+    QHash<olivia::core::Kind, olivia::services::PageAnswer> kinds;
+    QHash<QString, olivia::services::PageAnswer> pages;
+    QStringList opened;
     olivia::services::Suggestions suggested;
     QStringList searched;
     QStringList asked;

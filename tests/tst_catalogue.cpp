@@ -14,7 +14,11 @@
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 using namespace olivia::services;
+using olivia::core::Card;
 using olivia::core::Credit;
+using olivia::core::Kind;
+using olivia::core::Page;
+using olivia::core::Shelf;
 using olivia::core::Song;
 
 namespace {
@@ -23,6 +27,15 @@ QByteArray data(const char* name)
 {
     QFile file(QStringLiteral(OLIVIA_TEST_DATA "/catalogue/") + QString::fromLatin1(name));
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QStringList titles(const Page& page)
+{
+    QStringList titles;
+    for (const Shelf& shelf : page.shelves) {
+        titles.append(shelf.title);
+    }
+    return titles;
 }
 
 } // namespace
@@ -80,6 +93,97 @@ private Q_SLOTS:
         QVERIFY(more.next.isEmpty());
     }
 
+    void readsAnAlbum()
+    {
+        const PageAnswer answer = youtube_music::pageFrom(data("album.json"), u"MPREb_page001"_s);
+        QCOMPARE(answer.error, CatalogueError::None);
+        const Page& page = answer.page;
+        QCOMPARE(page.about.kind, Kind::Album);
+        QCOMPARE(page.about.id, u"MPREb_page001"_s);
+        QCOMPARE(page.about.title, u"Little Bells"_s);
+        QCOMPARE(page.about.line, u"2013"_s);
+        QCOMPARE(page.artists, (QList<Credit>{{u"Quiet Bells"_s, u"UCpage002"_s}}));
+        QCOMPARE(page.songs().size(), 3);
+        for (const Song& song : page.songs()) {
+            QVERIFY(!song.artists.isEmpty());
+            QVERIFY(!song.artistNames().contains(u"plays"_s));
+            QCOMPARE(song.album, (Credit{u"Little Bells"_s, u"MPREb_page001"_s}));
+            QCOMPARE(song.cover, page.about.picture);
+            QVERIFY(song.length > 60s);
+        }
+        QVERIFY(titles(page).contains(u"Other versions"_s));
+        QCOMPARE(page.shelves.last().cards.first().kind, Kind::Album);
+    }
+
+    void readsAnArtist()
+    {
+        const PageAnswer answer = youtube_music::pageFrom(data("artist.json"), u"UCpage001"_s);
+        QCOMPARE(answer.error, CatalogueError::None);
+        const Page& page = answer.page;
+        QCOMPARE(page.about.kind, Kind::Artist);
+        QCOMPARE(page.about.line, u"72.4M monthly audience"_s);
+        QVERIFY(page.about.picture.isValid());
+        QVERIFY(page.radio.contains(u" RDEM"_s));
+        QCOMPARE(titles(page).first(), u"Top songs"_s);
+        QCOMPARE(page.songs().size(), 3);
+        QVERIFY(!page.songs().first().album.name.isEmpty());
+        for (const Shelf& shelf : page.shelves) {
+            if (shelf.title == u"Albums"_s) {
+                QCOMPARE(shelf.cards.first().kind, Kind::Album);
+                QVERIFY(shelf.cards.first().id.startsWith(u"MPRE"_s));
+                QVERIFY(shelf.cards.first().picture.isValid());
+            } else if (shelf.title == u"Videos"_s) {
+                QVERIFY(shelf.cards.first().song.has_value());
+                QVERIFY(!shelf.cards.first().song->artists.isEmpty());
+            } else if (shelf.title == u"Fans might also like"_s) {
+                QCOMPARE(shelf.cards.first().kind, Kind::Artist);
+            }
+        }
+        QVERIFY(titles(page).contains(u"Fans might also like"_s));
+    }
+
+    void aLongPlaylistGoesOn()
+    {
+        const PageAnswer first = youtube_music::pageFrom(data("playlist.json"), u"VLPLpage001"_s);
+        QCOMPARE(first.page.about.kind, Kind::Playlist);
+        QCOMPARE(first.page.songs().size(), 3);
+        QCOMPARE(first.page.next, u"token-more"_s);
+        const PageAnswer second = youtube_music::morePageFrom(data("playlist_more.json"));
+        QCOMPARE(second.error, CatalogueError::None);
+        QCOMPARE(second.page.songs().size(), 3);
+        QCOMPARE(second.page.next, u"token-more"_s);
+    }
+
+    void readsResultsOfEveryKind()
+    {
+        const PageAnswer mixed = youtube_music::mixedResultsFrom(data("search_all.json"));
+        QCOMPARE(mixed.error, CatalogueError::None);
+        QVERIFY(mixed.page.best.has_value());
+        QCOMPARE(mixed.page.best->kind, Kind::Album);
+        const QStringList kinds{u"Artists"_s, u"Albums"_s, u"Playlists"_s};
+        QCOMPARE(titles(mixed.page), kinds);
+        for (const Shelf& shelf : mixed.page.shelves) {
+            for (const Card& card : shelf.cards) {
+                QVERIFY(!card.title.isEmpty() && !card.id.isEmpty() && card.picture.isValid());
+                QVERIFY(!card.line.startsWith(u"Album"_s) && !card.line.startsWith(u"\u2022"_s));
+            }
+        }
+        const PageAnswer albums = youtube_music::resultsFrom(data("search_albums.json"));
+        QCOMPARE(albums.page.shelves.first().cards.size(), 3);
+        QCOMPARE(albums.page.next, u"token-more"_s);
+        const PageAnswer none = youtube_music::resultsFrom(data("search_nothing.json"));
+        QCOMPARE(none.error, CatalogueError::None);
+        QVERIFY(none.page.shelves.isEmpty());
+    }
+
+    void readsTheCharts()
+    {
+        const PageAnswer charts = youtube_music::pageFrom(data("charts.json"), u"FEmusic_charts"_s);
+        const QStringList shelves{u"Video charts"_s, u"Languages"_s, u"Top artists"_s};
+        QCOMPARE(titles(charts.page), shelves);
+        QCOMPARE(charts.page.shelves.last().cards.first().kind, Kind::Artist);
+    }
+
     void readsSuggestions()
     {
         const QStringList words{u"lantern season"_s, u"land of rain"_s};
@@ -98,6 +202,17 @@ private Q_SLOTS:
         QByteArray renamed = data("search.json");
         renamed.replace("playlistItemData", "somethingElse");
         QCOMPARE(youtube_music::songsFromSearch(renamed).error, CatalogueError::Changed);
+    }
+
+    void anUnknownPageIsSaidToBeOne()
+    {
+        for (const QByteArray& answer :
+             {QByteArray("{}"), QByteArray("<html>"), QByteArray("{\"contents\":[]}")}) {
+            QCOMPARE(youtube_music::pageFrom(answer, u"UC1"_s).error, CatalogueError::Changed);
+            QCOMPARE(youtube_music::morePageFrom(answer).error, CatalogueError::Changed);
+            QCOMPARE(youtube_music::resultsFrom(answer).error, CatalogueError::Changed);
+            QCOMPARE(youtube_music::mixedResultsFrom(answer).error, CatalogueError::Changed);
+        }
     }
 
     void asksWithoutTellingWhoAsks()
@@ -147,6 +262,45 @@ private Q_SLOTS:
         QFuture<Suggestions> future = music.suggest(u"x"_s);
         QTRY_VERIFY(future.isFinished());
         QCOMPARE(future.result().error, CatalogueError::Offline);
+    }
+
+    // As the test below.
+    void theServicesPagesStillReadThisWay()
+    {
+        if (!qEnvironmentVariableIsSet("OLIVIA_LIVE")) {
+            QSKIP("set OLIVIA_LIVE=1 to ask the real service");
+        }
+        constexpr int kPatienceMs = 20000;
+        YouTubeMusic music(m_network, u"IN"_s);
+        QFuture<PageAnswer> mixed = music.searchAll(u"daft punk"_s);
+        QFuture<PageAnswer> playlists = music.search(u"greatest songs"_s, Kind::Playlist);
+        QFuture<PageAnswer> albums = music.search(u"discovery"_s, Kind::Album);
+        QFuture<PageAnswer> artists = music.search(u"daft punk"_s, Kind::Artist);
+        QTRY_VERIFY_WITH_TIMEOUT(mixed.isFinished() && playlists.isFinished() && albums.isFinished() &&
+                                     artists.isFinished(),
+                                 kPatienceMs);
+        for (const QFuture<PageAnswer>& one : {mixed, playlists, albums, artists}) {
+            QCOMPARE(one.result().error, CatalogueError::None);
+            QVERIFY(!one.result().page.shelves.isEmpty());
+        }
+        QVERIFY(mixed.result().page.best.has_value());
+        QFuture<PageAnswer> more = music.morePage(albums.result().page.next);
+        QFuture<PageAnswer> album = music.open(albums.result().page.shelves.first().cards.first().id);
+        QFuture<PageAnswer> artist = music.open(artists.result().page.shelves.first().cards.first().id);
+        QFuture<PageAnswer> list = music.open(playlists.result().page.shelves.first().cards.first().id);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            more.isFinished() && album.isFinished() && artist.isFinished() && list.isFinished(), kPatienceMs);
+        QVERIFY(!more.result().page.shelves.isEmpty());
+        for (const QFuture<PageAnswer>& one : {album, artist, list}) {
+            const Page page = one.result().page;
+            qInfo().noquote() << page.about.title << "|" << page.about.line << "| songs"
+                              << page.songs().size() << "|" << titles(page).join(u", "_s);
+            QVERIFY(!page.songs().isEmpty());
+            QVERIFY(page.about.picture.isValid());
+        }
+        QFuture<SongPage> radio = music.radio(artist.result().page.radio);
+        QTRY_VERIFY_WITH_TIMEOUT(radio.isFinished(), kPatienceMs);
+        QVERIFY(radio.result().songs.size() > 20);
     }
 
     // Asks the real service; by hand, since it needs the internet: OLIVIA_LIVE=1.

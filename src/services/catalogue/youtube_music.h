@@ -25,6 +25,11 @@ public:
     ~YouTubeMusic() override;
 
     [[nodiscard]] QFuture<SongPage> searchSongs(const QString& words) override;
+    [[nodiscard]] QFuture<PageAnswer> searchAll(const QString& words) override;
+    [[nodiscard]] QFuture<PageAnswer> search(const QString& words, core::Kind kind) override;
+    [[nodiscard]] QFuture<PageAnswer> open(const QString& pageId) override;
+    [[nodiscard]] QFuture<PageAnswer> morePage(const QString& next) override;
+    [[nodiscard]] QFuture<SongPage> radio(const QString& radio) override;
     [[nodiscard]] QFuture<Suggestions> suggest(const QString& typed) override;
     [[nodiscard]] QFuture<SongPage> songsLike(const QString& songId) override;
     [[nodiscard]] QFuture<SongPage> more(const QString& next) override;
