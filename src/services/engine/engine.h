@@ -56,6 +56,7 @@ public:
     void look();
     /// While offline it is not looked for.
     void setOffline(bool offline);
+    [[nodiscard]] bool isOffline() const { return m_offline; }
 
     struct Status
     {

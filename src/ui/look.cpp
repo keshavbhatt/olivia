@@ -40,6 +40,9 @@ Look::Look(QApplication& app, const Settings& settings)
     });
     connect(&settings, &Settings::textSizeChanged, this,
             [this] { tk::ui::setTextSize(m_settings.textSize()); });
+    const auto applyMoves = [&settings] { tk::ui::setAnimationsOff(!settings.moves()); };
+    connect(&settings, &Settings::movesChanged, this, applyMoves);
+    applyMoves();
     connect(&settings, &Settings::coverColoursChanged, this, &Look::repaint);
 }
 

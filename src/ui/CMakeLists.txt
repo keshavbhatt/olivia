@@ -39,6 +39,8 @@ qt_add_library(olivia_ui STATIC
     parts/country.h
     parts/cover.cpp
     parts/cover.h
+    parts/engine_words.cpp
+    parts/engine_words.h
     parts/failed.cpp
     parts/failed.h
     parts/lyrics_line.cpp
@@ -55,6 +57,8 @@ qt_add_library(olivia_ui STATIC
     parts/band_slider.h
     parts/card_grid.cpp
     parts/card_grid.h
+    parts/output_choice.cpp
+    parts/output_choice.h
     parts/picture_button.cpp
     parts/picture_button.h
     parts/places.h
@@ -110,6 +114,20 @@ qt_add_library(olivia_ui STATIC
     shell/equalizer_menu.h
     shell/file_drop.cpp
     shell/file_drop.h
+    settings/appearance_page.cpp
+    settings/desktop_page.cpp
+    settings/internet_page.cpp
+    settings/library_page.cpp
+    settings/not_for_me.cpp
+    settings/not_for_me.h
+    settings/playback_page.cpp
+    settings/proxy_choice.cpp
+    settings/proxy_choice.h
+    settings/recommendations_page.cpp
+    settings/setting_row.cpp
+    settings/setting_row.h
+    settings/settings_sheet.cpp
+    settings/settings_sheet.h
     shell/backdrop.cpp
     shell/backdrop.h
     shell/full_visualizer.cpp
@@ -152,7 +170,7 @@ qt_add_library(olivia_ui STATIC
     shell/volume_menu.h
 )
 olivia_set_warnings(olivia_ui)
-target_link_libraries(olivia_ui PUBLIC olivia_services Qt6::Widgets ktechpit::style ktechpit_apps)
+target_link_libraries(olivia_ui PUBLIC olivia_platform olivia_services Qt6::Widgets ktechpit::style ktechpit_apps)
 
 # Lucide glyphs the module does not carry, under the module's own prefix so that every icon call
 # finds them by name.

@@ -24,6 +24,10 @@ Olivia, written anew for music.
   when they are wrong.
 - **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
 - **No gap between songs**, or let them fade into each other.
+- **Settings** (Ctrl+,): sound quality, where the sound comes out, what Olivia learns and what it leaves out,
+  your folders, the desktop, the look, the country for charts, and a proxy for everything Olivia fetches.
+- **Songs you heard start at once** the next time: they stay on this computer, in as much room as you give.
+- **Keep every liked song offline** by itself, and turn away an artist as well as a song.
 - **Media keys and the sound menu** of the desktop, with the cover, the place in the song and Shuffle.
 - **An icon by the clock**: the music goes on when the window is closed. While the window is away the
   desktop says which song plays, with Like and Skip.

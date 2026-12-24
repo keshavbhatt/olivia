@@ -11,6 +11,7 @@
 #include "ui/pages/recap_page.h"
 #include "ui/parts/backup_sheet.h"
 #include "ui/parts/import_sheet.h"
+#include "ui/settings/settings_sheet.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 #include "ui/small/small_player.h"
@@ -130,8 +131,7 @@ void applyDebugFont()
     }
 }
 
-void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playback& playback,
-                       services::Catalogue& catalogue, services::OwnFiles& files)
+void installDebugHooks(ui::MainWindow& window, ui::Look& look, const ui::Music& music)
 {
     const QStringList dye = qEnvironmentVariable("OLIVIA_DEBUG_DYE").split(u',');
     if (dye.size() == 3) {
@@ -148,18 +148,24 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
     }
     if (const QString sheet = qEnvironmentVariable("OLIVIA_DEBUG_SHEET"); !sheet.isEmpty()) {
         tk::ui::setAnimationsOff(true);
-        QTimer::singleShot(0, &window, [&window, sheet] { openSheet(window.info(), sheet); });
+        QTimer::singleShot(0, &window, [&window, music, sheet] {
+            if (sheet.startsWith(u"settings"_s)) {
+                ui::openSettings(music, &window, static_cast<ui::SettingsPlace>(sheet.last(1).toInt()));
+            } else {
+                openSheet(window.info(), sheet);
+            }
+        });
     }
     if (const QStringList folders =
             qEnvironmentVariable("OLIVIA_DEBUG_FOLDERS").split(u':', Qt::SkipEmptyParts);
         !folders.isEmpty()) {
         for (const QString& folder : folders) {
-            files.addFolder(folder);
+            music.files.addFolder(folder);
         }
     }
     if (const QStringList opened = qEnvironmentVariable("OLIVIA_DEBUG_FILES").split(u':', Qt::SkipEmptyParts);
         !opened.isEmpty()) {
-        files.open(opened);
+        music.files.open(opened);
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_SEARCH"); !words.isEmpty()) {
         window.search(words);
@@ -168,11 +174,12 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
         openPage(window, page.first(), page.mid(1).join(u' '));
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_PLAY"); !words.isEmpty()) {
-        catalogue.searchSongs(words).then(&window, [&playback](const services::SongPage& page) {
-            if (!page.songs.isEmpty()) {
-                playback.play(page.songs.first());
-            }
-        });
+        music.catalogue.searchSongs(words).then(&window,
+                                                [&playback = music.playback](const services::SongPage& page) {
+                                                    if (!page.songs.isEmpty()) {
+                                                        playback.play(page.songs.first());
+                                                    }
+                                                });
     }
     const QStringList buttons = qEnvironmentVariable("OLIVIA_DEBUG_PRESS").split(u',', Qt::SkipEmptyParts);
     for (qsizetype i = 0; i < buttons.size(); ++i) {

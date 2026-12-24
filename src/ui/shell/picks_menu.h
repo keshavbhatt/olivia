@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/music/picks.h"
+#include "tk/ui/choices.h"
 
 #include <QMenu>
 
@@ -26,7 +27,7 @@ public:
     ~PicksMenu() override;
 
     /// How familiar the picks are, as a control that sets it and follows it.
-    [[nodiscard]] static tk::ui::SegmentBox* shareChoice(core::Settings& settings);
+    [[nodiscard]] static tk::ui::SegmentBox* shareChoice(core::Settings& settings, tk::ui::SegmentFit fit);
 
 private:
     [[nodiscard]] QWidget* makeBody();

@@ -2,6 +2,7 @@
 
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
+#include "services/library/library.h"
 #include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "services/player/player.h"
@@ -28,6 +29,7 @@
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
+#include "ui/settings/settings_sheet.h"
 #include "ui/shell/file_drop.h"
 #include "ui/shell/full_visualizer.h"
 #include "ui/shell/info_sheets.h"
@@ -39,6 +41,7 @@
 #include "ui/shell/top_bar.h"
 #include "ui/small/small_player.h"
 
+#include <QAbstractButton>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -58,6 +61,7 @@ namespace olivia::ui {
 
 namespace {
 
+constexpr QKeyCombination kSettingsKey(Qt::ControlModifier, Qt::Key_Comma);
 constexpr QSize kStartSize(1280, 800);
 constexpr QSize kLeastSize(760, 520);
 /// Pages kept to go back to.
@@ -112,6 +116,8 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
         m_pages->addWidget(makePlace(m_pages->count()));
     }
     m_rail->addStretch();
+    connect(m_rail->addAction(u"settings"_s, tr("Settings")), &QAbstractButton::clicked, this,
+            [this] { openSettings(m_music, this); });
     connect(m_rail, &tk::ui::Rail::currentChanged, this, &MainWindow::openPlace);
     connect(m_pages, &QStackedWidget::currentChanged, this, &MainWindow::onPageChanged);
     connect(&music.places, &Places::asked, this, [this](const core::Card& card) {
@@ -145,6 +151,9 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(&music.connection, &services::Connection::changed, this, showConnection);
     showConnection();
     m_top->menu()->addSeparator();
+    QAction* settings = tk::ui::addMenuItem(m_top->menu(), u"settings"_s, tr("Settings"), kSettingsKey);
+    connect(settings, &QAction::triggered, this, [this] { openSettings(m_music, this); });
+    addAction(settings);
     m_info->fillMenu(m_top->menu());
     connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
     connect(&m_top->search(), &SearchBox::searched, this, &MainWindow::search);
@@ -193,6 +202,9 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
         m_music.playback.pickAnew();
     };
     connect(&music.settings, &core::Settings::picksChanged, this, followPicks);
+    connect(&music.library, &services::Library::tasteChanged, this, followPicks);
+    connect(&music.library, &services::Library::notForMeChanged, &music.playback,
+            &services::Playback::pickAnew);
     followPicks();
     new FileDrop(music, this);
     tk::ui::keepToastsAbove(m_bar);

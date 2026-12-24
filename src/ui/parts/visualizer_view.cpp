@@ -1,6 +1,7 @@
 #include "ui/parts/visualizer_view.h"
 
 #include "services/player/visualizer_feed.h"
+#include "tk/ui/choices.h"
 #include "ui/parts/visualizer_looks.h"
 
 #include <QEvent>
@@ -172,6 +173,28 @@ bool VisualizerView::eventFilter(QObject* watched, QEvent* event)
         ask();
     }
     return QWidget::eventFilter(watched, event);
+}
+
+tk::ui::SegmentBox* visualizerChoice(core::Settings& settings, bool off)
+{
+    QStringList names{VisualizerView::tr("Mirror"), VisualizerView::tr("Bars"), VisualizerView::tr("Wave")};
+    if (off) {
+        names.append(VisualizerView::tr("Off"));
+    }
+    auto* choice = new tk::ui::SegmentBox(names, static_cast<int>(settings.visualizer()));
+    choice->setObjectName(u"visualizerChoice"_s);
+    choice->setAccessibleName(VisualizerView::tr("Visualizer"));
+    choice->setSmall(true);
+    QObject::connect(choice, &tk::ui::SegmentBox::currentChanged, &settings, [&settings](int index) {
+        settings.setVisualizer(static_cast<core::Settings::Visualizer>(index));
+    });
+    QObject::connect(&settings, &core::Settings::visualizerChanged, choice, [choice, &settings, off] {
+        const auto look = settings.visualizer();
+        if (off || look != core::Settings::Visualizer::Off) {
+            choice->setCurrent(static_cast<int>(look));
+        }
+    });
+    return choice;
 }
 
 } // namespace olivia::ui

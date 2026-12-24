@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/page.h"
 #include "core/music/song.h"
 #include "ui/music.h"
 
@@ -48,5 +49,7 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
                                       const std::function<void()>& remove = {});
 /// Takes the song and what is like it out of what Olivia picks, and says so with a way back.
 void turnAway(const Music& music, const core::Song& song, QWidget* window);
+/// The same for all songs of an artist, or takes it back.
+void turnAwayArtist(const Music& music, const core::Card& artist, bool away, QWidget* window);
 
 } // namespace olivia::ui

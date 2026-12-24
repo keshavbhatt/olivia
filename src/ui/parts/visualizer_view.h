@@ -14,6 +14,10 @@ namespace olivia::services {
 class VisualizerFeed;
 }
 
+namespace tk::ui {
+class SegmentBox;
+}
+
 namespace olivia::ui {
 
 class VisualizerLook;
@@ -63,5 +67,8 @@ private:
     QElapsedTimer m_clock;
     qint64 m_lastPaint = -1;
 };
+
+/// Chooses the look; `off` offers none as well.
+[[nodiscard]] tk::ui::SegmentBox* visualizerChoice(core::Settings& settings, bool off);
 
 } // namespace olivia::ui

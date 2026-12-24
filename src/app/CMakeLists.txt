@@ -8,6 +8,8 @@ qt_add_library(olivia_app STATIC
     debug_hooks.h
     desktop.cpp
     desktop.h
+    parts.cpp
+    parts.h
 )
 olivia_set_warnings(olivia_app)
 target_link_libraries(olivia_app PUBLIC olivia_platform olivia_ui PRIVATE ktechpit::style_testing)

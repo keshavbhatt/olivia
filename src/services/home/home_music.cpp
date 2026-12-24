@@ -81,12 +81,24 @@ void HomeMusic::refresh()
         m_mixes.clear();
         askForFirstTime();
     } else {
-        readBecause();
-        readMixes();
+        m_because.clear();
+        m_mixes.clear();
+        if (m_library.learns()) {
+            readBecause();
+            readMixes();
+        }
         askForNew();
         askNext();
     }
     Q_EMIT changed();
+}
+
+void HomeMusic::lookAnew()
+{
+    m_new.clear();
+    m_popular = {};
+    m_moods.clear();
+    refresh();
 }
 
 void HomeMusic::askForFirstTime()

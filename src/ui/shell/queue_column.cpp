@@ -294,7 +294,7 @@ QToolButton* QueueColumn::tuneButton()
 void QueueColumn::addShare()
 {
     core::Settings& settings = m_music.settings;
-    auto* share = PicksMenu::shareChoice(settings);
+    auto* share = PicksMenu::shareChoice(settings, tk::ui::SegmentFit::Equal);
     share->setSmall(true);
     addWords(share);
 }

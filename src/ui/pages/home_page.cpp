@@ -2,6 +2,7 @@
 
 #include "core/settings/settings.h"
 #include "services/files/own_files.h"
+#include "services/library/library.h"
 #include "services/offline/connection.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
@@ -12,6 +13,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/country.h"
+#include "ui/parts/engine_words.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/offline_parts.h"
@@ -36,23 +38,6 @@ namespace {
 /// Songs on a shelf of what is on this computer.
 constexpr qsizetype kOnShelf = 7;
 constexpr int kMoodRows = 2;
-
-QString engineTrouble(Engine::Problem problem)
-{
-    switch (problem) {
-    case Engine::Problem::Damaged:
-        return HomePage::tr("Olivia could not get its playback engine. What arrived was damaged.");
-    case Engine::Problem::Disk:
-        return HomePage::tr("Olivia could not store its playback engine. Check the room on your disk.");
-    case Engine::Problem::Unsupported:
-        return HomePage::tr("Olivia cannot play songs on this kind of computer.");
-    case Engine::Problem::None:
-    case Engine::Problem::Offline:
-    case Engine::Problem::Unknown:
-        break;
-    }
-    return HomePage::tr("Olivia could not get its playback engine. Check the internet connection.");
-}
 
 } // namespace
 
@@ -103,6 +88,9 @@ HomePage::HomePage(const Music& music, QWidget* parent)
     });
     connect(&music.offline, &services::OfflineSongs::changed, this, &HomePage::showOffline);
     connect(&music.files, &services::OwnFiles::changed, this, &HomePage::showOffline);
+    connect(&music.library, &services::Library::tasteChanged, &m_home, &services::HomeMusic::refresh);
+    connect(&music.library, &services::Library::notForMeChanged, this, &HomePage::showShelves);
+    connect(&music.settings, &core::Settings::countryChanged, &m_home, &services::HomeMusic::lookAnew);
     showEngine();
     showShelves();
 }
@@ -184,19 +172,16 @@ void HomePage::setEngine(const Engine::Status& engine)
 
 void HomePage::showEngine()
 {
-    constexpr double kMegabyte = 1000.0 * 1000.0;
     const bool fetching = m_engine.state == Engine::State::Fetching;
     m_fetching->setVisible(fetching);
     m_noEngine->setVisible(m_engine.state == Engine::State::Missing &&
                            m_engine.problem != Engine::Problem::None);
-    m_noEngine->setText(engineTrouble(m_engine.problem));
+    m_noEngine->setText(EngineWords::trouble(m_engine.problem));
     m_noEngine->actionButton()->setVisible(m_engine.problem != Engine::Problem::Unsupported);
     const auto fetched = static_cast<double>(m_engine.fetched);
     const auto total = static_cast<double>(m_engine.total);
     m_fetching->setFraction(total > 0 ? fetched / total : -1);
-    m_fetching->setCount(
-        total > 0 ? tr("%1 of %2 MB").arg(qRound(fetched / kMegabyte)).arg(qRound(total / kMegabyte))
-                  : QString());
+    m_fetching->setCount(EngineWords::fetched(m_engine));
     showNotes();
 }
 

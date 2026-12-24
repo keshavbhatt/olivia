@@ -49,28 +49,6 @@ constexpr int kMostSide = 760;
 
 } // namespace
 
-tk::ui::SegmentBox* visualizerChoice(Settings& settings, bool off)
-{
-    QStringList names{NowPlaying::tr("Mirror"), NowPlaying::tr("Bars"), NowPlaying::tr("Wave")};
-    if (off) {
-        names.append(NowPlaying::tr("Off"));
-    }
-    auto* choice = new tk::ui::SegmentBox(names, static_cast<int>(settings.visualizer()));
-    choice->setObjectName(u"visualizerChoice"_s);
-    choice->setAccessibleName(NowPlaying::tr("Visualizer"));
-    choice->setSmall(true);
-    QObject::connect(choice, &tk::ui::SegmentBox::currentChanged, &settings, [&settings](int index) {
-        settings.setVisualizer(static_cast<Settings::Visualizer>(index));
-    });
-    QObject::connect(&settings, &Settings::visualizerChanged, choice, [choice, &settings, off] {
-        const auto look = settings.visualizer();
-        if (off || look != Settings::Visualizer::Off) {
-            choice->setCurrent(static_cast<int>(look));
-        }
-    });
-    return choice;
-}
-
 NowPlaying::NowPlaying(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)

@@ -84,6 +84,8 @@ BrowsePage::BrowsePage(const Music& music, QWidget* parent)
     all->addWidget(scrolled(page, m_column));
 
     connect(m_tabs, &tk::ui::Tabs::currentChanged, this, &BrowsePage::showOpenTab);
+    // Read again when it is opened next.
+    connect(&music.settings, &core::Settings::countryChanged, this, [this] { m_age.invalidate(); });
     connect(m_country, &QComboBox::activated, this, [this] {
         m_music.settings.setChartCountry(m_country->currentData().toString());
         m_chart.reset();

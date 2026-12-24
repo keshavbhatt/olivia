@@ -21,7 +21,7 @@ constexpr int kWidth = 326;
 PicksMenu::PicksMenu(core::Settings& settings, QWidget* parent)
     : QMenu(parent)
     , m_settings(settings)
-    , m_share(shareChoice(settings))
+    , m_share(shareChoice(settings, tk::ui::SegmentFit::Equal))
     , m_words(new tk::ui::Paragraph)
     , m_body(makeBody())
 {
@@ -36,12 +36,11 @@ PicksMenu::PicksMenu(core::Settings& settings, QWidget* parent)
 
 PicksMenu::~PicksMenu() = default;
 
-tk::ui::SegmentBox* PicksMenu::shareChoice(core::Settings& settings)
+tk::ui::SegmentBox* PicksMenu::shareChoice(core::Settings& settings, tk::ui::SegmentFit fit)
 {
     // In the order of core::Share.
     auto* choice = new tk::ui::SegmentBox({tr("Familiar"), tr("Mix"), tr("New to me")},
-                                          static_cast<int>(settings.share()), nullptr, nullptr,
-                                          tk::ui::SegmentFit::Equal);
+                                          static_cast<int>(settings.share()), nullptr, nullptr, fit);
     connect(choice, &tk::ui::SegmentBox::currentChanged, choice,
             [&settings](int share) { settings.setShare(static_cast<core::Share>(share)); });
     connect(&settings, &core::Settings::picksChanged, choice,

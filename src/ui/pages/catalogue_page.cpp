@@ -16,6 +16,7 @@
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
 #include "ui/parts/shelf.h"
+#include "ui/parts/song_actions.h"
 #include "ui/parts/song_list.h"
 #include "ui/parts/time_text.h"
 
@@ -235,6 +236,11 @@ void CataloguePage::openMenu()
                 [this, artist] {
                     m_music.places.open({.kind = Kind::Artist, .id = artist.id, .title = artist.name});
                 });
+    }
+    if (const core::Card& artist = m_page.about; artist.kind == Kind::Artist) {
+        const bool away = m_music.library.isArtistNotForMe(artist.id);
+        connect(addMenuItem(menu, u"ban"_s, away ? tr("Allow again") : tr("Not for me")), &QAction::triggered,
+                this, [this, artist, away] { turnAwayArtist(m_music, artist, !away, window()); });
     }
     connect(addMenuItem(menu, u"copy"_s, tr("Copy link")), &QAction::triggered, this, [this] {
         QGuiApplication::clipboard()->setText(linkTo(m_page.about));

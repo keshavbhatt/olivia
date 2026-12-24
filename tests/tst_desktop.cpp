@@ -4,6 +4,7 @@
 #include "fake_catalogue.h"
 #include "fake_server.h"
 #include "fake_sounds.h"
+#include "other_parts.h"
 #include "platform/autostart.h"
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
@@ -148,6 +149,9 @@ private Q_SLOTS:
                                                         .connection = m_connection,
                                                         .lyrics = *m_lyrics,
                                                         .playback = *m_playback,
+                                                        .engine = m_others.engine,
+                                                        .heard = m_others.heard,
+                                                        .proxies = m_others.proxies,
                                                         .places = m_places});
         m_window = std::make_unique<ui::MainWindow>(*m_music, *m_look);
         m_desktop = std::make_unique<app::Desktop>(*m_music, *m_window, m_dir->filePath(u"desktop"_s));
@@ -357,6 +361,7 @@ private:
     std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
     std::unique_ptr<ui::Music> m_music;
+    OtherParts m_others;
     std::unique_ptr<ui::MainWindow> m_window;
     std::unique_ptr<app::Desktop> m_desktop;
 };

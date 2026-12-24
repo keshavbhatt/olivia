@@ -70,6 +70,7 @@ public:
 
     /// While it does not learn, likes and plays say nothing about the listener's taste.
     void setLearns(bool learns);
+    [[nodiscard]] bool learns() const { return m_learns; }
     /// Plays until now say nothing any more; they stay in the history.
     void forgetLearned();
 

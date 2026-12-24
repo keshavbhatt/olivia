@@ -87,6 +87,23 @@ void turnAway(const Music& music, const core::Song& song, QWidget* window)
                       });
 }
 
+void turnAwayArtist(const Music& music, const core::Card& artist, bool away, QWidget* window)
+{
+    services::Library& library = music.library;
+    const bool liked = library.isPageLiked(artist.id);
+    if (!away) {
+        library.takeBackArtist(artist.id);
+        tk::ui::showToast(window, words("Olivia may pick %1 again").arg(artist.title));
+        return;
+    }
+    library.setNotForMe(artist);
+    tk::ui::showToast(window, words("Olivia will not pick %1 again").arg(artist.title), words("Undo"),
+                      [&library, artist, liked] {
+                          library.takeBackArtist(artist.id);
+                          library.setLiked(artist, liked);
+                      });
+}
+
 void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
                   const std::function<void()>& remove, const std::function<void(QMenu*)>& addMore)
 {

@@ -225,10 +225,12 @@ void Desktop::leaveWindow()
     m_window.hide();
     if (!m_music.settings.toldOfTray()) {
         m_music.settings.setToldOfTray();
-        m_notifier.show({.title = tr("Olivia is still here"),
-                         .text = m_tray != nullptr
-                                     ? tr("Open it again, or quit it, from its icon by the clock.")
-                                     : tr("The music goes on. Start Olivia again to open its window.")});
+        const bool plays = m_music.playback.player().isGoing();
+        m_notifier.show(
+            {.title = plays ? tr("Olivia is still playing") : tr("Olivia is still here"),
+             .text = m_tray != nullptr
+                         ? tr("Open it again from the tray or the app menu. Settings, Desktop changes this.")
+                         : tr("Open it again from the app menu. Settings, Desktop changes this.")});
     }
 }
 

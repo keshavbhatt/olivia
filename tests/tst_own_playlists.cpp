@@ -2,6 +2,7 @@
 #include "fake_catalogue.h"
 #include "fake_server.h"
 #include "music_files.h"
+#include "other_parts.h"
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
 #include "services/library/library.h"
@@ -117,10 +118,10 @@ private Q_SLOTS:
         m_lyricsService =
             std::make_unique<services::LyricsService>(m_network, QUrl(u"http://127.0.0.1:1/"_s));
         m_lyrics = std::make_unique<services::SongLyrics>(m_library->store(), *m_lyricsService);
-        m_window = std::make_unique<ui::MainWindow>(ui::Music{*m_settings, *m_catalogue, *m_covers,
-                                                              *m_library, *m_files, *m_offline, m_connection,
-                                                              *m_lyrics, *m_playback, m_places},
-                                                    *m_look);
+        m_window = std::make_unique<ui::MainWindow>(
+            ui::Music{*m_settings, *m_catalogue, *m_covers, *m_library, *m_files, *m_offline, m_connection,
+                      *m_lyrics, *m_playback, m_others.engine, m_others.heard, m_others.proxies, m_places},
+            *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
         m_window->openPlace(ui::MainWindow::Playlists);
@@ -513,8 +514,9 @@ private Q_SLOTS:
 private:
     [[nodiscard]] ui::Music music()
     {
-        return {*m_settings, *m_catalogue, *m_covers, *m_library,  *m_files,
-                *m_offline,  m_connection, *m_lyrics, *m_playback, m_places};
+        return {*m_settings,    *m_catalogue,     *m_covers, *m_library,  *m_files,
+                *m_offline,     m_connection,     *m_lyrics, *m_playback, m_others.engine,
+                m_others.heard, m_others.proxies, m_places};
     }
     [[nodiscard]] Playlists& lists() { return m_library->playlists(); }
     void open(qint64 id) { m_window->openPage({.kind = core::Kind::Own, .id = QString::number(id)}); }
@@ -586,6 +588,7 @@ private:
     std::unique_ptr<services::LyricsService> m_lyricsService;
     std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
+    OtherParts m_others;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

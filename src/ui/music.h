@@ -8,10 +8,13 @@ namespace olivia::services {
 class Catalogue;
 class Connection;
 class Covers;
+class Engine;
+class HeardSongs;
 class Library;
 class OfflineSongs;
 class OwnFiles;
 class Playback;
+class Proxies;
 class SongLyrics;
 } // namespace olivia::services
 
@@ -31,6 +34,9 @@ struct Music
     services::Connection& connection;
     services::SongLyrics& lyrics;
     services::Playback& playback;
+    services::Engine& engine;
+    services::HeardSongs& heard;
+    services::Proxies& proxies;
     Places& places;
 };
 

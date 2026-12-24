@@ -6,6 +6,7 @@
 #include "tk/ui/fields.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "ui/parts/output_choice.h"
 #include "ui/parts/volume_line.h"
 
 #include <QComboBox>
@@ -27,7 +28,6 @@ VolumeMenu::VolumeMenu(services::Player& player, core::Settings& settings, QWidg
     : QMenu(parent)
     , m_player(player)
     , m_settings(settings)
-    , m_output(nullptr)
     , m_opener(tk::ui::iconButton(u"volume-2"_s, tr("Volume")))
 {
     using namespace tk::ui;
@@ -40,9 +40,8 @@ VolumeMenu::VolumeMenu(services::Player& player, core::Settings& settings, QWidg
     column->setSpacing(gap::groups());
     column->addWidget(new VolumeLine(player, settings));
     Field* output = Field::combo(tr("Play through"));
-    m_output = output->comboBox();
-    m_output->setObjectName(u"soundOutput"_s);
-    fitToPanel(m_output);
+    offerOutputs(output->comboBox(), player, settings);
+    fitToPanel(output->comboBox());
     column->addWidget(output);
     connect(this, &QMenu::aboutToShow, body, [body] { body->setFixedWidth(scaled(kWidth)); });
     auto* content = new QWidgetAction(this);
@@ -51,27 +50,17 @@ VolumeMenu::VolumeMenu(services::Player& player, core::Settings& settings, QWidg
 
     connect(m_opener, &QToolButton::clicked, this, [this] { popOver(this, m_opener); });
     connect(&player, &services::Player::volumeChanged, this, &VolumeMenu::onVolume);
-    connect(&player, &services::Player::outputsChanged, this, &VolumeMenu::onOutputs);
-    connect(&settings, &core::Settings::soundChanged, this, &VolumeMenu::onOutputs);
-    connect(m_output, &QComboBox::activated, this,
-            [this] { m_settings.setOutput(m_output->currentData().toString()); });
-    onOutputs();
+    connect(&player, &services::Player::outputsChanged, this, &VolumeMenu::takeOutput);
+    connect(&settings, &core::Settings::soundChanged, this, &VolumeMenu::takeOutput);
+    takeOutput();
     onVolume();
 }
 
 VolumeMenu::~VolumeMenu() = default;
 
-void VolumeMenu::onOutputs()
+void VolumeMenu::takeOutput()
 {
-    const QString chosen = m_settings.output();
-    m_player.setOutput(chosen);
-    m_output->clear();
-    m_output->addItem(tr("As the desktop says"), QString());
-    const QList<services::Output> outputs = m_player.outputs();
-    for (const services::Output& output : outputs) {
-        m_output->addItem(output.name, output.id);
-    }
-    m_output->setCurrentIndex(qMax(0, m_output->findData(chosen)));
+    m_player.setOutput(m_settings.output());
 }
 
 void VolumeMenu::onVolume()

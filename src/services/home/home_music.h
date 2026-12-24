@@ -24,6 +24,8 @@ public:
 
     /// Reads again what is known, and asks for what is missing or too old.
     void refresh();
+    /// Forgets what the catalogue answered, and asks again.
+    void lookAnew();
 
     /// Nothing was liked or heard yet.
     [[nodiscard]] bool isFirstTime() const { return m_firstTime; }

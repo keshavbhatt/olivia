@@ -2,6 +2,7 @@
 #include "fake_catalogue.h"
 #include "fake_server.h"
 #include "fake_sounds.h"
+#include "other_parts.h"
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
 #include "services/library/library.h"
@@ -105,6 +106,9 @@ private Q_SLOTS:
                                                               .connection = m_connection,
                                                               .lyrics = *m_lyrics,
                                                               .playback = *m_playback,
+                                                              .engine = m_others.engine,
+                                                              .heard = m_others.heard,
+                                                              .proxies = m_others.proxies,
                                                               .places = m_places},
                                                     *m_look);
         m_window->resize(1280, 800);
@@ -364,6 +368,7 @@ private:
     std::unique_ptr<services::LyricsService> m_service;
     std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
+    OtherParts m_others;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

@@ -2,7 +2,6 @@
 
 #include <QMenu>
 
-class QComboBox;
 class QToolButton;
 
 namespace olivia::core {
@@ -31,11 +30,10 @@ public:
 
 private:
     void onVolume();
-    void onOutputs();
+    void takeOutput();
 
     services::Player& m_player;
     core::Settings& m_settings;
-    QComboBox* m_output;
     QToolButton* m_opener;
 };
 
