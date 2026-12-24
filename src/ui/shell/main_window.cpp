@@ -1,6 +1,7 @@
 #include "ui/shell/main_window.h"
 
 #include "core/settings/settings.h"
+#include "services/catalogue/catalogue.h"
 #include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "services/player/player.h"
@@ -251,8 +252,32 @@ int MainWindow::place() const
     return m_pages->currentIndex();
 }
 
+void MainWindow::openLink(const services::Link& link)
+{
+    if (!link.isSong()) {
+        openPage({.kind = *link.page, .id = link.id, .title = tr("From a link")});
+        return;
+    }
+    m_music.catalogue.song(link.id).then(this, [this](const services::SongPage& answer) {
+        if (!answer.songs.isEmpty()) {
+            m_music.playback.play(answer.songs.first());
+            return;
+        }
+        const bool offline = answer.error == services::CatalogueError::Offline;
+        tk::ui::showToast(this,
+                          offline ? tr("The link needs the internet.")
+                                  : tr("There is no song to play behind this link."),
+                          {}, {}, tk::ui::State::Error);
+    });
+}
+
 void MainWindow::search(const QString& words)
 {
+    if (const std::optional<services::Link> link = services::linkIn(words)) {
+        m_top->search().setWords({});
+        openLink(*link);
+        return;
+    }
     // Other words on the results are the same step, not one more to go back over.
     auto* found = qobject_cast<SearchPage*>(m_pages->currentWidget());
     if (found == nullptr) {
@@ -376,7 +401,11 @@ void MainWindow::openSmallPlayer()
         m_small->setEngineReady(m_engineReady);
         connect(m_small.get(), &SmallPlayer::fullWindowAsked, this, &MainWindow::bringForward);
         // Out of the way, but where it can be opened again.
-        connect(m_small.get(), &SmallPlayer::closed, this, &QWidget::showMinimized);
+        connect(m_small.get(), &SmallPlayer::closed, this, [this] {
+            if (!m_trayThere) {
+                showMinimized();
+            }
+        });
         takeCover();
     }
     m_small->show();

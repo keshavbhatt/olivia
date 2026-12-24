@@ -24,6 +24,11 @@ Olivia, written anew for music.
   when they are wrong.
 - **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
 - **No gap between songs**, or let them fade into each other.
+- **Media keys and the sound menu** of the desktop, with the cover, the place in the song and Shuffle.
+- **An icon by the clock**: the music goes on when the window is closed. While the window is away the
+  desktop says which song plays, with Like and Skip.
+- **Open music files and YouTube Music links** with Olivia, or paste a link into the search. Commands
+  such as `--play-pause`, `--next` and `--small-player` drive the Olivia that runs.
 - **Small player** (Ctrl+M): a window of its own over the others, with every control, the visualizer,
   the line that is sung and what comes next. Its controls leave with the pointer, it can be slim, and
   the desktop may show through it.

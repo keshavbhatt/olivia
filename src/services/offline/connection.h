@@ -56,6 +56,7 @@ public:
     [[nodiscard]] QFuture<PageAnswer> morePage(const QString& next) override;
     [[nodiscard]] QFuture<SongPage> radio(const QString& radio) override;
     [[nodiscard]] QFuture<Suggestions> suggest(const QString& typed) override;
+    [[nodiscard]] QFuture<SongPage> song(const QString& songId) override;
     [[nodiscard]] QFuture<SongPage> songsLike(const QString& songId) override;
     [[nodiscard]] QFuture<SongPage> more(const QString& next) override;
 

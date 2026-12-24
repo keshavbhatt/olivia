@@ -1,4 +1,6 @@
+#include "app/commands.h"
 #include "app/debug_hooks.h"
+#include "app/desktop.h"
 #include "app/version.h"
 #include "core/app_paths.h"
 #include "core/profile.h"
@@ -109,6 +111,7 @@ int main(int argc, char* argv[])
         words(QT_TRANSLATE_NOOP("main", "Keep settings and data apart from the usual ones, under <name>.")),
         words(QT_TRANSLATE_NOOP("main", "name")));
     parser.addOptions({versionOption, profileOption});
+    app::addCommandOptions(parser);
     parser.process(app);
 
     if (parser.isSet(versionOption)) {
@@ -125,9 +128,10 @@ int main(int argc, char* argv[])
     }
     QCoreApplication::setApplicationName(core::applicationNameFor(name, profile));
 
+    const app::Command command = app::commandIn(parser);
     const core::SingleInstance instance(core::instanceKeyFor(QCoreApplication::applicationName()));
     if (instance.isSecondary()) {
-        return instance.sendToPrimary({{u"command"_s, u"activate"_s}}) ? 0 : 1;
+        return instance.sendToPrimary(command.toJson()) ? 0 : 1;
     }
 
     if (!core::paths::ensure()) {
@@ -207,17 +211,17 @@ int main(int argc, char* argv[])
     QObject::connect(&sounds, &services::SoundSource::found, &connection,
                      [&connection] { connection.setLost(false); });
     ui::Places places;
-    ui::MainWindow window({.settings = settings,
-                           .catalogue = catalogue,
-                           .covers = covers,
-                           .library = library,
-                           .files = files,
-                           .offline = offline,
-                           .connection = connection,
-                           .lyrics = lyrics,
-                           .playback = playback,
-                           .places = places},
-                          look);
+    const ui::Music all{.settings = settings,
+                        .catalogue = catalogue,
+                        .covers = covers,
+                        .library = library,
+                        .files = files,
+                        .offline = offline,
+                        .connection = connection,
+                        .lyrics = lyrics,
+                        .playback = playback,
+                        .places = places};
+    ui::MainWindow window(all, look);
     const auto tellReady = [&window, &engine] { window.setEngine(engine.status()); };
     QObject::connect(&engine, &services::Engine::changed, &window, tellReady);
     QObject::connect(&window, &ui::MainWindow::engineWanted, &engine, &services::Engine::look);
@@ -236,10 +240,21 @@ int main(int argc, char* argv[])
     playback.restore(last.songs, last.position);
     followConnection();
     window.restoreGeometry(settings.windowGeometry());
-    QObject::connect(&instance, &core::SingleInstance::commandReceived, &window,
-                     [&window](const QJsonObject& /*command*/) { window.bringForward(); });
+    app::Desktop desktop(all, window, core::paths::cacheDir() + u"/desktop"_s);
+    QObject::connect(&desktop, &app::Desktop::openAsked, &window, [&all, &window](const QString& address) {
+        const QUrl url(address);
+        app::run({.open = {url.isLocalFile() ? url.toLocalFile() : address}}, all, window);
+    });
+    QObject::connect(
+        &instance, &core::SingleInstance::commandReceived, &window,
+        [&all, &window](const QJsonObject& json) { app::run(app::Command::from(json), all, window); });
     app::installDebugHooks(window, look, playback, catalogue, files);
-    window.show();
+    if (!command.hidden || desktop.tray() == nullptr) {
+        window.show();
+    }
+    if (command.smallPlayer || command.action != app::Command::Action::None || !command.open.isEmpty()) {
+        app::run(command, all, window);
+    }
     const int code = QApplication::exec();
     keepSession();
     settings.setWindowGeometry(window.saveGeometry());

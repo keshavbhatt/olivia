@@ -52,6 +52,11 @@ public:
     {
         return QtFuture::makeReadyValueFuture(suggested);
     }
+    QFuture<olivia::services::SongPage> song(const QString& songId) override
+    {
+        opened.append(songId);
+        return QtFuture::makeReadyValueFuture(found);
+    }
     QFuture<olivia::services::SongPage> songsLike(const QString& songId) override { return ask(songId); }
     QFuture<olivia::services::SongPage> more(const QString& next) override { return ask(next); }
 

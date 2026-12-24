@@ -3,6 +3,8 @@ qt_add_library(olivia_services STATIC
     catalogue/catalogue.h
     catalogue/match.cpp
     catalogue/match.h
+    catalogue/links.cpp
+    catalogue/links.h
     catalogue/youtube_music.cpp
     catalogue/youtube_music.h
     catalogue/youtube_music_answers.cpp

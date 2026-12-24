@@ -73,6 +73,8 @@ public:
     /// Songs that go with a page, from its `radio`.
     [[nodiscard]] virtual QFuture<SongPage> radio(const QString& radio) = 0;
     [[nodiscard]] virtual QFuture<Suggestions> suggest(const QString& typed) = 0;
+    /// The one song with this id; none when it cannot be had.
+    [[nodiscard]] virtual QFuture<SongPage> song(const QString& songId) = 0;
     /// Songs that go well after this one, without the song itself.
     [[nodiscard]] virtual QFuture<SongPage> songsLike(const QString& songId) = 0;
     /// The songs after a page of songsLike().

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/music/page.h"
+#include "services/catalogue/links.h"
 #include "services/engine/engine.h"
 #include "ui/music.h"
 #include "ui/pages/browse_page.h"
@@ -62,6 +63,10 @@ public:
     void openBrowse(BrowsePage::Tab tab);
     /// To the page before this one; does nothing on a place of the rail.
     void goBack();
+    /// The song or the page behind a link.
+    void openLink(const services::Link& link);
+    /// With a place by the clock, closing the small player does not leave this window behind.
+    void setTrayThere(bool there) { m_trayThere = there; }
     /// The small player in place of this window.
     void openSmallPlayer();
     [[nodiscard]] SmallPlayer* smallPlayer() const { return m_small.get(); }
@@ -120,6 +125,7 @@ private:
     QueueColumn* m_queue;
     std::unique_ptr<SmallPlayer> m_small;
     bool m_engineReady = false;
+    bool m_trayThere = false;
     /// What the listener last chose; unset, a wide window shows it and a narrow one does not.
     std::optional<bool> m_queueWanted;
 };

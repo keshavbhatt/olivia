@@ -34,10 +34,13 @@ public:
     [[nodiscard]] QFuture<PageAnswer> morePage(const QString& next) override;
     [[nodiscard]] QFuture<SongPage> radio(const QString& radio) override;
     [[nodiscard]] QFuture<Suggestions> suggest(const QString& typed) override;
+    [[nodiscard]] QFuture<SongPage> song(const QString& songId) override;
     [[nodiscard]] QFuture<SongPage> songsLike(const QString& songId) override;
     [[nodiscard]] QFuture<SongPage> more(const QString& next) override;
 
 private:
+    /// The queue the service makes for this song: the song, then others like it.
+    [[nodiscard]] QNetworkReply* postFor(const QString& songId);
     [[nodiscard]] QNetworkReply* post(const QString& what, QJsonObject question);
     template <typename Answer, typename Read>
     [[nodiscard]] QFuture<Answer> answerOf(QNetworkReply* reply, Read read);

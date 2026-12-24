@@ -55,6 +55,10 @@ olivia_add_test(tst_now_playing olivia_ui ktechpit::style_testing)
 olivia_add_test(tst_small_player olivia_ui ktechpit::style_testing)
 olivia_add_test(tst_own_playlists olivia_ui ktechpit::style_testing taglib::taglib)
 
+if(UNIX AND NOT APPLE)
+    olivia_add_test(tst_desktop olivia_app)
+endif()
+
 olivia_add_test(tst_changelog Qt6::Core)
 target_compile_definitions(tst_changelog PRIVATE
     OLIVIA_VERSION="${PROJECT_VERSION}"

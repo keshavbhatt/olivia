@@ -13,11 +13,12 @@ namespace olivia::core {
 namespace {
 
 constexpr std::array kInBackup{
-    keys::kVisualizer,     keys::kLyrics,        keys::kEqualizer,    keys::kSameLoudness, keys::kFades,
-    keys::kTheme,          keys::kTextSize,      keys::kCoverColours, keys::kShare,        keys::kGoesOn,
-    keys::kLeavesOutToday, keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches, keys::kSmallLook,
-    keys::kSmallSlim,      keys::kSmallUpNext,   keys::kSmallLyrics,  keys::kSmallOnTop,   keys::kSmallRests,
-    keys::kSmallClear};
+    keys::kVisualizer,   keys::kLyrics,       keys::kEqualizer,      keys::kSameLoudness,
+    keys::kFades,        keys::kTheme,        keys::kTextSize,       keys::kCoverColours,
+    keys::kShare,        keys::kGoesOn,       keys::kLeavesOutToday, keys::kLooksForFiles,
+    keys::kChartCountry, keys::kPastSearches, keys::kKeepsPlaying,   keys::kTellsSongs,
+    keys::kSmallLook,    keys::kSmallSlim,    keys::kSmallUpNext,    keys::kSmallLyrics,
+    keys::kSmallOnTop,   keys::kSmallRests,   keys::kSmallClear};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -135,6 +136,36 @@ bool Settings::showsLyrics() const
 void Settings::setShowsLyrics(bool shows)
 {
     std::ignore = store(keys::kLyrics, shows);
+}
+
+bool Settings::keepsPlaying() const
+{
+    return m_store.value(keys::kKeepsPlaying, true).toBool();
+}
+
+void Settings::setKeepsPlaying(bool keeps)
+{
+    std::ignore = store(keys::kKeepsPlaying, keeps);
+}
+
+bool Settings::tellsSongs() const
+{
+    return m_store.value(keys::kTellsSongs, true).toBool();
+}
+
+void Settings::setTellsSongs(bool tells)
+{
+    std::ignore = store(keys::kTellsSongs, tells);
+}
+
+bool Settings::toldOfTray() const
+{
+    return m_store.value(keys::kToldOfTray, false).toBool();
+}
+
+void Settings::setToldOfTray()
+{
+    std::ignore = store(keys::kToldOfTray, true);
 }
 
 Settings::SmallPlayer Settings::smallPlayer() const

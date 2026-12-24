@@ -93,6 +93,15 @@ public:
     /// Where the sound comes out; empty for what the desktop says.
     [[nodiscard]] QString output() const;
     void setOutput(const QString& id);
+    /// Whether the music goes on when the window is closed; on by default.
+    [[nodiscard]] bool keepsPlaying() const;
+    void setKeepsPlaying(bool keeps);
+    /// Whether the desktop says which song plays while the window is not in front; on by default.
+    [[nodiscard]] bool tellsSongs() const;
+    void setTellsSongs(bool tells);
+    /// Whether the listener was told once where a closed window went.
+    [[nodiscard]] bool toldOfTray() const;
+    void setToldOfTray();
     [[nodiscard]] SmallPlayer smallPlayer() const;
     void setSmallPlayer(const SmallPlayer& small);
     /// Where its corner was last.

@@ -200,12 +200,26 @@ QFuture<Suggestions> YouTubeMusic::suggest(const QString& typed)
                                  youtube_music::suggestions);
 }
 
-QFuture<SongPage> YouTubeMusic::songsLike(const QString& songId)
+QNetworkReply* YouTubeMusic::postFor(const QString& songId)
 {
-    QNetworkReply* reply = post(
+    return post(
         u"next"_s,
         {{u"videoId"_s, songId}, {u"playlistId"_s, QString(u"RDAMVM"_s + songId)}, {u"isAudioOnly"_s, true}});
-    return answerOf<SongPage>(reply, [songId](const QByteArray& answer) {
+}
+
+QFuture<SongPage> YouTubeMusic::song(const QString& songId)
+{
+    return answerOf<SongPage>(postFor(songId), [songId](const QByteArray& answer) {
+        SongPage page = youtube_music::songsFromRadio(answer);
+        page.songs.removeIf([&songId](const core::Song& song) { return song.id != songId; });
+        page.next.clear();
+        return page;
+    });
+}
+
+QFuture<SongPage> YouTubeMusic::songsLike(const QString& songId)
+{
+    return answerOf<SongPage>(postFor(songId), [songId](const QByteArray& answer) {
         SongPage page = youtube_music::songsFromRadio(answer);
         page.songs.removeIf([&songId](const core::Song& song) { return song.id == songId; });
         return page;

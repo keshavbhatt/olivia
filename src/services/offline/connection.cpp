@@ -112,6 +112,11 @@ QFuture<Suggestions> ConnectedCatalogue::suggest(const QString& typed)
     return through<Suggestions>([&] { return m_catalogue.suggest(typed); });
 }
 
+QFuture<SongPage> ConnectedCatalogue::song(const QString& songId)
+{
+    return through<SongPage>([&] { return m_catalogue.song(songId); });
+}
+
 QFuture<SongPage> ConnectedCatalogue::songsLike(const QString& songId)
 {
     return through<SongPage>([&] { return m_catalogue.songsLike(songId); });

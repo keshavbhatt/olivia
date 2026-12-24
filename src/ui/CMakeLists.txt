@@ -146,6 +146,8 @@ qt_add_library(olivia_ui STATIC
     shell/suggestion_list.h
     shell/top_bar.cpp
     shell/top_bar.h
+    shell/tray.cpp
+    shell/tray.h
     shell/volume_menu.cpp
     shell/volume_menu.h
 )
