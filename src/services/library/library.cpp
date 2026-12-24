@@ -21,18 +21,39 @@ namespace {
 /// Each entry takes the file one version further; released ones never change.
 const QList<QStringList>& versions()
 {
-    static const QList<QStringList> kVersions{{
-        u"CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT NOT NULL, artists TEXT NOT NULL, album TEXT "
-        u"NOT NULL,"
-        " album_id TEXT NOT NULL, seconds INTEGER NOT NULL, cover TEXT NOT NULL, explicit INTEGER NOT NULL)"_s,
-        u"CREATE TABLE likes (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
-        u"CREATE TABLE not_for_me (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
-        u"CREATE TABLE plays (song TEXT NOT NULL REFERENCES songs(id), at INTEGER NOT NULL, heard INTEGER NOT NULL)"_s,
-        u"CREATE INDEX plays_at ON plays(at)"_s,
-        u"CREATE TABLE queue (part TEXT NOT NULL, place INTEGER NOT NULL, song TEXT NOT NULL REFERENCES songs(id))"_s,
-        u"CREATE TABLE state (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
-    }};
+    static const QList<QStringList> kVersions{
+        {
+            u"CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT NOT NULL, artists TEXT NOT NULL, album "
+            u"TEXT "
+            u"NOT NULL,"
+            " album_id TEXT NOT NULL, seconds INTEGER NOT NULL, cover TEXT NOT NULL, explicit INTEGER NOT NULL)"_s,
+            u"CREATE TABLE likes (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
+            u"CREATE TABLE not_for_me (song TEXT PRIMARY KEY REFERENCES songs(id), at INTEGER NOT NULL)"_s,
+            u"CREATE TABLE plays (song TEXT NOT NULL REFERENCES songs(id), at INTEGER NOT NULL, heard INTEGER NOT NULL)"_s,
+            u"CREATE INDEX plays_at ON plays(at)"_s,
+            u"CREATE TABLE queue (part TEXT NOT NULL, place INTEGER NOT NULL, song TEXT NOT NULL REFERENCES songs(id))"_s,
+            u"CREATE TABLE state (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE liked_pages (page TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,"
+            " line TEXT NOT NULL, picture TEXT NOT NULL, at INTEGER NOT NULL)"_s,
+        }};
     return kVersions;
+}
+
+QString nameOf(core::Kind kind)
+{
+    switch (kind) {
+    case core::Kind::Album:
+        return u"album"_s;
+    case core::Kind::Artist:
+        return u"artist"_s;
+    case core::Kind::Playlist:
+        return u"playlist"_s;
+    case core::Kind::Song:
+        break;
+    }
+    return u"song"_s;
 }
 
 const QString kPosition = u"position"_s;
@@ -69,8 +90,9 @@ Library::Library(const QString& file, QObject* parent)
         m_store.close();
         open(u":memory:"_s);
     }
-    m_liked = idsIn(u"likes"_s);
-    m_notForMe = idsIn(u"not_for_me"_s);
+    m_liked = idsIn(u"likes"_s, u"song"_s);
+    m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
+    m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
 }
 
 Library::~Library()
@@ -177,10 +199,10 @@ QList<Song> Library::songsOf(QSqlQuery& query) const
     return songs;
 }
 
-QSet<QString> Library::idsIn(const QString& table) const
+QSet<QString> Library::idsIn(const QString& table, const QString& column) const
 {
     QSet<QString> ids;
-    QSqlQuery query = prepared(u"SELECT song FROM "_s + table);
+    QSqlQuery query = prepared(u"SELECT "_s + column + u" FROM "_s + table);
     run(query);
     while (query.next()) {
         ids.insert(query.value(0).toString());
@@ -215,6 +237,50 @@ QList<Song> Library::liked() const
     QSqlQuery query = prepared(
         u"SELECT songs.* FROM likes JOIN songs ON songs.id = song ORDER BY at DESC, likes.rowid DESC"_s);
     return songsOf(query);
+}
+
+void Library::setLiked(const core::Card& card, bool liked)
+{
+    if (card.id.isEmpty() || liked == isPageLiked(card.id)) {
+        return;
+    }
+    if (liked) {
+        const auto text = [](const QString& value) { return value.isNull() ? u""_s : value; };
+        QSqlQuery query = prepared(u"INSERT INTO liked_pages VALUES (?, ?, ?, ?, ?, ?)"_s);
+        query.addBindValue(card.id);
+        query.addBindValue(nameOf(card.kind));
+        query.addBindValue(text(card.title));
+        query.addBindValue(text(card.line));
+        query.addBindValue(text(card.picture.toString(QUrl::FullyEncoded)));
+        query.addBindValue(QDateTime::currentMSecsSinceEpoch());
+        run(query);
+        m_likedPages.insert(card.id);
+    } else {
+        QSqlQuery query = prepared(u"DELETE FROM liked_pages WHERE page = ?"_s);
+        query.addBindValue(card.id);
+        run(query);
+        m_likedPages.remove(card.id);
+    }
+    Q_EMIT likedPageChanged(card.id, liked);
+}
+
+QList<core::Card> Library::likedPages(core::Kind kind) const
+{
+    QList<core::Card> cards;
+    QSqlQuery query = prepared(
+        u"SELECT page, title, line, picture FROM liked_pages WHERE kind = ? ORDER BY at DESC, rowid DESC"_s);
+    query.addBindValue(nameOf(kind));
+    if (!run(query)) {
+        return cards;
+    }
+    while (query.next()) {
+        cards.append({.kind = kind,
+                      .id = query.value(0).toString(),
+                      .title = query.value(1).toString(),
+                      .line = query.value(2).toString(),
+                      .picture = QUrl(query.value(3).toString())});
+    }
+    return cards;
 }
 
 void Library::setNotForMe(const Song& song)

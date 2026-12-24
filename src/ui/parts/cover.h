@@ -24,6 +24,10 @@ public:
     ~Cover() override;
 
     void setCover(const QUrl& cover);
+    /// A circle, for people.
+    void setRound(bool round);
+    /// This many real px, instead of the side it was made with.
+    void setSide(int px);
     [[nodiscard]] const QImage& image() const { return m_image; }
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -39,6 +43,8 @@ protected:
 private:
     services::Covers& m_covers;
     int m_side;
+    int m_fixed = 0;
+    bool m_round = false;
     QUrl m_cover;
     QImage m_image;
     QPixmap m_drawn;

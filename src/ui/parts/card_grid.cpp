@@ -1,0 +1,240 @@
+#include "ui/parts/card_grid.h"
+
+#include "tk/ui/style.h"
+#include "tk/ui/text.h"
+#include "ui/parts/cover.h"
+#include "ui/parts/places.h"
+#include "ui/parts/play_actions.h"
+#include "ui/parts/play_button.h"
+
+#include <QKeyEvent>
+#include <QMouseEvent>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+using core::Kind;
+
+namespace {
+
+constexpr int kSide = 160;
+constexpr int kWidest = 190;
+constexpr int kGap = 20;
+constexpr int kLeast = 4;
+constexpr int kMost = 7;
+constexpr int kNarrow = 500;
+constexpr int kInNarrow = 3;
+constexpr int kUnderCover = 10;
+constexpr int kOnCover = 8;
+
+} // namespace
+
+CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
+    : QWidget(parent)
+    , m_music(music)
+    , m_card(card)
+    , m_cover(new Cover(music.covers, kSide, this))
+    , m_play(new PlayButton(this))
+    , m_title(new tk::ui::ElidedLabel(card.title, this))
+    , m_line(new tk::ui::ElidedLabel(card.kind == Kind::Artist ? tr("Artist") : card.line, this))
+{
+    using namespace tk::ui;
+    setFocusPolicy(Qt::TabFocus);
+    setCursor(Qt::PointingHandCursor);
+    setAccessibleName((card.song ? tr("Play %1") : tr("Open %1")).arg(card.title));
+    m_cover->setRound(card.kind == Kind::Artist);
+    m_cover->setCover(card.picture);
+    setRole(m_title, Role::BodyStrong);
+    setRole(m_line, Role::Small);
+    setTone(m_line, Tone::Muted);
+    if (card.kind == Kind::Artist) {
+        m_title->setAlignment(Qt::AlignCenter);
+        m_line->setAlignment(Qt::AlignCenter);
+    }
+    m_play->setCursor(Qt::ArrowCursor);
+    m_play->setFocusPolicy(Qt::NoFocus);
+    m_play->setAccessibleName(tr("Play %1").arg(card.title));
+    m_play->setToolTip(tk::ui::plainTip(m_play->accessibleName()));
+    m_play->hide();
+    connect(m_play, &QAbstractButton::clicked, this, [this] { playCard(m_music, m_card, this); });
+}
+
+CardTile::~CardTile() = default;
+
+int CardTile::heightAt(int width) const
+{
+    return width + tk::ui::scaled(kUnderCover) + m_title->sizeHint().height() + tk::ui::gap::tight() +
+           m_line->sizeHint().height();
+}
+
+QSize CardTile::sizeHint() const
+{
+    const int side = tk::ui::scaled(kSide);
+    return {side, heightAt(side)};
+}
+
+void CardTile::resizeEvent(QResizeEvent* event)
+{
+    using tk::ui::scaled;
+    QWidget::resizeEvent(event);
+    m_cover->setSide(width());
+    const int title = width() + scaled(kUnderCover);
+    m_title->setGeometry(0, title, width(), m_title->sizeHint().height());
+    m_line->setGeometry(0, m_title->geometry().bottom() + 1 + tk::ui::gap::tight(), width(),
+                        m_line->sizeHint().height());
+    const QSize play = m_play->sizeHint();
+    const int in = scaled(kOnCover);
+    m_play->setGeometry(QRect(QPoint(width() - in - play.width(), width() - in - play.height()), play));
+}
+
+void CardTile::showPlay()
+{
+    m_play->setVisible(underMouse());
+    m_play->raise();
+}
+
+void CardTile::enterEvent(QEnterEvent* event)
+{
+    QWidget::enterEvent(event);
+    showPlay();
+}
+
+void CardTile::leaveEvent(QEvent* event)
+{
+    QWidget::leaveEvent(event);
+    showPlay();
+}
+
+void CardTile::open()
+{
+    if (m_card.song) {
+        playCard(m_music, m_card, this);
+    } else {
+        m_music.places.open(m_card);
+    }
+}
+
+void CardTile::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint())) {
+        open();
+    }
+}
+
+void CardTile::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        open();
+    } else {
+        QWidget::keyPressEvent(event);
+    }
+}
+
+CardGrid::CardGrid(const Music& music, const QList<core::Card>& cards, Rows rows, QWidget* parent)
+    : QWidget(parent)
+    , m_music(music)
+    , m_rows(rows)
+{
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    setCards(cards);
+}
+
+CardGrid::~CardGrid() = default;
+
+void CardGrid::setCards(const QList<core::Card>& cards)
+{
+    const qsizetype kept = std::min(m_tiles.size(), cards.size());
+    for (qsizetype i = 0; i < kept; ++i) {
+        if (m_tiles.at(i)->card() != cards.at(i)) {
+            m_tiles.at(i)->deleteLater();
+            m_tiles.at(i)->hide();
+            m_tiles[i] = new CardTile(m_music, cards.at(i), this);
+        }
+    }
+    while (m_tiles.size() > cards.size()) {
+        CardTile* gone = m_tiles.takeLast();
+        gone->hide();
+        gone->deleteLater();
+    }
+    for (qsizetype i = kept; i < cards.size(); ++i) {
+        m_tiles.append(new CardTile(m_music, cards.at(i), this));
+    }
+    arrange();
+}
+
+void CardGrid::setRows(Rows rows)
+{
+    m_rows = rows;
+    arrange();
+}
+
+int CardGrid::columns() const
+{
+    if (width() < tk::ui::scaled(kNarrow)) {
+        return kInNarrow;
+    }
+    return std::clamp(width() / tk::ui::scaled(kWidest), kLeast, kMost);
+}
+
+bool CardGrid::isCut() const
+{
+    return m_rows == Rows::One && m_tiles.size() > columns();
+}
+
+void CardGrid::arrange()
+{
+    const int gap = tk::ui::scaled(kGap);
+    const int count = columns();
+    const int side = std::max(1, (width() - (gap * (count - 1))) / count);
+    int bottom = 0;
+    for (qsizetype i = 0; i < m_tiles.size(); ++i) {
+        CardTile* tile = m_tiles.at(i);
+        const bool shown = m_rows == Rows::All || i < count;
+        if (shown) {
+            const int height = tile->heightAt(side);
+            const int row = static_cast<int>(i) / count;
+            const int column = static_cast<int>(i) % count;
+            const int x = column * (side + gap);
+            tile->setGeometry(layoutDirection() == Qt::RightToLeft ? width() - x - side : x,
+                              row * (height + gap), side, height);
+            bottom = tile->geometry().bottom() + 1;
+        }
+        tile->setVisible(shown);
+    }
+    if (bottom != m_height) {
+        m_height = bottom;
+        updateGeometry();
+    }
+    Q_EMIT arranged();
+}
+
+QSize CardGrid::sizeHint() const
+{
+    return {tk::ui::scaled(kSide) * kLeast, m_height};
+}
+
+QSize CardGrid::minimumSizeHint() const
+{
+    return {0, m_height};
+}
+
+void CardGrid::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    if (event->size().width() != event->oldSize().width()) {
+        arrange();
+    }
+}
+
+void CardGrid::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange) {
+        QMetaObject::invokeMethod(this, &CardGrid::arrange, Qt::QueuedConnection);
+    }
+}
+
+} // namespace olivia::ui

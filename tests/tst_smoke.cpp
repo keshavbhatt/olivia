@@ -10,6 +10,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
+#include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
@@ -47,7 +48,8 @@ private Q_SLOTS:
                                                               .catalogue = m_catalogue,
                                                               .covers = *m_covers,
                                                               .library = *m_library,
-                                                              .playback = *m_playback},
+                                                              .playback = *m_playback,
+                                                              .places = m_places},
                                                     *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
@@ -187,6 +189,7 @@ private:
     std::unique_ptr<services::Player> m_player;
     std::unique_ptr<services::Playback> m_playback;
     std::unique_ptr<services::Library> m_library;
+    ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

@@ -28,7 +28,7 @@ constexpr int kMostSuggested = 7;
 SearchBox::SearchBox(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
-    , m_field(tk::ui::searchField(tr("Search songs"), QKeySequence(Qt::CTRL | Qt::Key_K)))
+    , m_field(tk::ui::searchField(tr("Search songs, artists, albums"), QKeySequence(Qt::CTRL | Qt::Key_K)))
     , m_list(new SuggestionList(this))
 {
     setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);

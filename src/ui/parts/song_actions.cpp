@@ -5,12 +5,15 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "ui/parts/places.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QMenu>
 #include <QToolButton>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -105,6 +108,23 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button)
     QObject::connect(addMenuItem(menu, u"ban"_s, words("Not for me")), &QAction::triggered, window,
                      [music, song, window] { turnAway(music, song, window); });
     menu->addSeparator();
+    Places& places = music.places;
+    if (!song.album.id.isEmpty()) {
+        const core::Card album{.kind = core::Kind::Album,
+                               .id = song.album.id,
+                               .title = song.album.name,
+                               .line = song.artistNames(),
+                               .picture = song.cover};
+        QObject::connect(addMenuItem(menu, u"disc-3"_s, words("Go to the album")), &QAction::triggered,
+                         &places, [&places, album] { places.open(album); });
+    }
+    const auto artist =
+        std::ranges::find_if(song.artists, [](const core::Credit& one) { return !one.id.isEmpty(); });
+    if (artist != song.artists.end()) {
+        const core::Card card{.kind = core::Kind::Artist, .id = artist->id, .title = artist->name};
+        QObject::connect(addMenuItem(menu, u"user"_s, words("Go to the artist")), &QAction::triggered,
+                         &places, [&places, card] { places.open(card); });
+    }
     QObject::connect(addMenuItem(menu, u"copy"_s, words("Copy link")), &QAction::triggered, window,
                      [song, window] {
                          QGuiApplication::clipboard()->setText(linkTo(song));

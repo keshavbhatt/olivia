@@ -9,35 +9,60 @@ class QVBoxLayout;
 
 namespace tk::ui {
 class PageHead;
-}
+class SegmentBox;
+} // namespace tk::ui
 
 namespace olivia::ui {
 
-/// What was found for the words searched for.
+class CardGrid;
+class SongList;
+
+/// What was found for the words searched for: the best of everything, or all of one kind.
 class SearchPage : public QWidget
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(SearchPage)
 
 public:
+    enum Tab
+    {
+        All,
+        Songs,
+        Albums,
+        Artists,
+        Playlists,
+    };
+
     explicit SearchPage(const Music& music, QWidget* parent = nullptr);
     ~SearchPage() override;
 
     void search(const QString& words);
+    [[nodiscard]] const QString& words() const { return m_words; }
 
 private:
-    void onAnswer(const QString& words, const services::SongPage& page);
+    void find();
+    void findAll(int asked);
+    void onAll(const services::SongPage& songs, const services::PageAnswer& mixed);
+    void onKind(const services::PageAnswer& answer);
+    void loadMore();
     void showBody(QWidget* body);
     [[nodiscard]] QWidget* waiting() const;
-    [[nodiscard]] QWidget* nothing(const QString& words) const;
+    [[nodiscard]] QWidget* nothing() const;
     [[nodiscard]] QWidget* failed(services::CatalogueError error);
-    [[nodiscard]] QWidget* found(const QList<core::Song>& songs);
-    [[nodiscard]] QWidget* bestMatch(const core::Song& song);
+    [[nodiscard]] QWidget* bestMatch(const core::Card& card);
+    [[nodiscard]] SongList* songList(const QList<core::Song>& songs);
 
     Music m_music;
     tk::ui::PageHead* m_head;
+    tk::ui::SegmentBox* m_tabs;
     QVBoxLayout* m_column;
     QWidget* m_body = nullptr;
+    /// Of the kind that shows; one of them.
+    SongList* m_songs = nullptr;
+    CardGrid* m_grid = nullptr;
+    QList<core::Card> m_cards;
+    QWidget* m_more = nullptr;
+    QString m_next;
     QString m_words;
     int m_asked = 0;
 };

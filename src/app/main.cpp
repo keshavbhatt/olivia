@@ -13,6 +13,7 @@
 #include "services/library/listening_log.h"
 #include "services/playback/playback.h"
 #include "ui/look.h"
+#include "ui/parts/places.h"
 #include "ui/shell/main_window.h"
 
 #include <QApplication>
@@ -115,11 +116,13 @@ int main(int argc, char* argv[])
     keeping.setInterval(kKeepAfter);
     QObject::connect(&keeping, &QTimer::timeout, &library, keepSession);
     QObject::connect(&playback, &services::Playback::queueChanged, &keeping, qOverload<>(&QTimer::start));
+    ui::Places places;
     ui::MainWindow window({.settings = settings,
                            .catalogue = catalogue,
                            .covers = covers,
                            .library = library,
-                           .playback = playback},
+                           .playback = playback,
+                           .places = places},
                           look);
     const auto tellReady = [&window, &engine] {
         window.setEngineReady(engine.state() == services::Engine::State::Ready);

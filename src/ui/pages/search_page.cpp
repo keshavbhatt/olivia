@@ -2,33 +2,52 @@
 
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
-#include "tk/ui/lists.h"
-#include "tk/ui/overlays.h"
+#include "tk/ui/choices.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/parts/card_grid.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/places.h"
+#include "ui/parts/play_actions.h"
 #include "ui/parts/play_button.h"
 #include "ui/parts/scrolled.h"
-#include "ui/parts/song_actions.h"
-#include "ui/parts/song_row.h"
+#include "ui/parts/shelf.h"
+#include "ui/parts/song_list.h"
 
+#include <QButtonGroup>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
 
+using core::Kind;
 using services::CatalogueError;
 
 namespace {
 
 constexpr int kBestCover = 132;
+/// Of the songs, beside everything else that was found.
+constexpr qsizetype kFirstSongs = 4;
+
+Kind kindOf(int tab)
+{
+    switch (tab) {
+    case SearchPage::Albums:
+        return Kind::Album;
+    case SearchPage::Artists:
+        return Kind::Artist;
+    case SearchPage::Playlists:
+        return Kind::Playlist;
+    default:
+        return Kind::Song;
+    }
+}
 
 } // namespace
 
@@ -36,15 +55,25 @@ SearchPage::SearchPage(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
     , m_head(new tk::ui::PageHead({}))
+    , m_tabs(
+          new tk::ui::SegmentBox({tr("All"), tr("Songs"), tr("Albums"), tr("Artists"), tr("Playlists")}, All))
     , m_column(new QVBoxLayout(this))
 {
     using namespace tk::ui;
+    setObjectName(u"searchPage"_s);
     m_column->setContentsMargins(0, gap::tight(), 0, 0);
     m_column->setSpacing(gap::groups());
-    auto* head = new QHBoxLayout;
+    auto* head = new QVBoxLayout;
     head->setContentsMargins(pad::page(), 0, pad::page(), 0);
+    head->setSpacing(gap::groups());
     head->addWidget(m_head);
+    head->addWidget(m_tabs, 0, Qt::AlignLeading);
     m_column->addLayout(head);
+    connect(m_tabs->group(), &QButtonGroup::idToggled, this, [this](int /*tab*/, bool on) {
+        if (on) {
+            find();
+        }
+    });
 }
 
 SearchPage::~SearchPage() = default;
@@ -53,29 +82,147 @@ void SearchPage::search(const QString& words)
 {
     m_words = words;
     m_head->setTitle(tr("\u201c%1\u201d").arg(words));
+    if (m_tabs->current() == All) {
+        find();
+    } else {
+        m_tabs->setCurrent(All);
+    }
+}
+
+void SearchPage::find()
+{
+    if (m_words.isEmpty()) {
+        return;
+    }
     showBody(waiting());
     const int asked = ++m_asked;
-    m_music.catalogue.searchSongs(words).then(this, [this, asked, words](const services::SongPage& page) {
+    if (m_tabs->current() == All) {
+        findAll(asked);
+        return;
+    }
+    m_music.catalogue.search(m_words, kindOf(m_tabs->current()))
+        .then(this, [this, asked](const services::PageAnswer& answer) {
+            if (asked == m_asked) {
+                onKind(answer);
+            }
+        });
+}
+
+void SearchPage::findAll(int asked)
+{
+    // The mixed answer names songs without their album and length, so those are asked for too.
+    const QFuture<services::SongPage> songs = m_music.catalogue.searchSongs(m_words);
+    const QFuture<services::PageAnswer> mixed = m_music.catalogue.searchAll(m_words);
+    QtFuture::whenAll(songs, mixed).then(this, [this, asked, songs, mixed](const auto& /*both*/) {
         if (asked == m_asked) {
-            onAnswer(words, page);
+            onAll(songs.result(), mixed.result());
         }
     });
 }
 
-void SearchPage::onAnswer(const QString& words, const services::SongPage& page)
+void SearchPage::onAll(const services::SongPage& songs, const services::PageAnswer& mixed)
 {
-    if (page.error != CatalogueError::None) {
-        showBody(failed(page.error));
-    } else if (page.songs.isEmpty()) {
-        showBody(nothing(words));
-    } else {
-        m_music.playback.hint(page.songs.first());
-        showBody(found(page.songs));
+    if (songs.songs.isEmpty() && mixed.page.shelves.isEmpty()) {
+        const CatalogueError error = songs.error != CatalogueError::None ? songs.error : mixed.error;
+        showBody(error != CatalogueError::None ? failed(error) : nothing());
+        return;
     }
+    auto* page = new QWidget;
+    auto* column = pageColumn(page);
+    std::optional<core::Card> best = mixed.page.best;
+    if (!best && !songs.songs.isEmpty()) {
+        const core::Song& first = songs.songs.first();
+        best = core::Card{.kind = Kind::Song,
+                          .id = first.id,
+                          .title = first.title,
+                          .line = first.artistNames(),
+                          .picture = first.cover,
+                          .song = first};
+    }
+    if (best) {
+        addInLine(column, bestMatch(*best));
+    }
+    if (!songs.songs.isEmpty()) {
+        m_music.playback.hint(best && best->song ? *best->song : songs.songs.first());
+        auto* part = new QVBoxLayout;
+        part->setSpacing(tk::ui::gap::items());
+        auto* head = new ShelfHead(tr("Songs"));
+        head->setAllShown(songs.songs.size() > kFirstSongs);
+        connect(head, &ShelfHead::allClicked, this, [this] { m_tabs->setCurrent(Songs); });
+        addInLine(part, head);
+        part->addWidget(songList(songs.songs.first(qMin(kFirstSongs, songs.songs.size()))));
+        column->addLayout(part);
+    }
+    for (const core::Shelf& shelf : mixed.page.shelves) {
+        addInLine(column, new CardShelf(m_music, shelf));
+    }
+    column->addStretch();
+    showBody(scrolled(page, column));
+}
+
+void SearchPage::onKind(const services::PageAnswer& answer)
+{
+    if (answer.error != CatalogueError::None) {
+        showBody(failed(answer.error));
+        return;
+    }
+    const QList<core::Song> songs = answer.page.songs();
+    m_cards = answer.page.shelves.isEmpty() ? QList<core::Card>() : answer.page.shelves.first().cards;
+    if (songs.isEmpty() && m_cards.isEmpty()) {
+        showBody(nothing());
+        return;
+    }
+    auto* page = new QWidget;
+    auto* column = pageColumn(page);
+    SongList* list = nullptr;
+    CardGrid* grid = nullptr;
+    if (!songs.isEmpty()) {
+        list = songList(songs);
+        column->addWidget(list);
+    } else {
+        grid = new CardGrid(m_music, m_cards, CardGrid::Rows::All);
+        addInLine(column, grid);
+    }
+    QPushButton* more = tk::ui::button(tr("Show more"));
+    connect(more, &QPushButton::clicked, this, &SearchPage::loadMore);
+    column->addWidget(more, 0, Qt::AlignHCenter);
+    column->addStretch();
+    showBody(scrolled(page, column));
+    m_songs = list;
+    m_grid = grid;
+    m_more = more;
+    m_next = answer.page.next;
+    m_more->setVisible(!m_next.isEmpty());
+}
+
+void SearchPage::loadMore()
+{
+    m_more->setEnabled(false);
+    m_music.catalogue.morePage(m_next).then(this,
+                                            [this, asked = m_asked](const services::PageAnswer& answer) {
+                                                if (asked != m_asked) {
+                                                    return;
+                                                }
+                                                m_more->setEnabled(true);
+                                                if (answer.error != CatalogueError::None) {
+                                                    return; // the button stays, to try again
+                                                }
+                                                m_next = answer.page.next;
+                                                m_more->setVisible(!m_next.isEmpty());
+                                                if (m_songs != nullptr) {
+                                                    m_songs->addSongs(answer.page.songs());
+                                                } else if (!answer.page.shelves.isEmpty()) {
+                                                    m_cards += answer.page.shelves.first().cards;
+                                                    m_grid->setCards(m_cards);
+                                                }
+                                            });
 }
 
 void SearchPage::showBody(QWidget* body)
 {
+    m_songs = nullptr;
+    m_grid = nullptr;
+    m_more = nullptr;
     if (m_body != nullptr) {
         m_body->hide();
         m_body->deleteLater();
@@ -94,9 +241,9 @@ QWidget* SearchPage::waiting() const
     return page;
 }
 
-QWidget* SearchPage::nothing(const QString& words) const
+QWidget* SearchPage::nothing() const
 {
-    return scrolled(new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(words),
+    return scrolled(new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(m_words),
                                            tr("Check the spelling, or try fewer words.")));
 }
 
@@ -109,24 +256,27 @@ QWidget* SearchPage::failed(CatalogueError error)
                                         tk::ui::EmptyKind::Failed);
     QPushButton* again =
         tk::ui::button(tr("Try again"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"refresh-cw"_s);
-    connect(again, &QPushButton::clicked, this, [this] { search(m_words); });
+    connect(again, &QPushButton::clicked, this, &SearchPage::find);
     page->addAction(again);
     return scrolled(page);
 }
 
-QWidget* SearchPage::bestMatch(const core::Song& song)
+QWidget* SearchPage::bestMatch(const core::Card& card)
 {
     using namespace tk::ui;
     auto* cover = new Cover(m_music.covers, kBestCover);
-    cover->setCover(song.cover);
-    auto* title = new ElidedLabel(song.title);
+    cover->setRound(card.kind == Kind::Artist);
+    cover->setCover(card.picture);
+    auto* title = new ElidedLabel(card.title);
     setRole(title, Role::Title);
-    auto* by = new ElidedLabel(tr("Song by %1").arg(song.artistNames()));
+    auto* by = new ElidedLabel(card.kind == Kind::Song     ? tr("Song by %1").arg(card.line)
+                               : card.kind == Kind::Artist ? tr("Artist")
+                                                           : card.line);
     setTone(by, Tone::Muted);
     auto* play = new PlayButton;
     play->setObjectName(u"playBest"_s);
-    play->setAccessibleDescription(song.title);
-    connect(play, &QAbstractButton::clicked, this, [this, song] { m_music.playback.play(song); });
+    play->setAccessibleDescription(card.title);
+    connect(play, &QAbstractButton::clicked, this, [this, card, play] { playCard(m_music, card, play); });
     auto* corner = new QVBoxLayout(cover);
     corner->setContentsMargins(0, 0, gap::tight(), gap::related());
     corner->addWidget(play, 0, Qt::AlignRight | Qt::AlignBottom);
@@ -137,6 +287,14 @@ QWidget* SearchPage::bestMatch(const core::Song& song)
     words->addWidget(label(tr("Best match"), Role::Small, Tone::Muted));
     words->addWidget(title);
     words->addWidget(by);
+    if (!card.song) {
+        const QString open = card.kind == Kind::Artist  ? tr("Open the artist")
+                             : card.kind == Kind::Album ? tr("Open the album")
+                                                        : tr("Open the playlist");
+        QPushButton* go = button(open, tk::ui::Kind::Link);
+        connect(go, &QPushButton::clicked, this, [this, card] { m_music.places.open(card); });
+        words->addWidget(go, 0, Qt::AlignLeading);
+    }
 
     auto* best = new QWidget;
     auto* row = new QHBoxLayout(best);
@@ -147,49 +305,14 @@ QWidget* SearchPage::bestMatch(const core::Song& song)
     return best;
 }
 
-QWidget* SearchPage::found(const QList<core::Song>& songs)
+SongList* SearchPage::songList(const QList<core::Song>& songs)
 {
-    using namespace tk::ui;
-    auto* page = new QWidget;
-    auto* column = new QVBoxLayout(page);
-    // The rows reach out by their own padding, so that their covers stand under the headings.
-    column->setContentsMargins(pad::page() - gap::related(), 0, 0, pad::page());
-    column->setSpacing(gap::items());
-    auto* heads = new QVBoxLayout;
-    heads->setContentsMargins(gap::related(), 0, 0, 0);
-    heads->setSpacing(gap::sections());
-    heads->addWidget(bestMatch(songs.first()));
-    heads->addWidget(label(tr("Songs"), Role::Heading));
-    column->addLayout(heads);
-
-    auto* rows = new QWidget;
-    auto* list = new QVBoxLayout(rows);
-    list->setContentsMargins(0, 0, 0, 0);
-    list->setSpacing(gap::tight());
-    services::Playback& playback = m_music.playback;
-    for (const core::Song& song : songs) {
-        auto* row = new SongRow(m_music.covers, song, SongRow::Look::Wide);
-        QToolButton* add = iconButton(u"list-plus"_s, tr("Add to the queue"), {}, Kind::Flat, Size::Small);
-        connect(add, &QToolButton::clicked, this, [this, song] {
-            m_music.playback.playLast(song);
-            showToast(window(), tr("%1 is in your queue").arg(song.title));
-        });
-        row->addAction(add);
-        row->addAction(likeButton(m_music, song));
-        row->addMenu(moreButton(m_music, song));
-        const auto mark = [this, row] {
-            row->setCurrent(m_music.playback.player().song().id == row->song().id);
-        };
-        connect(&playback.player(), &services::Player::songChanged, row, mark);
-        mark();
-        connect(row, &SongRow::clicked, this, [this, song] { m_music.playback.play(song); });
-        connect(row, &SongRow::hinted, this, [this, song] { m_music.playback.hint(song); });
-        list->addWidget(row);
-    }
-    column->addWidget(rows);
-    column->addStretch();
-
-    return scrolled(page, column);
+    auto* list = new SongList(m_music);
+    list->setAddShown(true);
+    list->setSongs(songs);
+    connect(list, &SongList::songClicked, this,
+            [this, list](int index) { m_music.playback.play(list->songs().at(index)); });
+    return list;
 }
 
 } // namespace olivia::ui

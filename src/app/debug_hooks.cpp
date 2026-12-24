@@ -80,6 +80,12 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_SEARCH"); !words.isEmpty()) {
         window.search(words);
     }
+    if (const QStringList page = qEnvironmentVariable("OLIVIA_DEBUG_PAGE").split(u' '); page.size() == 2) {
+        const core::Kind kind = page.first() == u"artist"_s  ? core::Kind::Artist
+                                : page.first() == u"album"_s ? core::Kind::Album
+                                                             : core::Kind::Playlist;
+        window.openPage({.kind = kind, .id = page.last(), .title = u"..."_s});
+    }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_PLAY"); !words.isEmpty()) {
         catalogue.searchSongs(words).then(&window, [&playback](const services::SongPage& page) {
             if (!page.songs.isEmpty()) {

@@ -10,11 +10,13 @@ class QPushButton;
 class QStackedLayout;
 
 namespace tk::ui {
-class LongList;
 class PageHead;
-} // namespace tk::ui
+}
 
 namespace olivia::ui {
+
+class SongList;
+struct Playlist;
 
 /// Every song the listener liked, the latest first.
 class LikedPage : public QWidget
@@ -36,16 +38,15 @@ private:
     void refresh();
     void showPlaying();
     void onPlay();
-    [[nodiscard]] QWidget* makeRow(int index);
+    [[nodiscard]] Playlist all() const;
     [[nodiscard]] QWidget* makeList();
     [[nodiscard]] QWidget* makeNone();
 
     Music m_music;
-    QList<core::Song> m_songs;
     tk::ui::PageHead* m_head;
     QPushButton* m_play;
     QPushButton* m_shuffle;
-    tk::ui::LongList* m_list;
+    SongList* m_list;
     QStackedLayout* m_body;
     bool m_stale = true;
 };

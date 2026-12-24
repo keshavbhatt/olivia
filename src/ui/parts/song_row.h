@@ -27,11 +27,13 @@ class SongRow : public QWidget
 public:
     enum class Look
     {
-        Wide,   ///< with the album and the length
-        Narrow, ///< in the queue
+        Wide,     ///< with the album and the length
+        Narrow,   ///< in the queue
+        Numbered, ///< in an album: its number stands for the cover
     };
 
-    SongRow(services::Covers& covers, const core::Song& song, Look look, QWidget* parent = nullptr);
+    SongRow(services::Covers& covers, const core::Song& song, Look look, int number = 0,
+            QWidget* parent = nullptr);
     ~SongRow() override;
 
     [[nodiscard]] const core::Song& song() const { return m_song; }

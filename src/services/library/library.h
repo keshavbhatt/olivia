@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/page.h"
 #include "core/music/queue.h"
 #include "core/music/song.h"
 
@@ -42,6 +43,11 @@ public:
     [[nodiscard]] QList<core::Song> liked() const;
     [[nodiscard]] qsizetype likedCount() const { return m_liked.size(); }
 
+    /// Albums, artists and playlists of the catalogue, by their page.
+    void setLiked(const core::Card& card, bool liked);
+    [[nodiscard]] bool isPageLiked(const QString& pageId) const { return m_likedPages.contains(pageId); }
+    [[nodiscard]] QList<core::Card> likedPages(core::Kind kind) const;
+
     /// Olivia never picks it again, until it is liked.
     void setNotForMe(const core::Song& song);
     void takeBackNotForMe(const QString& songId);
@@ -57,6 +63,7 @@ public:
 
 Q_SIGNALS:
     void likedChanged(const QString& songId, bool liked);
+    void likedPageChanged(const QString& pageId, bool liked);
     void played();
 
 private:
@@ -68,13 +75,14 @@ private:
     [[nodiscard]] QSqlQuery prepared(const QString& statement) const;
     void keepSong(const core::Song& song);
     [[nodiscard]] QList<core::Song> songsOf(QSqlQuery& query) const;
-    [[nodiscard]] QSet<QString> idsIn(const QString& table) const;
+    [[nodiscard]] QSet<QString> idsIn(const QString& table, const QString& column) const;
 
     QString m_name;
     QSqlDatabase m_store;
     bool m_kept = false;
     QSet<QString> m_liked;
     QSet<QString> m_notForMe;
+    QSet<QString> m_likedPages;
 };
 
 } // namespace olivia::services

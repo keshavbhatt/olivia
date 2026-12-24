@@ -35,7 +35,21 @@ Cover::~Cover() = default;
 
 QSize Cover::sizeHint() const
 {
-    return {tk::ui::scaled(m_side), tk::ui::scaled(m_side)};
+    const int side = m_fixed > 0 ? m_fixed : tk::ui::scaled(m_side);
+    return {side, side};
+}
+
+void Cover::setRound(bool round)
+{
+    m_round = round;
+    update();
+}
+
+void Cover::setSide(int px)
+{
+    m_fixed = px;
+    updateGeometry();
+    resize(px, px);
 }
 
 void Cover::setCover(const QUrl& cover)
@@ -68,7 +82,7 @@ void Cover::paintEvent(QPaintEvent* /*event*/)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    const qreal corner = m_side >= kLargeSide ? radius::card() : radius::control;
+    const qreal corner = m_round ? width() / 2.0 : m_side >= kLargeSide ? radius::card() : radius::control;
     QPainterPath shape;
     shape.addRoundedRect(QRectF(rect()), corner, corner);
     if (m_image.isNull()) {

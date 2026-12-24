@@ -6,10 +6,13 @@
 #include "tk/ui/surfaces.h"
 #include "ui/cover_colours.h"
 #include "ui/look.h"
+#include "ui/pages/catalogue_page.h"
 #include "ui/pages/liked_page.h"
+#include "ui/pages/saved_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/parts/app_mark.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/places.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
@@ -35,6 +38,8 @@ namespace {
 
 constexpr QSize kStartSize(1280, 800);
 constexpr QSize kLeastSize(760, 520);
+/// Pages kept to go back to.
+constexpr qsizetype kLongestTrail = 30;
 /// From this width on the queue has room beside the page.
 constexpr int kQueueFrom = 1180;
 
@@ -79,7 +84,6 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_bar(new PlayerBar(music))
     , m_info(new InfoSheets(this))
     , m_top(new TopBar(music))
-    , m_search(new SearchPage(music))
     , m_queue(new QueueColumn(music))
 {
     setWindowTitle(QGuiApplication::applicationDisplayName());
@@ -90,21 +94,15 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     for (const PlaceInfo& info : kPlaceInfos) {
         const QString name = tr(info.name);
         m_rail->addPlace(QString::fromLatin1(info.glyph), name);
-        m_pages->addWidget(m_pages->count() == Liked ? makeLiked() : emptyPlace(name));
+        m_pages->addWidget(makePlace(m_pages->count()));
     }
     m_rail->addStretch();
-    m_pages->addWidget(m_search);
     connect(m_rail, &tk::ui::Rail::currentChanged, this, &MainWindow::openPlace);
-    connect(m_pages, &QStackedWidget::currentChanged, this, [this] {
-        const bool searching = m_pages->currentWidget() == m_search;
-        m_top->setBackShown(searching);
-        if (!searching) {
-            m_top->search().setWords({});
-        }
-    });
+    connect(m_pages, &QStackedWidget::currentChanged, this, &MainWindow::onPageChanged);
+    connect(&music.places, &Places::asked, this, &MainWindow::openPage);
 
     m_info->fillMenu(m_top->menu());
-    connect(m_top, &TopBar::backClicked, this, &MainWindow::leaveSearch);
+    connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
     connect(&m_top->search(), &SearchBox::searched, this, &MainWindow::search);
     connect(m_bar, &PlayerBar::queueClicked, this, [this] {
         m_queueWanted = !m_queue->isVisible();
@@ -143,6 +141,18 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
 
 MainWindow::~MainWindow() = default;
 
+QWidget* MainWindow::makePlace(int place)
+{
+    switch (place) {
+    case Liked:
+        return makeLiked();
+    case AlbumsAndArtists:
+        return new SavedPage(m_music);
+    default:
+        return emptyPlace(tr(kPlaceInfos.at(static_cast<size_t>(place)).name));
+    }
+}
+
 QWidget* MainWindow::makeLiked()
 {
     auto* liked = new LikedPage(m_music);
@@ -154,8 +164,12 @@ QWidget* MainWindow::makeLiked()
 void MainWindow::openPlace(int place)
 {
     m_lastPlace = place;
-    m_rail->setCurrent(place);
     m_pages->setCurrentIndex(place);
+    m_rail->setCurrent(place);
+    for (QWidget* page : std::exchange(m_trail, {})) {
+        m_pages->removeWidget(page);
+        page->deleteLater();
+    }
 }
 
 int MainWindow::place() const
@@ -165,16 +179,61 @@ int MainWindow::place() const
 
 void MainWindow::search(const QString& words)
 {
+    // Other words on the results are the same step, not one more to go back over.
+    auto* found = qobject_cast<SearchPage*>(m_pages->currentWidget());
+    if (found == nullptr) {
+        found = new SearchPage(m_music);
+        addVisit(found);
+    }
+    found->search(words);
     m_top->search().setWords(words);
-    m_search->search(words);
-    m_pages->setCurrentWidget(m_search);
-    m_rail->setCurrent(-1);
-    m_search->setFocus();
+    found->setFocus();
 }
 
-void MainWindow::leaveSearch()
+void MainWindow::openPage(const core::Card& card)
 {
-    openPlace(m_lastPlace);
+    const auto* open = qobject_cast<CataloguePage*>(m_pages->currentWidget());
+    if (card.id.isEmpty() || (open != nullptr && open->about().id == card.id)) {
+        return;
+    }
+    auto* page = new CataloguePage(m_music, card);
+    addVisit(page);
+    page->setFocus();
+}
+
+void MainWindow::addVisit(QWidget* page)
+{
+    if (m_trail.size() >= kLongestTrail) {
+        QWidget* oldest = m_trail.takeFirst();
+        m_pages->removeWidget(oldest);
+        oldest->deleteLater();
+    }
+    m_trail.append(page);
+    m_pages->addWidget(page);
+    m_pages->setCurrentWidget(page);
+    m_rail->setCurrent(-1);
+}
+
+void MainWindow::goBack()
+{
+    if (m_trail.isEmpty()) {
+        return;
+    }
+    if (m_trail.size() == 1) {
+        openPlace(m_lastPlace);
+        return;
+    }
+    QWidget* left = m_trail.takeLast();
+    m_pages->setCurrentWidget(m_trail.last());
+    m_pages->removeWidget(left);
+    left->deleteLater();
+}
+
+void MainWindow::onPageChanged()
+{
+    m_top->setBackShown(m_pages->currentIndex() >= kPlaces);
+    const auto* found = qobject_cast<SearchPage*>(m_pages->currentWidget());
+    m_top->search().setWords(found != nullptr ? found->words() : QString());
 }
 
 void MainWindow::setEngineReady(bool ready)

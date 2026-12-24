@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/page.h"
 #include "ui/music.h"
 #include "ui/shell/backdrop.h"
 
@@ -19,7 +20,6 @@ class InfoSheets;
 class Look;
 class PlayerBar;
 class QueueColumn;
-class SearchPage;
 class TopBar;
 
 /// The window: the rail of places at the left, the open place beside it, and the player bar
@@ -50,6 +50,10 @@ public:
     [[nodiscard]] int place() const;
     /// Opens what is found for these words.
     void search(const QString& words);
+    /// Opens the page of an album, an artist or a playlist.
+    void openPage(const core::Card& card);
+    /// To the page before this one; does nothing on a place of the rail.
+    void goBack();
     void setEngineReady(bool ready);
     [[nodiscard]] InfoSheets& info() const { return *m_info; }
     /// In front of the other windows, out of the taskbar if it was there.
@@ -62,19 +66,22 @@ protected:
 
 private:
     [[nodiscard]] QWidget* makeLiked();
-    void leaveSearch();
+    [[nodiscard]] QWidget* makePlace(int place);
+    void addVisit(QWidget* page);
+    void onPageChanged();
     void placeQueue();
 
     Music m_music;
     Look& m_look;
     Backdrop m_backdrop;
     int m_lastPlace = Home;
+    /// The pages opened since the place in the rail, the one in sight last.
+    QList<QWidget*> m_trail;
     tk::ui::Rail* m_rail;
     QStackedWidget* m_pages;
     PlayerBar* m_bar;
     InfoSheets* m_info;
     TopBar* m_top;
-    SearchPage* m_search;
     QueueColumn* m_queue;
     /// What the listener last chose; unset, a wide window shows it and a narrow one does not.
     std::optional<bool> m_queueWanted;

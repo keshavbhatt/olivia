@@ -23,6 +23,7 @@ namespace {
 constexpr int kHeight = 56;
 constexpr int kCover = 44;
 constexpr int kAlbum = 170;
+constexpr int kNumber = 24;
 constexpr int kLength = 40;
 /// Under this width the album makes room for the song.
 constexpr int kAlbumFrom = 560;
@@ -31,7 +32,7 @@ constexpr int kRestMs = 150;
 
 } // namespace
 
-SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QWidget* parent)
+SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, int number, QWidget* parent)
     : QWidget(parent)
     , m_song(song)
     , m_actions(new QHBoxLayout)
@@ -42,8 +43,6 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QW
     setCursor(Qt::PointingHandCursor);
     setAccessibleName(tr("Play %1 by %2").arg(song.title, song.artistNames()));
 
-    auto* cover = new Cover(covers, kCover);
-    cover->setCover(song.cover);
     auto* artists = new ElidedLabel(song.artistNames());
     setRole(m_title, Role::BodyStrong);
     setRole(artists, Role::Small);
@@ -58,7 +57,17 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QW
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(gap::related(), gap::small(), gap::related(), gap::small());
     row->setSpacing(gap::items());
-    row->addWidget(cover);
+    if (look == Look::Numbered) {
+        auto* place = new NumberLabel(QString::number(number), Role::Body);
+        setTone(place, Tone::Muted);
+        place->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        place->setMinimumWidth(scaled(kNumber));
+        row->addWidget(place);
+    } else {
+        auto* cover = new Cover(covers, kCover);
+        cover->setCover(song.cover);
+        row->addWidget(cover);
+    }
     row->addLayout(words, 1);
     if (look == Look::Wide) {
         m_album = new ElidedLabel(song.album.name);
@@ -71,7 +80,7 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QW
     }
     m_actions->setSpacing(gap::tight());
     row->addLayout(m_actions);
-    if (look == Look::Wide) {
+    if (look != Look::Narrow) {
         auto* length =
             new NumberLabel(song.length.count() > 0 ? timeText(song.length) : QString(), Role::Small);
         setTone(length, Tone::Muted);

@@ -100,6 +100,31 @@ private Q_SLOTS:
         QVERIFY(!again.isNotForMe(u"b"_s));
     }
 
+    void likedPagesAreThereAgain()
+    {
+        const olivia::core::Card album{.kind = olivia::core::Kind::Album,
+                                       .id = u"MPREb_1"_s,
+                                       .title = u"Low Tide Letters"_s,
+                                       .line = u"Mira Vale"_s,
+                                       .picture = QUrl(u"https://example.org/a%20b"_s)};
+        const olivia::core::Card artist{
+            .kind = olivia::core::Kind::Artist, .id = u"UC1"_s, .title = u"Noor"_s};
+        {
+            Library library(m_file);
+            const QSignalSpy changed(&library, &Library::likedPageChanged);
+            library.setLiked(album, true);
+            library.setLiked(album, true);
+            library.setLiked(artist, true);
+            QCOMPARE(changed.count(), 2);
+        }
+        Library library(m_file);
+        QVERIFY(library.isPageLiked(u"UC1"_s));
+        QCOMPARE(library.likedPages(olivia::core::Kind::Album), QList{album});
+        QCOMPARE(library.likedPages(olivia::core::Kind::Artist).size(), 1);
+        library.setLiked(artist, false);
+        QVERIFY(library.likedPages(olivia::core::Kind::Artist).isEmpty());
+    }
+
     void rememberWhatWasHeard()
     {
         Library library(m_file);

@@ -5,12 +5,16 @@
 #include "services/covers/covers.h"
 #include "services/library/library.h"
 #include "services/playback/playback.h"
+#include "tk/ui/choices.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/cover_colours.h"
 #include "ui/look.h"
+#include "ui/pages/search_page.h"
+#include "ui/parts/card_grid.h"
+#include "ui/parts/places.h"
 #include "ui/parts/play_button.h"
 #include "ui/parts/seek_line.h"
 #include "ui/parts/song_row.h"
@@ -93,7 +97,8 @@ private Q_SLOTS:
                                                               .catalogue = *m_catalogue,
                                                               .covers = *m_covers,
                                                               .library = *m_library,
-                                                              .playback = *m_playback},
+                                                              .playback = *m_playback,
+                                                              .places = m_places},
                                                     *m_look);
         m_window->resize(1280, 800);
         m_window->show();
@@ -294,6 +299,85 @@ private Q_SLOTS:
         QVERIFY(!m_library->isLiked(u"a"_s));
     }
 
+    void resultsLeadToPagesAndBack()
+    {
+        fillPages();
+        m_window->openPlace(ui::MainWindow::Liked);
+        m_window->search(u"lantern"_s);
+        QTRY_COMPARE(rows().size(), 3);
+        QCOMPARE(tiles().size(), 2);
+        noFaults();
+        QTest::mouseClick(tiles().first(), Qt::LeftButton);
+        QTRY_COMPARE(rows().size(), 2); // the artist's songs
+        noFaults();
+        QTest::mouseClick(tiles().first(), Qt::LeftButton);
+        QTRY_COMPARE(rows().size(), 3); // the album's
+        noFaults();
+        const QStringList opened{u"UCmira"_s, u"MPREb_tide"_s};
+        QCOMPARE(m_catalogue->opened, opened);
+        // A key presses its button for a moment before that acts.
+        for (const int place : {9, 8, static_cast<int>(ui::MainWindow::Liked)}) {
+            QTest::keyClick(m_window.get(), Qt::Key_Left, Qt::AltModifier);
+            QTRY_COMPARE(m_window->place(), place);
+        }
+        QVERIFY(!m_window->findChild<QToolButton*>(u"backButton"_s)->isVisible());
+    }
+
+    void anAlbumPlaysInTheQueuesPlaceAndGivesItBack()
+    {
+        fillPages();
+        m_playback->play(song(u"d"_s, u"Sugar Static"_s));
+        m_playback->playLast(song(u"b"_s, u"Paper Lanterns"_s));
+        m_window->openPage(
+            {.kind = core::Kind::Album, .id = u"MPREb_tide"_s, .title = u"Low Tide Letters"_s});
+        auto* play = m_window->findChild<QPushButton*>(u"playPage"_s);
+        QTRY_VERIFY(play->isEnabled());
+        play->click();
+        QCOMPARE(m_player->song().id, u"a"_s);
+        QVERIFY(m_playback->queue().part(core::Queue::Part::Queued).isEmpty());
+        QCOMPARE(m_playback->queue().part(core::Queue::Part::List).size(), 2);
+        QCOMPARE(play->text(), u"Pause"_s);
+        QTRY_VERIFY(button(u"Undo"_s) != nullptr);
+        noFaults();
+        button(u"Undo"_s)->click();
+        QCOMPARE(m_player->song().id, u"d"_s);
+        QCOMPARE(m_playback->queue().part(core::Queue::Part::Queued).size(), 1);
+        QCOMPARE(play->text(), u"Play"_s);
+
+        m_window->findChild<QToolButton*>(u"likePage"_s)->click();
+        m_window->openPlace(ui::MainWindow::AlbumsAndArtists);
+        QTRY_COMPARE(tiles().size(), 1);
+        noFaults();
+    }
+
+    void aPageThatDoesNotOpenSaysSoAndTriesAgain()
+    {
+        m_window->openPage(
+            {.kind = core::Kind::Album, .id = u"MPREb_tide"_s, .title = u"Low Tide Letters"_s});
+        QTRY_VERIFY(button(u"Try again"_s) != nullptr);
+        noFaults();
+        fillPages();
+        button(u"Try again"_s)->click();
+        QTRY_COMPARE(rows().size(), 3);
+    }
+
+    void oneKindOfResultsGoesOn()
+    {
+        fillPages();
+        m_window->search(u"lantern"_s);
+        auto* tabs = m_window->findChild<ui::SearchPage*>()->findChild<tk::ui::SegmentBox*>();
+        QTRY_VERIFY(tabs != nullptr && tabs->isVisible());
+        tabs->setCurrent(ui::SearchPage::Albums);
+        QTRY_COMPARE(tiles().size(), 1);
+        noFaults();
+        button(u"Show more"_s)->click();
+        QTRY_COMPARE(tiles().size(), 2);
+        QVERIFY(button(u"Show more"_s) == nullptr);
+        tabs->setCurrent(ui::SearchPage::Playlists);
+        QTRY_VERIFY(tiles().isEmpty());
+        noFaults();
+    }
+
     void aLongListShowsItsNextSongsAndTheWayToTheRest()
     {
         QList<core::Song> list;
@@ -382,6 +466,37 @@ private:
         rows.removeIf([](const ui::SongRow* row) { return !row->isVisible(); });
         return rows;
     }
+    void fillPages()
+    {
+        const core::Card mira{.kind = core::Kind::Artist, .id = u"UCmira"_s, .title = u"Mira Vale"_s};
+        const core::Card tide{.kind = core::Kind::Album,
+                              .id = u"MPREb_tide"_s,
+                              .title = u"Low Tide Letters"_s,
+                              .line = u"Mira Vale \u2022 2026"_s};
+        core::Card blue = tide;
+        blue.id = u"MPREb_blue"_s;
+        m_catalogue->mixed.page = {
+            .best = mira,
+            .shelves = {{.title = u"Artists"_s, .cards = {mira}}, {.title = u"Albums"_s, .cards = {tide}}}};
+        m_catalogue->kinds[core::Kind::Album].page = {.shelves = {{.cards = {tide}}},
+                                                      .next = u"more-albums"_s};
+        m_catalogue->pages[u"more-albums"_s] = {.page = {.shelves = {{.cards = {blue}}}}};
+        m_catalogue->pages[u"UCmira"_s] = {
+            .page = {.about = mira,
+                     .shelves = {{.title = u"Top songs"_s, .songs = m_catalogue->found.songs.first(2)},
+                                 {.title = u"Albums"_s, .cards = {tide, blue}}},
+                     .radio = u"a RDEM1"_s}};
+        m_catalogue->pages[u"MPREb_tide"_s] = {
+            .page = {.about = tide,
+                     .artists = {{.name = u"Mira Vale"_s, .id = u"UCmira"_s}},
+                     .shelves = {{.songs = m_catalogue->found.songs}}}};
+    }
+    [[nodiscard]] QList<ui::CardTile*> tiles() const
+    {
+        QList<ui::CardTile*> tiles = m_window->findChildren<ui::CardTile*>();
+        tiles.removeIf([](const ui::CardTile* tile) { return !tile->isVisible(); });
+        return tiles;
+    }
     [[nodiscard]] QPushButton* button(const QString& words) const
     {
         for (QPushButton* button : m_window->findChildren<QPushButton*>()) {
@@ -403,8 +518,10 @@ private:
                                .arg(QString::fromLatin1(label->parentWidget()->metaObject()->className()))
                                .arg(m_window->width())));
         }
-        const QStringList faults = tk::ui::testing::allFaults(m_window.get());
-        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+        // A grid of cards learns its height from its width, so the page settles in a second step.
+        QStringList faults;
+        QTRY_VERIFY2_WITH_TIMEOUT((faults = tk::ui::testing::allFaults(m_window.get())).isEmpty(),
+                                  qPrintable(faults.join(u'\n')), 500);
     }
 
     std::unique_ptr<QTemporaryDir> m_dir;
@@ -417,6 +534,7 @@ private:
     std::unique_ptr<Player> m_player;
     std::unique_ptr<services::Playback> m_playback;
     std::unique_ptr<services::Library> m_library;
+    ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

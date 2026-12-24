@@ -20,4 +20,8 @@ Olivia, written anew for music.
 - **Shuffle and Repeat**, and a menu on every song: play it next, queue it, start a radio from it or
   copy its link.
 - **It goes on where you left off**: the queue and the place in the song are there at the next start.
-- **Search** with suggestions as you type and the words you searched for before.
+- **Search** with suggestions as you type and the words you searched for before. It finds songs,
+  albums, artists and playlists.
+- **Pages for albums, artists and playlists**, with Play, Shuffle and an artist's own radio. Playing an
+  album takes the queue's place, and Undo gives it back.
+- **Albums and artists** you like have a place of their own.
