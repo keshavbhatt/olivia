@@ -20,15 +20,15 @@ enum class CatalogueError
 
 struct SongPage
 {
-    QList<core::Song> songs;
+    QList<core::Song> songs{};
     /// Hand it to Catalogue::more() for the songs after these; empty at the end.
-    QString next;
+    QString next{};
     CatalogueError error = CatalogueError::None;
 };
 
 struct Suggestions
 {
-    QStringList words;
+    QStringList words{};
     CatalogueError error = CatalogueError::None;
 };
 

@@ -64,7 +64,8 @@ private Q_SLOTS:
         finder.prepare({second.id});
         QTRY_VERIFY_WITH_TIMEOUT(finder.known(second.id).has_value(), kPatienceMs);
         tell("the next song is prepared");
-        QTest::qWait(static_cast<int>(QDateTime::currentDateTime().msecsTo(finder.known(second.id)->readyAt)) + 1000);
+        QTest::qWait(
+            static_cast<int>(QDateTime::currentDateTime().msecsTo(finder.known(second.id)->readyAt)) + 1000);
         player.seek(player.length() - 4s);
         clock.restart();
         QTRY_COMPARE_WITH_TIMEOUT(next.count(), 1, kPatienceMs);

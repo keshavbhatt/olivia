@@ -1,0 +1,88 @@
+#pragma once
+
+#include "core/music/queue.h"
+#include "services/catalogue/catalogue.h"
+#include "services/player/player.h"
+
+#include <QObject>
+#include <QStringList>
+
+#include <functional>
+
+namespace olivia::services {
+
+/// Plays the queue: a song the listener starts, and after it songs like it, found and prepared
+/// before they are needed.
+class Playback : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Playback)
+
+public:
+    /// `prepare` takes the ids of songs that may be wanted soon, the likeliest first.
+    Playback(Player& player, Catalogue& catalogue, std::function<void(const QStringList&)> prepare,
+             QObject* parent = nullptr);
+    ~Playback() override;
+
+    void play(const core::Song& song);
+    void play(const QList<core::Song>& list, qsizetype from);
+    void playNext(const core::Song& song);
+    void playLast(const core::Song& song);
+    void remove(core::Queue::Part part, qsizetype index);
+    /// Goes to a song that is to come, leaving out the ones before it.
+    void skipTo(core::Queue::Part part, qsizetype index);
+    void next();
+    /// The song from its start, or the one before when it has only just begun.
+    void previous();
+    /// The pointer rests on this song: it may be wanted next.
+    void hint(const core::Song& song);
+
+    /// Whether songs like it follow what the listener chose.
+    void setGoesOn(bool goesOn);
+    [[nodiscard]] bool goesOn() const { return m_goesOn; }
+
+    [[nodiscard]] const core::Queue& queue() const { return m_queue; }
+    [[nodiscard]] Player& player() const { return m_player; }
+    [[nodiscard]] bool isPicking() const { return m_picking; }
+    /// Why no songs like it could be found; None when they were.
+    [[nodiscard]] CatalogueError pickError() const { return m_pickError; }
+
+    /// How many songs are found ahead, and how many of them are ready to be heard.
+    static constexpr qsizetype kLeastAhead = 5;
+    static constexpr qsizetype kPrepared = 2;
+    /// After this many songs in a row that cannot be heard it stops trying.
+    static constexpr int kMostSkips = 4;
+
+Q_SIGNALS:
+    /// The current song, what comes, or how it stands with finding more.
+    void queueChanged();
+    /// A song could not be heard, and the next one took its place.
+    void skipped(const olivia::core::Song& song);
+
+private:
+    void start();
+    void onNextStarted();
+    void onEnded();
+    void onState();
+    void refresh();
+    void findPicks();
+    void onPicks(const QString& chosenId, const SongPage& page);
+    [[nodiscard]] QList<core::Song> heard() const;
+
+    Player& m_player;
+    Catalogue& m_catalogue;
+    std::function<void(const QStringList&)> m_prepare;
+    core::Queue m_queue;
+    bool m_goesOn = true;
+    bool m_picking = false;
+    /// The listener is waiting for the picks: nothing else is left to play.
+    bool m_waiting = false;
+    CatalogueError m_pickError = CatalogueError::None;
+    /// The song the picks go on from, and where more of them are.
+    QString m_pickedFrom;
+    QString m_more;
+    QString m_hinted;
+    int m_skips = 0;
+};
+
+} // namespace olivia::services

@@ -74,8 +74,9 @@ private:
         if (!answer.location.isEmpty()) {
             out += "Location: " + address(QString::fromUtf8(answer.location)).toEncoded() + "\r\n";
         }
-        socket->write(out + "Content-Length: " + QByteArray::number(qMax(answer.body.size(), answer.promises)) + "\r\n\r\n" +
-                      answer.body);
+        socket->write(out +
+                      "Content-Length: " + QByteArray::number(qMax(answer.body.size(), answer.promises)) +
+                      "\r\n\r\n" + answer.body);
         socket->disconnectFromHost();
     }
 

@@ -13,6 +13,8 @@ qt_add_library(olivia_services STATIC
     engine/sound_finder.h
     logging.cpp
     logging.h
+    playback/playback.cpp
+    playback/playback.h
     player/mpv_handle.cpp
     player/mpv_handle.h
     player/mpv_library.cpp

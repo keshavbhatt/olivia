@@ -36,6 +36,8 @@ target_compile_definitions(tst_catalogue PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRE
 olivia_add_test(tst_engine olivia_services)
 target_compile_definitions(tst_engine PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 olivia_add_test(tst_player olivia_services)
+olivia_add_test(tst_playback olivia_services)
+olivia_add_test(tst_queue olivia_core)
 olivia_add_test(tst_live olivia_services)
 set_tests_properties(tst_live PROPERTIES TIMEOUT 120)
 olivia_add_test(tst_dye olivia_ui)

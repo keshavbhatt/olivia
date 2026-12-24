@@ -1,8 +1,7 @@
 #include "fake_server.h"
+#include "fake_sounds.h"
 #include "services/player/player.h"
 
-#include <QBuffer>
-#include <QDataStream>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -12,55 +11,6 @@ using namespace olivia::services;
 using olivia::core::Song;
 
 namespace {
-
-/// A tone nobody hears, as a WAV file.
-QByteArray tone(double seconds)
-{
-    constexpr quint32 kRate = 8000;
-    const quint32 length = static_cast<quint32>(seconds * kRate) * 2;
-    QByteArray wav;
-    QDataStream out(&wav, QIODevice::WriteOnly);
-    out.setByteOrder(QDataStream::LittleEndian);
-    out.writeRawData("RIFF", 4);
-    out << length + 36;
-    out.writeRawData("WAVEfmt ", 8);
-    out << quint32(16) << quint16(1) << quint16(1) << kRate << kRate * 2 << quint16(2) << quint16(16);
-    out.writeRawData("data", 4);
-    out << length;
-    wav.append(QByteArray(static_cast<qsizetype>(length), '\1'));
-    return wav;
-}
-
-class FakeSounds : public SoundSource
-{
-public:
-    void find(const QString& songId) override
-    {
-        looked.append(songId);
-        if (failing.contains(songId)) {
-            Q_EMIT failed(songId, SoundError::Unavailable);
-        } else if (sounds.contains(songId)) {
-            Q_EMIT found(sounds.value(songId));
-        }
-    }
-    void stopFinding() override {}
-    void forget(const QString& songId) override { forgotten.append(songId); }
-    [[nodiscard]] std::optional<Sound> known(const QString& songId) const override
-    {
-        return ahead.contains(songId) ? std::optional(sounds.value(songId)) : std::nullopt;
-    }
-    void prepare(const QString& songId)
-    {
-        ahead.append(songId);
-        Q_EMIT prepared(songId);
-    }
-
-    QHash<QString, Sound> sounds;
-    QStringList ahead;
-    QStringList failing;
-    QStringList looked;
-    QStringList forgotten;
-};
 
 Song song(const QString& id)
 {
@@ -82,7 +32,8 @@ private Q_SLOTS:
         m_server = std::make_unique<FakeServer>();
         m_sounds = std::make_unique<FakeSounds>();
         m_player = std::make_unique<Player>(*m_sounds, "null");
-        QVERIFY2(m_player->isUsable() || !qEnvironmentVariableIsSet("OLIVIA_LIBMPV"), "libmpv is there and unusable");
+        QVERIFY2(m_player->isUsable() || !qEnvironmentVariableIsSet("OLIVIA_LIBMPV"),
+                 "libmpv is there and unusable");
         if (!m_player->isUsable()) {
             QSKIP("libmpv is not on this computer");
         }
