@@ -35,6 +35,11 @@ public:
     /// A song to be kept: it is looked for when nothing else is.
     void prepareLast(const QString& songId);
 
+    /// How much of the sound is fetched, in the engine's own words.
+    void setFormat(const QString& format);
+    /// An "http://" address the engine goes through; empty for the straight way.
+    void setProxy(const QString& address);
+
     /// How long preparing rests after the first refusal; twice as long after each one more.
     static constexpr std::chrono::minutes kFirstRest{1};
     static constexpr std::chrono::minutes kLongestRest{60};
@@ -50,6 +55,8 @@ private:
 
     Engine& m_engine;
     QString m_cacheFolder;
+    QString m_format;
+    QString m_proxy;
     QHash<QString, Sound> m_known;
     QString m_wanted;
     QStringList m_ahead;

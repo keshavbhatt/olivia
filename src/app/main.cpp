@@ -64,7 +64,7 @@ services::Playback::Taste tasteOf(services::Library& library, core::Settings& se
                 return settings.leavesOutToday() ? library.playedSince(QDate::currentDate().startOfDay())
                                                  : QList<core::Song>();
             },
-        .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); },
+        .never = [&library](const core::Song& song) { return library.isNotForMe(song); },
         .favoured = [&library](const core::Song& song) { return library.isFavoured(song); },
         .known = [&library] { return library.known(kMostKnown); },
         .liked =

@@ -8,6 +8,7 @@
 #include "services/library/store.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -56,12 +57,28 @@ public:
     /// Olivia never picks it again, until it is liked.
     void setNotForMe(const core::Song& song);
     void takeBackNotForMe(const QString& songId);
+    /// The latest first.
+    [[nodiscard]] QList<core::Song> notForMe() const;
+    /// An artist by its page: none of its songs is picked.
+    void setNotForMe(const core::Card& artist);
+    void takeBackArtist(const QString& pageId);
+    [[nodiscard]] QList<core::Card> artistsNotForMe() const;
+    [[nodiscard]] bool isArtistNotForMe(const QString& pageId) const;
     [[nodiscard]] bool isNotForMe(const QString& songId) const { return m_notForMe.contains(songId); }
+    /// The song itself, or one of its artists.
+    [[nodiscard]] bool isNotForMe(const core::Song& song) const;
+
+    /// While it does not learn, likes and plays say nothing about the listener's taste.
+    void setLearns(bool learns);
+    /// Plays until now say nothing any more; they stay in the history.
+    void forgetLearned();
 
     void addPlay(const core::Song& song, std::chrono::milliseconds heard, const QDateTime& at);
     /// Every song once, the latest first.
     [[nodiscard]] QList<core::Song> recentlyPlayed(int most) const;
-    /// Songs that were liked or heard at any time, in no order.
+    /// The latest one that may be learned from.
+    [[nodiscard]] QList<core::Song> lastLearned() const;
+    /// Songs that were liked or heard since it learns, in no order.
     [[nodiscard]] QList<core::Song> known(int most) const;
     [[nodiscard]] QList<core::Song> playedSince(const QDateTime& since) const;
 
@@ -103,10 +120,14 @@ Q_SIGNALS:
     void likedChanged(const QString& songId, bool liked);
     void likedPageChanged(const QString& pageId, bool liked);
     void played();
+    /// What may be learned from is another now.
+    void tasteChanged();
+    void notForMeChanged();
 
 private:
     void keepState(const QString& name, const QString& value);
     [[nodiscard]] QString state(const QString& name) const;
+    void readArtistsNotForMe();
     [[nodiscard]] QSet<QString> idsIn(const QString& table, const QString& column) const;
 
     Store m_store;
@@ -114,6 +135,10 @@ private:
     QSet<QString> m_liked;
     QSet<QString> m_notForMe;
     QSet<QString> m_likedPages;
+    /// By their names, as songs do not always say an artist's page.
+    QHash<QString, QString> m_artistsNotForMe;
+    bool m_learns = true;
+    qint64 m_learnsFrom = 0;
     /// Of what was liked; read again after a like.
     mutable std::optional<QSet<QString>> m_likedArtists;
 };

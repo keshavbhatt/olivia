@@ -13,12 +13,14 @@ namespace olivia::core {
 namespace {
 
 constexpr std::array kInBackup{
-    keys::kVisualizer,   keys::kLyrics,       keys::kEqualizer,      keys::kSameLoudness,
-    keys::kFades,        keys::kTheme,        keys::kTextSize,       keys::kCoverColours,
-    keys::kShare,        keys::kGoesOn,       keys::kLeavesOutToday, keys::kLooksForFiles,
-    keys::kChartCountry, keys::kPastSearches, keys::kKeepsPlaying,   keys::kTellsSongs,
-    keys::kSmallLook,    keys::kSmallSlim,    keys::kSmallUpNext,    keys::kSmallLyrics,
-    keys::kSmallOnTop,   keys::kSmallRests,   keys::kSmallClear};
+    keys::kVisualizer,   keys::kLyrics,        keys::kEqualizer,      keys::kSameLoudness,
+    keys::kFades,        keys::kTheme,         keys::kTextSize,       keys::kCoverColours,
+    keys::kShare,        keys::kGoesOn,        keys::kLeavesOutToday, keys::kLooksForFiles,
+    keys::kChartCountry, keys::kPastSearches,  keys::kKeepsPlaying,   keys::kTellsSongs,
+    keys::kQuality,      keys::kStartsPlaying, keys::kHeardSpace,     keys::kLearns,
+    keys::kKeepsLiked,   keys::kMoves,         keys::kCountry,        keys::kSmallLook,
+    keys::kSmallSlim,    keys::kSmallUpNext,   keys::kSmallLyrics,    keys::kSmallOnTop,
+    keys::kSmallRests,   keys::kSmallClear};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -39,6 +41,19 @@ constexpr std::array kThemes{
 
 /// In the order of Settings::Visualizer.
 constexpr std::array<QStringView, 4> kVisualizers{u"mirror", u"bars", u"wave", u"off"};
+
+/// In the order of Settings::Quality and Settings::Proxy.
+constexpr std::array<QStringView, 3> kQualities{u"best", u"medium", u"low"};
+constexpr std::array<QStringView, 3> kProxies{u"desktop", u"none", u"byHand"};
+constexpr int kUsualHeardSpace = 1000;
+
+/// The first for a name that is not among them.
+template <size_t Count>
+size_t indexIn(const std::array<QStringView, Count>& names, const QString& name)
+{
+    const auto found = std::ranges::find(names, name);
+    return found == names.end() ? 0 : static_cast<size_t>(found - names.begin());
+}
 
 Settings::Visualizer visualizerFrom(const QString& name)
 {
@@ -136,6 +151,110 @@ bool Settings::showsLyrics() const
 void Settings::setShowsLyrics(bool shows)
 {
     std::ignore = store(keys::kLyrics, shows);
+}
+
+Settings::Quality Settings::quality() const
+{
+    return static_cast<Quality>(indexIn(kQualities, m_store.value(keys::kQuality).toString()));
+}
+
+void Settings::setQuality(Quality quality)
+{
+    if (store(keys::kQuality, kQualities.at(static_cast<size_t>(quality)).toString())) {
+        Q_EMIT qualityChanged();
+    }
+}
+
+int Settings::heardSpace() const
+{
+    bool number = false;
+    const int space = m_store.value(keys::kHeardSpace).toInt(&number);
+    return number && space >= 0 && space <= kMostHeardSpace ? space : kUsualHeardSpace;
+}
+
+void Settings::setHeardSpace(int megabytes)
+{
+    if (store(keys::kHeardSpace, megabytes)) {
+        Q_EMIT heardSpaceChanged();
+    }
+}
+
+bool Settings::startsPlaying() const
+{
+    return m_store.value(keys::kStartsPlaying, false).toBool();
+}
+
+void Settings::setStartsPlaying(bool on)
+{
+    std::ignore = store(keys::kStartsPlaying, on);
+}
+
+bool Settings::learns() const
+{
+    return m_store.value(keys::kLearns, true).toBool();
+}
+
+void Settings::setLearns(bool on)
+{
+    if (store(keys::kLearns, on)) {
+        Q_EMIT learnsChanged();
+    }
+}
+
+bool Settings::keepsLiked() const
+{
+    return m_store.value(keys::kKeepsLiked, false).toBool();
+}
+
+void Settings::setKeepsLiked(bool on)
+{
+    if (store(keys::kKeepsLiked, on)) {
+        Q_EMIT keepsLikedChanged();
+    }
+}
+
+bool Settings::moves() const
+{
+    return m_store.value(keys::kMoves, true).toBool();
+}
+
+void Settings::setMoves(bool on)
+{
+    if (store(keys::kMoves, on)) {
+        Q_EMIT movesChanged();
+    }
+}
+
+QString Settings::country() const
+{
+    const QString country = m_store.value(keys::kCountry).toString();
+    return country.size() == 2 ? country : QString();
+}
+
+void Settings::setCountry(const QString& country)
+{
+    if (store(keys::kCountry, country)) {
+        setChartCountry({});
+        Q_EMIT countryChanged();
+    }
+}
+
+Settings::Proxy Settings::proxy() const
+{
+    return static_cast<Proxy>(indexIn(kProxies, m_store.value(keys::kProxy).toString()));
+}
+
+QString Settings::proxyAddress() const
+{
+    return m_store.value(keys::kProxyAddress).toString();
+}
+
+void Settings::setProxy(Proxy proxy, const QString& address)
+{
+    const bool other = store(keys::kProxy, kProxies.at(static_cast<size_t>(proxy)).toString());
+    if (store(keys::kProxyAddress, address) || other) {
+        Q_EMIT proxyChanged();
+    }
 }
 
 bool Settings::keepsPlaying() const
@@ -397,6 +516,12 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT visualizerChanged();
     Q_EMIT soundChanged();
     Q_EMIT smallPlayerChanged();
+    Q_EMIT qualityChanged();
+    Q_EMIT heardSpaceChanged();
+    Q_EMIT learnsChanged();
+    Q_EMIT keepsLikedChanged();
+    Q_EMIT movesChanged();
+    Q_EMIT countryChanged();
 }
 
 } // namespace olivia::core

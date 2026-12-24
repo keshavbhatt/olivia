@@ -63,9 +63,14 @@ QString Engine::program() const
     return m_folder + u"/engine"_s;
 }
 
+QDateTime Engine::checked() const
+{
+    return QFileInfo(m_folder + u"/version"_s).lastModified();
+}
+
 bool Engine::isDue() const
 {
-    const QDateTime looked = QFileInfo(m_folder + u"/version"_s).lastModified();
+    const QDateTime looked = checked();
     return m_state != State::Ready || !looked.isValid() ||
            looked.secsTo(QDateTime::currentDateTime()) >= kDaySecs;
 }
@@ -104,7 +109,6 @@ void Engine::look()
     if (m_state != State::Ready) {
         m_state = State::Fetching;
     }
-    Q_EMIT changed();
     if (fileForThisComputer().isEmpty()) {
         fail(Problem::Unsupported, QSysInfo::currentCpuArchitecture());
         return;
@@ -121,6 +125,7 @@ void Engine::look()
             askForSums(newest);
         }
     });
+    Q_EMIT changed();
 }
 
 void Engine::get(const QUrl& url, bool follow, const std::function<void(QNetworkReply&)>& then)

@@ -2,9 +2,11 @@
 #include "services/engine/engine.h"
 #include "services/engine/engine_release.h"
 #include "services/engine/sound_finder.h"
+#include "services/network/proxies.h"
 #include "services/player/player.h"
 
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QNetworkAccessManager>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -48,6 +50,22 @@ private Q_SLOTS:
 
         SoundFinder finder(engine, dir.filePath(u"cache"_s));
         Player player(finder, "null");
+        Proxies proxies;
+        if (const QString address = qEnvironmentVariable("OLIVIA_LIVE_PROXY"); !address.isEmpty()) {
+            QFuture<Proxies::Answer> test = proxies.test(address);
+            QTRY_VERIFY_WITH_TIMEOUT(test.isFinished(), kPatienceMs);
+            QCOMPARE(test.result(), Proxies::Answer::Works);
+            proxies.use(olivia::core::Settings::Proxy::ByHand, address);
+            finder.setProxy(proxies.door());
+            player.setProxy(proxies.door());
+        }
+        const QString copy = dir.filePath(u"copy.mka"_s);
+        player.setCopies(
+            {.placeFor = [&copy](const QString&) { return copy; },
+             .done =
+                 [&copy, &tell](const QString&, bool) {
+                     tell(qPrintable(QString::number(QFileInfo(copy).size()) + u" bytes copied"_s));
+                 }});
         QVERIFY(player.isUsable());
         const QSignalSpy failed(&finder, &SoundFinder::failed);
         const QSignalSpy next(&player, &Player::nextStarted);

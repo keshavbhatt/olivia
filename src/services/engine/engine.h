@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
@@ -8,7 +9,6 @@
 #include <functional>
 #include <memory>
 
-class QDateTime;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QSaveFile;
@@ -64,10 +64,19 @@ public:
         /// Of the copy on its way; the total is 0 until it is known.
         qint64 fetched = 0;
         qint64 total = 0;
+        /// It is being looked for, or fetched.
+        bool looking = false;
+        /// When the copy in use was last found to be the newest.
+        QDateTime checked{};
     };
     [[nodiscard]] Status status() const
     {
-        return {.state = m_state, .problem = m_problem, .fetched = m_fetched, .total = m_total};
+        return {.state = m_state,
+                .problem = m_problem,
+                .fetched = m_fetched,
+                .total = m_total,
+                .looking = m_reply != nullptr,
+                .checked = checked()};
     }
     [[nodiscard]] State state() const { return m_state; }
     [[nodiscard]] Problem problem() const { return m_problem; }
@@ -88,6 +97,7 @@ private:
     void install(const QString& version, const QByteArray& sum);
     void noteVersion(const QString& version);
     [[nodiscard]] bool isDue() const;
+    [[nodiscard]] QDateTime checked() const;
     void fail(Problem problem, const QString& why);
 
     QNetworkAccessManager& m_network;

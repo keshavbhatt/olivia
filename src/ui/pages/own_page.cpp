@@ -317,7 +317,7 @@ void OwnPage::showOffers()
 {
     const QList<Song>& here = m_songs->songs();
     m_found.removeIf([this, &here](const Song& song) {
-        return m_music.library.isNotForMe(song.id) ||
+        return m_music.library.isNotForMe(song) ||
                std::ranges::any_of(here, [&song](const Song& one) { return one.id == song.id; });
     });
     m_offerHead->setTitle(here.isEmpty() ? tr("Songs to start with") : tr("Songs that would fit"));

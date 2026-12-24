@@ -85,6 +85,17 @@ public:
     /// 0 to 1, times the volume, which stays what the listener set.
     void setDimmed(double share);
 
+    /// Keeps the songs that arrived whole.
+    struct Copies
+    {
+        /// Where to write a song; empty for nowhere.
+        std::function<QString(const QString& songId)> placeFor{};
+        std::function<void(const QString& place, bool whole)> done{};
+    };
+    void setCopies(Copies copies) { m_copies = std::move(copies); }
+    /// An "http://" address all that is fetched goes through; empty for the straight way.
+    void setProxy(const QString& address);
+
     [[nodiscard]] QList<Output> outputs() const { return m_outputs; }
     /// Empty for what the desktop says, which also stands in while the chosen one is away.
     void setOutput(const QString& id);
@@ -159,6 +170,7 @@ private:
     size_t m_current = 0;
     VisualizerFeed m_feed;
     Loudness m_loudness;
+    Copies m_copies;
     bool m_measures = true;
     bool m_fades = false;
     State m_state = State::Stopped;

@@ -145,7 +145,7 @@ void HomeMusic::note(CatalogueError error)
 QList<Song> HomeMusic::kept(const QString& name, const QDateTime& since) const
 {
     QList<Song> songs = m_library.list(name, since);
-    songs.removeIf([this](const Song& song) { return m_library.isNotForMe(song.id); });
+    songs.removeIf([this](const Song& song) { return m_library.isNotForMe(song); });
     return songs;
 }
 
@@ -155,7 +155,7 @@ void HomeMusic::readBecause()
     m_because = kept(kBecause, today);
     if (m_because.isEmpty()) {
         m_because = kept(kBecause, today.addDays(-kStandInDays));
-        const QList<Song> last = m_library.recentlyPlayed(1);
+        const QList<Song> last = m_library.lastLearned();
         if (!last.isEmpty() && m_asking != kBecause) {
             m_wanted.append({.name = kBecause, .seed = last.first()});
         }
@@ -181,7 +181,7 @@ void HomeMusic::readMixes()
 
     QList<Song> seeds = m_library.favourites(kMixes * 2);
     seeds.removeIf([this, &artists](const Song& song) {
-        return artists.contains(artistOf(song)) || m_library.isNotForMe(song.id);
+        return artists.contains(artistOf(song)) || m_library.isNotForMe(song);
     });
     if (m_mixes.size() + seeds.size() < kLeastMixes) {
         return;
@@ -220,7 +220,7 @@ void HomeMusic::onSongs(const Wanted& wanted, const SongPage& page)
         return; // the history was cleared meanwhile
     }
     QList<Song> candidates = page.songs;
-    candidates.removeIf([this](const Song& song) { return m_library.isNotForMe(song.id); });
+    candidates.removeIf([this](const Song& song) { return m_library.isNotForMe(song); });
     candidates =
         core::favouredFirst(candidates, [this](const Song& song) { return m_library.isFavoured(song); });
     const QList<Song> songs =
@@ -283,7 +283,7 @@ QString HomeMusic::becauseOf() const
     if (!m_because.isEmpty()) {
         return artistOf(m_because.first());
     }
-    const QList<Song> last = m_library.recentlyPlayed(1);
+    const QList<Song> last = m_library.lastLearned();
     return last.isEmpty() ? QString() : artistOf(last.first());
 }
 

@@ -52,6 +52,14 @@ qt_add_library(olivia_services STATIC
     lyrics/song_lyrics.h
     offline/connection.cpp
     offline/connection.h
+    network/proxies.cpp
+    network/proxies.h
+    network/proxy_door.cpp
+    network/proxy_door.h
+    offline/heard_songs.cpp
+    offline/heard_songs.h
+    offline/liked_offline.cpp
+    offline/liked_offline.h
     offline/offline_songs.cpp
     offline/offline_songs.h
     playback/playback.cpp

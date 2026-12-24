@@ -89,6 +89,11 @@ void Player::connectDeck(Deck* deck)
             Q_EMIT lengthChanged();
         }
     });
+    connect(deck, &Deck::copied, this, [this](const QString& place, bool whole) {
+        if (m_copies.done) {
+            m_copies.done(place, whole);
+        }
+    });
     connect(deck, &Deck::waitingChanged, this, [this, deck](bool waiting) {
         if (deck == &this->deck()) {
             onWaiting(waiting);
@@ -166,12 +171,21 @@ void Player::onFound(const Sound& sound)
     }
 }
 
+void Player::setProxy(const QString& address)
+{
+    for (Deck* deck : m_decks) {
+        deck->mpv().setProperty("http-proxy", address);
+    }
+}
+
 Deck::Track Player::trackOf(const Sound& sound)
 {
+    const bool copies = m_copies.placeFor && !sound.url.isLocalFile();
     return {.sound = sound,
             .measured = m_measures,
             .loudness = m_loudness.known ? m_loudness.known(sound.songId) : std::nullopt,
-            .guessedGainDb = deck().chain().gainDb()};
+            .guessedGainDb = deck().chain().gainDb(),
+            .copyTo = copies ? m_copies.placeFor(sound.songId) : QString()};
 }
 
 void Player::load()

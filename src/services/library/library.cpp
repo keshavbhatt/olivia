@@ -36,6 +36,7 @@ QString nameOf(core::Kind kind)
 
 const QString kPosition = u"position"_s;
 const QString kListName = u"listName"_s;
+const QString kLearnsFrom = u"learnsFrom"_s;
 
 } // namespace
 
@@ -47,6 +48,8 @@ Library::Library(const QString& file, QObject* parent)
     m_liked = idsIn(u"likes"_s, u"song"_s);
     m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
     m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
+    readArtistsNotForMe();
+    m_learnsFrom = state(kLearnsFrom).toLongLong();
 }
 
 Library::~Library() = default;
@@ -149,6 +152,7 @@ void Library::setNotForMe(const Song& song)
     query.addBindValue(QDateTime::currentMSecsSinceEpoch());
     m_store.run(query);
     m_notForMe.insert(song.id);
+    Q_EMIT notForMeChanged();
 }
 
 void Library::takeBackNotForMe(const QString& songId)
@@ -157,7 +161,96 @@ void Library::takeBackNotForMe(const QString& songId)
         QSqlQuery query = m_store.prepared(u"DELETE FROM not_for_me WHERE song = ?"_s);
         query.addBindValue(songId);
         m_store.run(query);
+        Q_EMIT notForMeChanged();
     }
+}
+
+QList<Song> Library::notForMe() const
+{
+    QSqlQuery query = m_store.prepared(
+        u"SELECT songs.* FROM not_for_me JOIN songs ON songs.id = song ORDER BY at DESC, not_for_me.rowid DESC"_s);
+    return m_store.songsOf(query);
+}
+
+void Library::readArtistsNotForMe()
+{
+    m_artistsNotForMe.clear();
+    const QList<core::Card> artists = artistsNotForMe();
+    for (const core::Card& artist : artists) {
+        m_artistsNotForMe.insert(artist.title.toCaseFolded(), artist.id);
+    }
+}
+
+void Library::setNotForMe(const core::Card& artist)
+{
+    if (artist.id.isEmpty() || isArtistNotForMe(artist.id)) {
+        return;
+    }
+    setLiked(artist, false);
+    const auto text = [](const QString& value) { return value.isNull() ? u""_s : value; };
+    QSqlQuery query = m_store.prepared(u"INSERT INTO artists_not_for_me VALUES (?, ?, ?, ?)"_s);
+    query.addBindValue(artist.id);
+    query.addBindValue(text(artist.title));
+    query.addBindValue(text(artist.picture.toString(QUrl::FullyEncoded)));
+    query.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    m_store.run(query);
+    m_artistsNotForMe.insert(artist.title.toCaseFolded(), artist.id);
+    Q_EMIT notForMeChanged();
+}
+
+void Library::takeBackArtist(const QString& pageId)
+{
+    QSqlQuery query = m_store.prepared(u"DELETE FROM artists_not_for_me WHERE page = ?"_s);
+    query.addBindValue(pageId);
+    m_store.run(query);
+    readArtistsNotForMe();
+    Q_EMIT notForMeChanged();
+}
+
+QList<core::Card> Library::artistsNotForMe() const
+{
+    QList<core::Card> artists;
+    QSqlQuery query = m_store.prepared(
+        u"SELECT page, title, picture FROM artists_not_for_me ORDER BY at DESC, rowid DESC"_s);
+    m_store.run(query);
+    while (query.next()) {
+        artists.append({.kind = core::Kind::Artist,
+                        .id = query.value(0).toString(),
+                        .title = query.value(1).toString(),
+                        .picture = QUrl(query.value(2).toString())});
+    }
+    return artists;
+}
+
+bool Library::isArtistNotForMe(const QString& pageId) const
+{
+    return std::ranges::find(m_artistsNotForMe, pageId) != m_artistsNotForMe.end();
+}
+
+bool Library::isNotForMe(const Song& song) const
+{
+    return m_notForMe.contains(song.id) ||
+           (!m_artistsNotForMe.isEmpty() &&
+            std::ranges::any_of(song.artists, [this](const core::Credit& one) {
+                return m_artistsNotForMe.contains(one.name.toCaseFolded());
+            }));
+}
+
+void Library::setLearns(bool learns)
+{
+    if (learns != m_learns) {
+        m_learns = learns;
+        Q_EMIT tasteChanged();
+    }
+}
+
+void Library::forgetLearned()
+{
+    m_learnsFrom = QDateTime::currentMSecsSinceEpoch();
+    keepState(kLearnsFrom, QString::number(m_learnsFrom));
+    // The mixes were made of it.
+    m_store.run(u"DELETE FROM lists"_s);
+    Q_EMIT tasteChanged();
 }
 
 void Library::addPlay(const Song& song, std::chrono::milliseconds heard, const QDateTime& at)
@@ -183,11 +276,26 @@ QList<Song> Library::recentlyPlayed(int most) const
     return m_store.songsOf(query);
 }
 
+QList<Song> Library::lastLearned() const
+{
+    if (!m_learns) {
+        return {};
+    }
+    QSqlQuery query = m_store.prepared(
+        u"SELECT songs.* FROM plays JOIN songs ON songs.id = song WHERE at > ? ORDER BY at DESC LIMIT 1"_s);
+    query.addBindValue(m_learnsFrom);
+    return m_store.songsOf(query);
+}
+
 QList<Song> Library::known(int most) const
 {
+    if (!m_learns) {
+        return {};
+    }
     QSqlQuery query = m_store.prepared(
-        u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays) OR id IN (SELECT song "
+        u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays WHERE at > ?) OR id IN (SELECT song "
         "FROM likes) ORDER BY random() LIMIT ?"_s);
+    query.addBindValue(m_learnsFrom);
     query.addBindValue(most);
     return m_store.songsOf(query);
 }
@@ -202,14 +310,18 @@ QList<Song> Library::playedSince(const QDateTime& since) const
 
 QList<Song> Library::favourites(int most) const
 {
+    if (!m_learns) {
+        return {};
+    }
     // A like weighs as much as three plays, and what was heard long ago weighs less.
     QSqlQuery query =
         m_store.prepared(u"SELECT songs.*, (SELECT total(CASE WHEN at > ? THEN 1.0 ELSE 0.3 END) FROM "
-                         u"plays WHERE song = songs.id)"
+                         u"plays WHERE song = songs.id AND at > ?)"
                          " + 3 * (SELECT count(*) FROM likes WHERE song = songs.id) AS weight"
                          " FROM songs WHERE weight > 0 ORDER BY weight DESC, title LIMIT 200"_s);
     constexpr int kLately = 30;
     query.addBindValue(QDateTime::currentDateTime().addDays(-kLately).toMSecsSinceEpoch());
+    query.addBindValue(m_learnsFrom);
     QList<Song> chosen;
     QSet<QString> artists;
     const QList<Song> songs = m_store.songsOf(query);
@@ -225,6 +337,9 @@ QList<Song> Library::favourites(int most) const
 
 bool Library::isFavoured(const Song& song) const
 {
+    if (!m_learns) {
+        return false;
+    }
     if (!m_likedArtists) {
         m_likedArtists.emplace();
         const QList<core::Card> artists = likedPages(core::Kind::Artist);
@@ -300,6 +415,7 @@ void Library::readAnew()
     m_liked = idsIn(u"likes"_s, u"song"_s);
     m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
     m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
+    readArtistsNotForMe();
     m_likedArtists.reset();
     for (const QString& id : m_liked - before) {
         Q_EMIT likedChanged(id, true);

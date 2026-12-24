@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 
 #include <cmath>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
@@ -57,13 +58,15 @@ Deck::Deck(const Equalizer& equalizer, const QByteArray& audioOutput, QObject* p
     , m_visualizer(&m_mpv)
 {
     connect(&m_mpv, &MpvHandle::propertyChanged, this, &Deck::onProperty);
-    connect(&m_mpv, &MpvHandle::commandFinished, this,
-            [this](quint64 id, int /*error*/, const QVariant& result) {
-                if (id == m_loading) {
-                    m_loading = 0;
-                    m_entry = result.toMap().value(u"playlist_entry_id"_s).toLongLong();
-                }
-            });
+    connect(&m_mpv, &MpvHandle::commandFinished, this, [this](quint64 id, int error, const QVariant& result) {
+        if (id == m_loading) {
+            m_loading = 0;
+            m_entry = result.toMap().value(u"playlist_entry_id"_s).toLongLong();
+        } else if (id == m_copying) {
+            m_copying = 0;
+            Q_EMIT copied(std::exchange(m_copy, {}), error >= 0);
+        }
+    });
     connect(&m_mpv, &MpvHandle::fileLoaded, this, [this] {
         // Without a number yet it is a song given up for this one.
         if (m_entry != 0) {
@@ -82,6 +85,7 @@ Deck::Deck(const Equalizer& equalizer, const QByteArray& audioOutput, QObject* p
     m_mpv.observe("audio-pts");
     m_mpv.observe("duration");
     m_mpv.observe("paused-for-cache");
+    m_mpv.observe("demuxer-cache-state");
     m_chain.watch();
 }
 
@@ -98,6 +102,7 @@ void Deck::load(const Track& track)
         m_measured = measured;
         m_mpv.setProperty("lavfi-complex", measured ? Visualizer::graph() : QString());
     }
+    m_copyTo = track.copyTo;
     m_chain.prepare(track.loudness, track.guessedGainDb);
     m_mpv.setProperty("pause", track.paused);
     QVariantMap forThis{{u"user-agent"_s, track.sound.userAgent}};
@@ -138,7 +143,21 @@ void Deck::onProperty(const QString& name, const QVariant& value)
         Q_EMIT lengthChanged();
     } else if (name == u"paused-for-cache" && m_loaded) {
         Q_EMIT waitingChanged(value.toBool());
+    } else if (name == u"demuxer-cache-state" && m_loaded && !m_copyTo.isEmpty() && m_copying == 0) {
+        copyWhole(value.toMap());
     }
+}
+
+void Deck::copyWhole(const QVariantMap& cache)
+{
+    const QVariantList ranges = cache.value(u"seekable-ranges"_s).toList();
+    if (!cache.value(u"bof-cached"_s).toBool() || !cache.value(u"eof-cached"_s).toBool() ||
+        ranges.size() != 1) {
+        return;
+    }
+    m_copy = std::exchange(m_copyTo, {});
+    const double end = ranges.first().toMap().value(u"end"_s).toDouble();
+    m_copying = m_mpv.command({u"dump-cache"_s, 0.0, end + 1, m_copy});
 }
 
 void Deck::onEnded(const MpvHandle::EndFile& end)

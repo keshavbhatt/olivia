@@ -115,6 +115,7 @@ SoundFinder::SoundFinder(Engine& engine, QString cacheFolder, QObject* parent)
     : SoundSource(parent)
     , m_engine(engine)
     , m_cacheFolder(std::move(cacheFolder))
+    , m_format(u"bestaudio"_s)
 {
     m_rest.setSingleShot(true);
     connect(&m_rest, &QTimer::timeout, this, &SoundFinder::next);
@@ -227,14 +228,34 @@ QStringList SoundFinder::arguments(const QString& songId) const
                           u"--extractor-args"_s,
                           u"youtube:skip=hls,dash,translated_subs"_s,
                           u"--format"_s,
-                          u"bestaudio"_s,
+                          m_format,
                           u"--print"_s,
                           u"%(.{url,http_headers,available_at})j"_s};
+    if (!m_proxy.isEmpty()) {
+        arguments << u"--proxy"_s << m_proxy;
+    }
     if (!kRuntime.isEmpty()) {
         arguments << u"--js-runtimes"_s << kRuntime;
     }
     arguments << u"--"_s << u"https://music.youtube.com/watch?v="_s + songId;
     return arguments;
+}
+
+void SoundFinder::setFormat(const QString& format)
+{
+    if (format != m_format) {
+        m_format = format;
+        m_known.clear();
+    }
+}
+
+void SoundFinder::setProxy(const QString& address)
+{
+    if (address != m_proxy) {
+        m_proxy = address;
+        // An address is only good for the way it was asked for.
+        m_known.clear();
+    }
 }
 
 void SoundFinder::run(const QString& songId)

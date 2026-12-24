@@ -31,6 +31,8 @@ public:
         /// it, as songs that follow each other are often alike.
         std::optional<double> loudness{};
         double guessedGainDb = 0;
+        /// Where the song is written once all of it is here; empty for nowhere.
+        QString copyTo{};
     };
 
     Deck(const Equalizer& equalizer, const QByteArray& audioOutput, QObject* parent = nullptr);
@@ -58,9 +60,12 @@ Q_SIGNALS:
     /// More of the song has to arrive first, or has arrived.
     void waitingChanged(bool waiting);
     void ended(bool broken);
+    void copied(const QString& path, bool whole);
 
 private:
     void onProperty(const QString& name, const QVariant& value);
+    /// Writes the song to its place when no part of it is missing.
+    void copyWhole(const QVariantMap& cache);
     void onEnded(const MpvHandle::EndFile& end);
 
     MpvHandle m_mpv;
@@ -73,6 +78,10 @@ private:
     qint64 m_entry = 0;
     bool m_loaded = false;
     std::chrono::milliseconds m_length{0};
+    QString m_copyTo;
+    /// The copy that is being written.
+    quint64 m_copying = 0;
+    QString m_copy;
 };
 
 } // namespace olivia::services

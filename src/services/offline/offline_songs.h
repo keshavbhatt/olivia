@@ -75,6 +75,8 @@ public:
     [[nodiscard]] QList<core::Song> find(const QString& words) const;
     [[nodiscard]] State state(const QString& songId) const { return m_songs.value(songId).state; }
     [[nodiscard]] bool isKept(const QString& songId) const { return state(songId) == State::Kept; }
+    /// What it was kept as.
+    [[nodiscard]] QString nameOf(const QString& songId) const { return m_songs.value(songId).name; }
     [[nodiscard]] QString pathOf(const QString& songId) const;
     [[nodiscard]] qsizetype keptCount() const;
     [[nodiscard]] qint64 bytes() const;

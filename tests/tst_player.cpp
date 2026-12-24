@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -89,6 +90,25 @@ private Q_SLOTS:
         QVERIFY(!visualizer.isRefused());
         m_player->seek(20s);
         QTRY_VERIFY(m_player->position() > 20100ms);
+    }
+
+    void aSongThatArrivedWholeIsCopied()
+    {
+        const QTemporaryDir dir;
+        const QString place = dir.filePath(u"copy.mka"_s);
+        QList<bool> copied;
+        m_player->setCopies({.placeFor = [&place](const QString&) { return place; },
+                             .done = [&copied](const QString&, bool whole) { copied.append(whole); }});
+        m_player->play(song(u"long"_s));
+        QTRY_COMPARE(copied, QList<bool>{true});
+        QCOMPARE(m_player->state(), Player::State::Playing);
+        m_sounds->sounds.insert(u"copy"_s, {.songId = u"copy"_s, .url = QUrl::fromLocalFile(place)});
+        m_player->play(song(u"copy"_s));
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_VERIFY(std::chrono::abs(m_player->length() - 30s) < 100ms);
+        // Begun in the middle its start is not there, and a file is here already.
+        QTest::qWait(300);
+        QCOMPARE(copied.size(), 1);
     }
 
     void aSongEndsByItselfMeasuredOrNot()

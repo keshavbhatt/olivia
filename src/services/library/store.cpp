@@ -64,6 +64,10 @@ const QList<QStringList>& versions()
         },
         {
             u"CREATE TABLE loudness (song TEXT PRIMARY KEY, lufs REAL NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE artists_not_for_me (page TEXT PRIMARY KEY, title TEXT NOT NULL,"
+            " picture TEXT NOT NULL, at INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }

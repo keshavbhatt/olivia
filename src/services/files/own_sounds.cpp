@@ -2,6 +2,7 @@
 
 #include "core/music/song.h"
 #include "services/files/own_files.h"
+#include "services/offline/heard_songs.h"
 #include "services/offline/offline_songs.h"
 
 #include <QFileInfo>
@@ -51,7 +52,10 @@ void OwnSounds::forget(const QString& songId)
 
 std::optional<Sound> OwnSounds::here(const QString& songId) const
 {
-    const QString path = core::isFile(songId) ? m_files.pathOf(songId) : m_offline.pathOf(songId);
+    QString path = core::isFile(songId) ? m_files.pathOf(songId) : m_offline.pathOf(songId);
+    if (path.isEmpty() && m_heard != nullptr && !core::isFile(songId)) {
+        path = m_heard->use(songId);
+    }
     if (path.isEmpty() || !QFileInfo::exists(path)) {
         return std::nullopt;
     }

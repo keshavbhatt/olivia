@@ -109,6 +109,7 @@ QJsonObject Backup::all() const
         {u"likes"_s, rowsOf(store, u"SELECT * FROM likes ORDER BY at, rowid"_s, 2)},
         {u"not_for_me"_s, rowsOf(store, u"SELECT * FROM not_for_me"_s, 2)},
         {u"plays"_s, rowsOf(store, u"SELECT * FROM plays ORDER BY at"_s, 3)},
+        {u"artists_not_for_me"_s, rowsOf(store, u"SELECT * FROM artists_not_for_me"_s, 4)},
         {u"liked_pages"_s, rowsOf(store, u"SELECT * FROM liked_pages ORDER BY at, rowid"_s, 6)},
         {u"offline"_s, rowsOf(store, u"SELECT song, name FROM offline ORDER BY place"_s, 2)},
         {u"folders"_s, folders},
@@ -249,6 +250,7 @@ Backup::Added Backup::restore(const QString& file)
     qsizetype others = addRows(u"not_for_me"_s, from.value("not_for_me"_L1).toArray(), 2);
     // A like says more, whichever of the two was here.
     store.run(u"DELETE FROM not_for_me WHERE song IN (SELECT song FROM likes)"_s);
+    others += addRows(u"artists_not_for_me"_s, from.value("artists_not_for_me"_L1).toArray(), 4);
     others += addRows(u"liked_pages"_s, from.value("liked_pages"_L1).toArray(), 6);
     added.plays = addPlays(from.value("plays"_L1).toArray());
     m_library.store().commit();

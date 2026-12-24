@@ -24,6 +24,8 @@ public:
     YouTubeMusic(QNetworkAccessManager& network, QString country, QUrl address, QObject* parent = nullptr);
     ~YouTubeMusic() override;
 
+    void setCountry(const QString& country) { m_country = country; }
+
     [[nodiscard]] QFuture<SongPage> searchSongs(const QString& words) override;
     [[nodiscard]] QFuture<PageAnswer> searchAll(const QString& words) override;
     [[nodiscard]] QFuture<PageAnswer> search(const QString& words, core::Kind kind) override;

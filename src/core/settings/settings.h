@@ -38,6 +38,21 @@ public:
         Off,
     };
 
+    /// How much of a song's sound is fetched.
+    enum class Quality
+    {
+        Best,
+        Medium,
+        Low,
+    };
+
+    enum class Proxy
+    {
+        Desktop, ///< what the desktop says
+        None,
+        ByHand, ///< proxyAddress()
+    };
+
     /// How the small player looks and behaves.
     struct SmallPlayer
     {
@@ -93,6 +108,15 @@ public:
     /// Where the sound comes out; empty for what the desktop says.
     [[nodiscard]] QString output() const;
     void setOutput(const QString& id);
+    [[nodiscard]] Quality quality() const;
+    void setQuality(Quality quality);
+    /// Whether the last song goes on by itself when Olivia opens.
+    [[nodiscard]] bool startsPlaying() const;
+    void setStartsPlaying(bool starts);
+    /// Room for songs already heard, in MB; 0 keeps none.
+    [[nodiscard]] int heardSpace() const;
+    void setHeardSpace(int megabytes);
+    static constexpr int kMostHeardSpace = 100000;
     /// Whether the music goes on when the window is closed; on by default.
     [[nodiscard]] bool keepsPlaying() const;
     void setKeepsPlaying(bool keeps);
@@ -116,6 +140,23 @@ public:
     /// Whether they leave out what was heard today.
     [[nodiscard]] bool leavesOutToday() const;
     void setLeavesOutToday(bool leavesOut);
+
+    /// Whether what is liked and heard decides what is picked; on by default.
+    [[nodiscard]] bool learns() const;
+    void setLearns(bool learns);
+    /// Whether every liked song is kept offline.
+    [[nodiscard]] bool keepsLiked() const;
+    void setKeepsLiked(bool keeps);
+    /// Whether the background moves and pictures fade; on by default.
+    [[nodiscard]] bool moves() const;
+    void setMoves(bool moves);
+    /// Two letters, or empty for the desktop's region.
+    [[nodiscard]] QString country() const;
+    /// Browse goes back to the listener's own country with it.
+    void setCountry(const QString& country);
+    [[nodiscard]] Proxy proxy() const;
+    [[nodiscard]] QString proxyAddress() const;
+    void setProxy(Proxy proxy, const QString& address);
 
     /// Whether the listener's folders of music are looked at again when something changes there.
     [[nodiscard]] bool looksForFiles() const;
@@ -150,6 +191,13 @@ Q_SIGNALS:
     /// The equalizer, the loudness, the fades or the output.
     void soundChanged();
     void smallPlayerChanged();
+    void qualityChanged();
+    void heardSpaceChanged();
+    void learnsChanged();
+    void keepsLikedChanged();
+    void movesChanged();
+    void countryChanged();
+    void proxyChanged();
 
 private:
     [[nodiscard]] bool store(QStringView key, const QVariant& value);
