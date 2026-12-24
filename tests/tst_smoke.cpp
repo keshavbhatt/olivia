@@ -1,4 +1,8 @@
 #include "core/settings/settings.h"
+#include "fake_catalogue.h"
+#include "fake_sounds.h"
+#include "services/covers/covers.h"
+#include "services/playback/playback.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
@@ -34,7 +38,14 @@ private Q_SLOTS:
         m_settings = std::make_unique<core::Settings>(m_dir.filePath(u"olivia.conf"_s));
         m_look = std::make_unique<ui::Look>(*qApp, *m_settings);
         tk::ui::setAnimationsOff(true);
-        m_window = std::make_unique<ui::MainWindow>();
+        m_covers = std::make_unique<services::Covers>(m_dir.filePath(u"covers"_s));
+        m_player = std::make_unique<services::Player>(m_sounds, "null");
+        m_playback = std::make_unique<services::Playback>(*m_player, m_catalogue, [](const QStringList&) {});
+        m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
+                                                              .catalogue = m_catalogue,
+                                                              .covers = *m_covers,
+                                                              .playback = *m_playback},
+                                                    *m_look);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
     }
@@ -42,6 +53,8 @@ private Q_SLOTS:
     void cleanupTestCase()
     {
         m_window.reset();
+        m_playback.reset();
+        m_player.reset();
         m_look.reset();
     }
 
@@ -165,6 +178,11 @@ private:
     QTemporaryDir m_dir;
     std::unique_ptr<core::Settings> m_settings;
     std::unique_ptr<ui::Look> m_look;
+    FakeSounds m_sounds;
+    FakeCatalogue m_catalogue;
+    std::unique_ptr<services::Covers> m_covers;
+    std::unique_ptr<services::Player> m_player;
+    std::unique_ptr<services::Playback> m_playback;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

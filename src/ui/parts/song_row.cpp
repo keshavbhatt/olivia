@@ -1,0 +1,182 @@
+#include "ui/parts/song_row.h"
+
+#include "tk/ui/style.h"
+#include "tk/ui/text.h"
+#include "ui/parts/cover.h"
+#include "ui/parts/time_text.h"
+
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QTimer>
+#include <QVBoxLayout>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+namespace {
+
+constexpr int kCover = 44;
+constexpr int kAlbum = 170;
+constexpr int kLength = 40;
+/// Under this width the album makes room for the song.
+constexpr int kAlbumFrom = 560;
+constexpr int kCorner = 10;
+constexpr int kRestMs = 150;
+
+} // namespace
+
+SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QWidget* parent)
+    : QWidget(parent)
+    , m_song(song)
+    , m_actions(new QHBoxLayout)
+    , m_title(new tk::ui::ElidedLabel(song.title))
+{
+    using namespace tk::ui;
+    setFocusPolicy(Qt::TabFocus);
+    setCursor(Qt::PointingHandCursor);
+    setAccessibleName(tr("Play %1 by %2").arg(song.title, song.artistNames()));
+
+    auto* cover = new Cover(covers, kCover);
+    cover->setCover(song.cover);
+    auto* artists = new ElidedLabel(song.artistNames());
+    setRole(m_title, Role::BodyStrong);
+    setRole(artists, Role::Small);
+    setTone(artists, Tone::Muted);
+    auto* words = new QVBoxLayout;
+    words->setSpacing(gap::tight());
+    words->addStretch();
+    words->addWidget(m_title);
+    words->addWidget(artists);
+    words->addStretch();
+
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(gap::related(), gap::small(), gap::related(), gap::small());
+    row->setSpacing(gap::items());
+    row->addWidget(cover);
+    row->addLayout(words, 1);
+    if (look == Look::Wide) {
+        m_album = new ElidedLabel(song.album.name);
+        setRole(m_album, Role::Small);
+        setTone(m_album, Tone::Muted);
+        m_album->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        m_album->setFixedWidth(scaled(kAlbum));
+        row->addWidget(m_album);
+        connect(notifier(), &StyleNotifier::scaleChanged, this, &SongRow::placeAlbum);
+    }
+    m_actions->setSpacing(gap::tight());
+    row->addLayout(m_actions);
+    if (look == Look::Wide) {
+        auto* length =
+            new NumberLabel(song.length.count() > 0 ? timeText(song.length) : QString(), Role::Small);
+        setTone(length, Tone::Muted);
+        length->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        length->setMinimumWidth(scaled(kLength));
+        row->addWidget(length);
+    }
+}
+
+SongRow::~SongRow() = default;
+
+QSize SongRow::minimumSizeHint() const
+{
+    return {0, QWidget::minimumSizeHint().height()};
+}
+
+void SongRow::setCurrent(bool current)
+{
+    if (current != m_current) {
+        m_current = current;
+        tk::ui::setTone(m_title, current ? tk::ui::Tone::Accent : tk::ui::Tone::Text);
+        update();
+    }
+}
+
+void SongRow::addAction(QWidget* action)
+{
+    action->setCursor(Qt::ArrowCursor);
+    m_actions->addWidget(action);
+}
+
+void SongRow::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    placeAlbum();
+}
+
+void SongRow::placeAlbum()
+{
+    if (m_album != nullptr) {
+        m_album->setVisible(width() >= tk::ui::scaled(kAlbumFrom));
+    }
+}
+
+void SongRow::paintEvent(QPaintEvent* /*event*/)
+{
+    const tk::ui::Tokens& t = tk::ui::tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    if (m_current) {
+        p.setBrush(t.accentSoft);
+    } else if (m_pressed) {
+        p.setBrush(t.pressed);
+    } else if (m_hover) {
+        p.setBrush(t.hover);
+    } else {
+        return;
+    }
+    p.drawRoundedRect(QRectF(rect()), kCorner, kCorner);
+}
+
+void SongRow::enterEvent(QEnterEvent* event)
+{
+    QWidget::enterEvent(event);
+    m_hover = true;
+    update();
+    QTimer::singleShot(kRestMs, this, [this] {
+        if (m_hover) {
+            Q_EMIT hinted();
+        }
+    });
+}
+
+void SongRow::leaveEvent(QEvent* event)
+{
+    QWidget::leaveEvent(event);
+    m_hover = false;
+    update();
+}
+
+void SongRow::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton) {
+        m_pressed = true;
+        update();
+    }
+}
+
+void SongRow::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() != Qt::LeftButton || !m_pressed) {
+        return;
+    }
+    m_pressed = false;
+    update();
+    if (rect().contains(event->position().toPoint())) {
+        Q_EMIT clicked();
+    }
+}
+
+void SongRow::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        Q_EMIT clicked();
+    } else {
+        QWidget::keyPressEvent(event);
+    }
+}
+
+} // namespace olivia::ui

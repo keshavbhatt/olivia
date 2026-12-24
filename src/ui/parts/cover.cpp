@@ -1,0 +1,92 @@
+#include "ui/parts/cover.h"
+
+#include "services/covers/covers.h"
+#include "tk/ui/icons.h"
+#include "tk/ui/style.h"
+
+#include <QPainter>
+#include <QPainterPath>
+
+#include <algorithm>
+#include <utility>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+namespace {
+
+constexpr int kLargeSide = 200;
+/// Covers are asked for sharp enough for any screen.
+constexpr int kSharp = 2;
+
+} // namespace
+
+Cover::Cover(services::Covers& covers, int side, QWidget* parent)
+    : QWidget(parent)
+    , m_covers(covers)
+    , m_side(side)
+{
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+}
+
+Cover::~Cover() = default;
+
+QSize Cover::sizeHint() const
+{
+    return {tk::ui::scaled(m_side), tk::ui::scaled(m_side)};
+}
+
+void Cover::setCover(const QUrl& cover)
+{
+    if (cover == m_cover) {
+        return;
+    }
+    m_cover = cover;
+    const auto take = [this](const QImage& image) {
+        m_image = image;
+        m_drawn = {};
+        update();
+        Q_EMIT imageChanged();
+    };
+    if (cover.isEmpty()) {
+        take({});
+        return;
+    }
+    // The old one stays until the new one is there, so nothing flashes.
+    m_covers.ask(cover, tk::ui::scaled(m_side) * kSharp, this, [this, cover, take](const QImage& image) {
+        if (cover == m_cover) {
+            take(image);
+        }
+    });
+}
+
+void Cover::paintEvent(QPaintEvent* /*event*/)
+{
+    using namespace tk::ui;
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    const qreal corner = m_side >= kLargeSide ? radius::card() : radius::control;
+    QPainterPath shape;
+    shape.addRoundedRect(QRectF(rect()), corner, corner);
+    if (m_image.isNull()) {
+        const int side = width() >= scaled(48) ? size::iconLarge() : size::icon();
+        p.fillPath(shape, tokens().fill);
+        p.drawPixmap(QPointF((width() - side) / 2.0, (height() - side) / 2.0),
+                     icons::pixmap(u"music"_s, tokens().muted, side, devicePixelRatioF()));
+        return;
+    }
+    const QSize wanted = size() * devicePixelRatioF();
+    if (m_drawn.size() != wanted) {
+        const int side = std::min(m_image.width(), m_image.height());
+        const QRect middle((m_image.width() - side) / 2, (m_image.height() - side) / 2, side, side);
+        m_drawn = QPixmap::fromImage(
+            m_image.copy(middle).scaled(wanted, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    }
+    p.setClipPath(shape);
+    p.drawPixmap(rect(), m_drawn);
+}
+
+} // namespace olivia::ui

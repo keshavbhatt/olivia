@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 
 namespace olivia::core {
 
@@ -39,6 +40,14 @@ public:
     /// Whether the window takes its colours from the cover.
     [[nodiscard]] bool coverColours() const;
     void setCoverColours(bool on);
+    /// 0 to 100.
+    [[nodiscard]] int volume() const;
+    void setVolume(int volume);
+    /// The latest words searched for, newest first.
+    [[nodiscard]] QStringList pastSearches() const;
+    void addPastSearch(const QString& words);
+    void clearPastSearches();
+    static constexpr int kMostPastSearches = 20;
     [[nodiscard]] QByteArray windowGeometry() const;
     void setWindowGeometry(const QByteArray& geometry);
 

@@ -1,15 +1,25 @@
 #include "ui/shell/main_window.h"
 
+#include "core/settings/settings.h"
+#include "services/playback/playback.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "ui/cover_colours.h"
+#include "ui/look.h"
+#include "ui/pages/search_page.h"
 #include "ui/parts/app_mark.h"
+#include "ui/parts/cover.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/player_bar.h"
+#include "ui/shell/queue_column.h"
+#include "ui/shell/search_box.h"
 #include "ui/shell/top_bar.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -23,6 +33,8 @@ namespace {
 
 constexpr QSize kStartSize(1280, 800);
 constexpr QSize kLeastSize(760, 520);
+/// From this width on the queue has room beside the page.
+constexpr int kQueueFrom = 1180;
 
 struct PlaceInfo
 {
@@ -56,12 +68,16 @@ QWidget* emptyPlace(const QString& name)
 
 } // namespace
 
-MainWindow::MainWindow(QWidget* parent)
+MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     : QWidget(parent)
+    , m_music(music)
     , m_rail(new tk::ui::Rail(QGuiApplication::applicationDisplayName(), u"headphones"_s))
     , m_pages(new QStackedWidget)
-    , m_bar(new PlayerBar)
+    , m_bar(new PlayerBar(music))
     , m_info(new InfoSheets(this))
+    , m_top(new TopBar(music))
+    , m_search(new SearchPage(music))
+    , m_queue(new QueueColumn(music))
 {
     setWindowTitle(QGuiApplication::applicationDisplayName());
     setMinimumSize(kLeastSize);
@@ -74,19 +90,38 @@ MainWindow::MainWindow(QWidget* parent)
         m_pages->addWidget(emptyPlace(name));
     }
     m_rail->addStretch();
+    m_pages->addWidget(m_search);
     connect(m_rail, &tk::ui::Rail::currentChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    connect(m_pages, &QStackedWidget::currentChanged, this, [this] {
+        const bool searching = m_pages->currentWidget() == m_search;
+        m_top->setBackShown(searching);
+        if (!searching) {
+            m_top->search().setWords({});
+        }
+    });
 
-    auto* bar = new TopBar;
-    m_info->fillMenu(bar->menu());
+    m_info->fillMenu(m_top->menu());
+    connect(m_top, &TopBar::backClicked, this, &MainWindow::leaveSearch);
+    connect(&m_top->search(), &SearchBox::searched, this, &MainWindow::search);
+    connect(m_bar, &PlayerBar::queueClicked, this, [this] {
+        m_queueWanted = !m_queue->isVisible();
+        placeQueue();
+    });
+    connect(&music.playback, &services::Playback::queueChanged, this, &MainWindow::placeQueue);
+    const Cover* cover = &m_bar->cover();
+    connect(cover, &Cover::imageChanged, this, [&look, cover] {
+        look.setRecord(cover->image().isNull() ? std::nullopt : std::optional(coloursOf(cover->image())));
+    });
 
     auto* place = new QVBoxLayout;
     place->setSpacing(0);
-    place->addWidget(bar);
+    place->addWidget(m_top);
     place->addWidget(m_pages, 1);
     auto* top = new QHBoxLayout;
     top->setSpacing(0);
     top->addWidget(m_rail);
     top->addLayout(place, 1);
+    top->addWidget(m_queue);
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, 0, 0, 0);
     all->setSpacing(0);
@@ -94,6 +129,7 @@ MainWindow::MainWindow(QWidget* parent)
     all->addWidget(m_bar);
 
     openPlace(Home);
+    placeQueue();
 }
 
 MainWindow::~MainWindow() = default;
@@ -101,11 +137,75 @@ MainWindow::~MainWindow() = default;
 void MainWindow::openPlace(int place)
 {
     m_rail->setCurrent(place);
+    m_pages->setCurrentIndex(place);
 }
 
 int MainWindow::place() const
 {
     return m_pages->currentIndex();
+}
+
+void MainWindow::search(const QString& words)
+{
+    m_top->search().setWords(words);
+    m_search->search(words);
+    m_pages->setCurrentWidget(m_search);
+    m_search->setFocus();
+}
+
+void MainWindow::leaveSearch()
+{
+    openPlace(m_rail->current());
+}
+
+void MainWindow::setEngineReady(bool ready)
+{
+    m_bar->setEngineReady(ready);
+}
+
+void MainWindow::placeQueue()
+{
+    const bool some = m_music.playback.queue().current().has_value();
+    const bool shown = some && m_queueWanted.value_or(width() >= tk::ui::scaled(kQueueFrom));
+    m_queue->setVisible(shown);
+    m_bar->setQueueShown(shown);
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    placeQueue();
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event)
+{
+    services::Player& player = m_music.playback.player();
+    constexpr int kLouder = 5;
+    constexpr std::chrono::seconds kStep(5);
+    switch (event->key()) {
+    case Qt::Key_Space:
+        player.toggle();
+        break;
+    case Qt::Key_M:
+        player.setMuted(!player.isMuted());
+        break;
+    case Qt::Key_Right:
+        player.seek(player.position() + kStep);
+        break;
+    case Qt::Key_Left:
+        player.seek(player.position() - kStep);
+        break;
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+        player.setVolume(player.volume() + (event->key() == Qt::Key_Up ? kLouder : -kLouder));
+        m_music.settings.setVolume(player.volume());
+        break;
+    case Qt::Key_Slash:
+        m_top->search().field()->setFocus(Qt::ShortcutFocusReason);
+        break;
+    default:
+        QWidget::keyPressEvent(event);
+    }
 }
 
 void MainWindow::bringForward()

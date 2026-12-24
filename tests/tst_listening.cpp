@@ -1,0 +1,320 @@
+#include "core/settings/settings.h"
+#include "fake_catalogue.h"
+#include "fake_server.h"
+#include "fake_sounds.h"
+#include "services/covers/covers.h"
+#include "services/playback/playback.h"
+#include "tk/ui/style.h"
+#include "tk/ui/testing.h"
+#include "tk/ui/text.h"
+#include "ui/cover_colours.h"
+#include "ui/look.h"
+#include "ui/parts/play_button.h"
+#include "ui/parts/seek_line.h"
+#include "ui/parts/song_row.h"
+#include "ui/shell/main_window.h"
+#include "ui/shell/player_bar.h"
+#include "ui/shell/queue_column.h"
+#include "ui/shell/suggestion_list.h"
+
+#include <QApplication>
+#include <QBuffer>
+#include <QImage>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
+
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+using namespace olivia;
+using olivia::core::Song;
+using services::CatalogueError;
+using services::Player;
+
+namespace {
+
+QByteArray picture(const QColor& colour)
+{
+    QImage image(64, 64, QImage::Format_RGB32);
+    image.fill(colour);
+    QByteArray png;
+    QBuffer buffer(&png);
+    image.save(&buffer, "PNG");
+    return png;
+}
+
+} // namespace
+
+/// From typing words to music that goes on, by the window's own controls.
+class ListeningTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QGuiApplication::setApplicationDisplayName(u"Olivia"_s);
+    }
+
+    void init()
+    {
+        m_dir = std::make_unique<QTemporaryDir>();
+        m_server = std::make_unique<FakeServer>(FakeAnswer{.body = tone(30)});
+        m_server->answer(u"/green"_s, {.body = picture(QColor(20, 160, 90))});
+        m_settings = std::make_unique<core::Settings>(m_dir->filePath(u"olivia.conf"_s));
+        m_look = std::make_unique<ui::Look>(*qApp, *m_settings);
+        tk::ui::setAnimationsOff(true);
+        m_catalogue = std::make_unique<FakeCatalogue>();
+        m_sounds = std::make_unique<FakeSounds>();
+        for (const QString& id : {u"a"_s, u"b"_s, u"c"_s, u"d"_s}) {
+            services::Sound sound;
+            sound.songId = id;
+            sound.url = m_server->address(u'/' + id);
+            m_sounds->sounds.insert(id, sound);
+        }
+        m_catalogue->found.songs = {song(u"a"_s, u"Lantern Season"_s), song(u"b"_s, u"Paper Lanterns"_s),
+                                    song(u"c"_s,
+                                         u"A Lantern With a Name That Does Not Fit Into Any Row, However "
+                                         u"Wide the Window Is Made by the One Who Looks for It"_s)};
+        m_covers = std::make_unique<services::Covers>(m_dir->filePath(u"covers"_s));
+        m_player = std::make_unique<Player>(*m_sounds, "null");
+        m_playback = std::make_unique<services::Playback>(*m_player, *m_catalogue, [](const QStringList&) {});
+        m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
+                                                              .catalogue = *m_catalogue,
+                                                              .covers = *m_covers,
+                                                              .playback = *m_playback},
+                                                    *m_look);
+        m_window->resize(1280, 800);
+        m_window->show();
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    }
+
+    void cleanup()
+    {
+        m_window.reset();
+        m_playback.reset();
+        m_player.reset();
+        m_covers.reset();
+        m_look.reset();
+    }
+
+    void fromWordsToMusicThatGoesOn()
+    {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
+        QTest::keyClick(m_window.get(), Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(field()->hasFocus());
+        QTest::keyClicks(field(), u"lantern"_s);
+        QTest::keyClick(field(), Qt::Key_Return);
+        QCOMPARE(m_catalogue->searched, QStringList{u"lantern"_s});
+        QTRY_COMPARE(rows().size(), 3);
+        noFaults();
+
+        QTest::mouseClick(rows().at(1), Qt::LeftButton);
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QCOMPARE(m_player->song().id, u"b"_s);
+        QVERIFY(playButton()->isPlaying());
+        QVERIFY(!playButton()->isBusy());
+        QCOMPARE(line(), u"Mira Vale"_s);
+        QTRY_VERIFY(queue()->isVisible());
+        m_catalogue->answer(0,
+                            {.songs = {song(u"d"_s, u"Night Ferry"_s), song(u"a"_s, u"Lantern Season"_s)}});
+        QTRY_COMPARE(queueRows().size(), 2);
+        noFaults();
+
+        // Space pauses, and plays on, wherever the keyboard is but in the search field.
+        QTest::keyClick(m_window.get(), Qt::Key_Space);
+        QTRY_COMPARE(m_player->state(), Player::State::Paused);
+        QVERIFY(!playButton()->isPlaying());
+        QTest::mouseClick(playButton(), Qt::LeftButton);
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+
+        QTest::mouseClick(queueRows().at(1), Qt::LeftButton);
+        QTRY_COMPARE(m_player->song().id, u"a"_s);
+    }
+
+    void theWindowIsDyedByTheCover()
+    {
+        const QColor before = tk::ui::tokens().bg;
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        QTRY_VERIFY(tk::ui::tokens().bg != before);
+        QVERIFY(qAbs(m_look->dyestuff().hue - 150) < 5);
+    }
+
+    void aPressOnTheLineMovesInTheSong()
+    {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        auto* seek = m_window->findChild<ui::SeekLine*>(u"seekLine"_s);
+        QVERIFY(!seek->isEnabled());
+        QTRY_VERIFY(seek->isEnabled());
+        QTRY_COMPARE(m_player->length(), 30s);
+        QTest::mouseClick(seek, Qt::LeftButton, {}, QPoint(seek->width() / 2, seek->height() / 2));
+        QTRY_VERIFY(m_player->position() >= 14s);
+        QVERIFY(m_player->position() < 18s);
+    }
+
+    void theBarSaysWhatIsWrong()
+    {
+        m_playback->setSecondsShown(3);
+        m_sounds->failing = {u"a"_s};
+        m_playback->play({song(u"a"_s, u"Lantern Season"_s), song(u"b"_s, u"Paper Lanterns"_s)}, 0);
+        QCOMPARE(line(), u"Cannot be played. Next in 3 s"_s);
+        noFaults();
+        auto* skip = button(u"Skip"_s);
+        QVERIFY(skip != nullptr && skip->isVisible());
+        skip->click();
+        QCOMPARE(m_player->song().id, u"b"_s);
+        QVERIFY(!skip->isVisible());
+
+        m_window->setEngineReady(false);
+        m_sounds->sounds.clear();
+        m_playback->play(song(u"b"_s, u"Paper Lanterns"_s));
+        QCOMPARE(line(), u"Starts when Olivia is ready"_s);
+        QVERIFY(playButton()->isBusy());
+        m_window->setEngineReady(true);
+        QCOMPARE(line(), u"Getting the song..."_s);
+    }
+
+    void aSearchThatFailsCanBeTriedAgain()
+    {
+        m_catalogue->found = {.error = CatalogueError::Offline};
+        m_window->search(u"lantern"_s);
+        QTRY_VERIFY(button(u"Try again"_s) != nullptr);
+        noFaults();
+        m_catalogue->found = {};
+        button(u"Try again"_s)->click();
+        QTRY_VERIFY(m_window->findChildren<QPushButton*>().isEmpty() || button(u"Try again"_s) == nullptr);
+        QCOMPARE(m_catalogue->searched.size(), 2);
+        noFaults();
+    }
+
+    void theFieldSuggestsAndRemembers()
+    {
+        m_settings->addPastSearch(u"lantern season"_s);
+        m_catalogue->suggested.words = {u"lantern festival"_s, u"lantern season"_s};
+        field()->setFocus();
+        QTest::keyClicks(field(), u"lan"_s);
+        QTRY_VERIFY(list() != nullptr && list()->isVisible());
+        noFaults();
+        const auto* lines = list()->findChild<QListWidget*>();
+        QTRY_COMPARE(lines->findItems(u"lantern festival"_s, Qt::MatchExactly).size(), 1);
+        // The past search is not suggested twice.
+        QCOMPARE(lines->findItems(u"lantern season"_s, Qt::MatchExactly).size(), 1);
+        list()->step(1);
+        list()->step(1);
+        QCOMPARE(list()->marked(), u"lantern festival"_s);
+        QTest::keyClick(field(), Qt::Key_Escape);
+        QVERIFY(!list()->isVisible());
+        QCOMPARE(field()->text(), u"lan"_s);
+        QTest::keyClick(field(), Qt::Key_Down);
+        QTest::keyClick(field(), Qt::Key_Down);
+        QTest::keyClick(field(), Qt::Key_Return);
+        QCOMPARE(m_catalogue->searched, QStringList{u"lantern season"_s});
+        QCOMPARE(m_settings->pastSearches(), QStringList{u"lantern season"_s});
+    }
+
+    void backLeavesTheResults()
+    {
+        m_window->openPlace(ui::MainWindow::Liked);
+        auto* back = m_window->findChild<QToolButton*>(u"backButton"_s);
+        QVERIFY(!back->isVisible());
+        m_window->search(u"lantern"_s);
+        QVERIFY(back->isVisible());
+        back->click();
+        QCOMPARE(m_window->place(), static_cast<int>(ui::MainWindow::Liked));
+        QVERIFY(!back->isVisible());
+        QVERIFY(field()->text().isEmpty());
+    }
+
+    void everySizeHoldsEverything()
+    {
+        m_window->search(u"lantern"_s);
+        m_playback->play(m_catalogue->found.songs.last());
+        m_playback->playLast(song(u"b"_s, u"Paper Lanterns"_s));
+        for (const double text : {1.0, 1.5}) {
+            m_settings->setTextSize(text);
+            for (const QSize size :
+                 {QSize(1920, 1010), QSize(1280, 800), QSize(1024, 640), QSize(760, 520)}) {
+                m_window->resize(size);
+                QTest::qWait(30);
+                noFaults();
+            }
+        }
+        m_settings->setTextSize(1.0);
+    }
+
+private:
+    [[nodiscard]] Song song(const QString& id, const QString& title) const
+    {
+        Song song;
+        song.id = id;
+        song.title = title;
+        song.artists = {{u"Mira Vale"_s, {}}};
+        song.album.name = u"Low Tide Letters"_s;
+        song.length = 238s;
+        song.cover = m_server->address(u"/green"_s);
+        return song;
+    }
+    [[nodiscard]] QLineEdit* field() const { return m_window->findChild<QLineEdit*>(u"searchField"_s); }
+    [[nodiscard]] QString line() const
+    {
+        return m_window->findChild<tk::ui::ElidedLabel*>(u"playerLine"_s)->text();
+    }
+    [[nodiscard]] ui::PlayButton* playButton() const { return m_window->findChild<ui::PlayButton*>(); }
+    [[nodiscard]] ui::QueueColumn* queue() const { return m_window->findChild<ui::QueueColumn*>(); }
+    [[nodiscard]] ui::SuggestionList* list() const { return m_window->findChild<ui::SuggestionList*>(); }
+    [[nodiscard]] QList<ui::SongRow*> queueRows() const
+    {
+        return shown(queue()->findChildren<ui::SongRow*>());
+    }
+    [[nodiscard]] QList<ui::SongRow*> rows() const
+    {
+        QList<ui::SongRow*> rows = shown(m_window->findChildren<ui::SongRow*>());
+        rows.removeIf([this](const ui::SongRow* row) { return queue()->isAncestorOf(row); });
+        return rows;
+    }
+    [[nodiscard]] static QList<ui::SongRow*> shown(QList<ui::SongRow*> rows)
+    {
+        rows.removeIf([](const ui::SongRow* row) { return !row->isVisible(); });
+        return rows;
+    }
+    [[nodiscard]] QPushButton* button(const QString& words) const
+    {
+        for (QPushButton* button : m_window->findChildren<QPushButton*>()) {
+            if (button->text() == words && button->isVisible()) {
+                return button;
+            }
+        }
+        return nullptr;
+    }
+    void noFaults() const
+    {
+        QCoreApplication::processEvents();
+        const QStringList faults = tk::ui::testing::allFaults(m_window.get());
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+
+    std::unique_ptr<QTemporaryDir> m_dir;
+    std::unique_ptr<FakeServer> m_server;
+    std::unique_ptr<core::Settings> m_settings;
+    std::unique_ptr<ui::Look> m_look;
+    std::unique_ptr<FakeCatalogue> m_catalogue;
+    std::unique_ptr<FakeSounds> m_sounds;
+    std::unique_ptr<services::Covers> m_covers;
+    std::unique_ptr<Player> m_player;
+    std::unique_ptr<services::Playback> m_playback;
+    std::unique_ptr<ui::MainWindow> m_window;
+};
+
+QTEST_MAIN(ListeningTest)
+#include "tst_listening.moc"

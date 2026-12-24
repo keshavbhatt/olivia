@@ -44,7 +44,7 @@ public:
     /// What follows by itself when the song ends; nothing stops the music there.
     void setNext(const std::optional<core::Song>& next);
     void pause();
-    /// Goes on after a pause, or tries a song that failed again.
+    /// Goes on after a pause, tries a song that failed again, or plays one that ended once more.
     void resume();
     void toggle();
     void stop();
@@ -54,6 +54,8 @@ public:
     void setMuted(bool muted);
 
     [[nodiscard]] State state() const { return m_state; }
+    /// It plays, or will as soon as it can: what a press on Pause would end.
+    [[nodiscard]] bool isGoing() const;
     [[nodiscard]] SoundError error() const { return m_error; }
     [[nodiscard]] const core::Song& song() const { return m_song; }
     [[nodiscard]] std::chrono::milliseconds position() const { return m_position; }

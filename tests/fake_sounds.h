@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QDataStream>
 #include <QHash>
+#include <QIODevice>
 #include <QStringList>
 
 /// A tone nobody hears, as a WAV file.

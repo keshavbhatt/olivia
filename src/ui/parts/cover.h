@@ -1,0 +1,47 @@
+#pragma once
+
+#include <QImage>
+#include <QPixmap>
+#include <QUrl>
+#include <QWidget>
+
+namespace olivia::services {
+class Covers;
+}
+
+namespace olivia::ui {
+
+/// The cover of a song in a square with round corners; a note stands in for one that is not
+/// there.
+class Cover : public QWidget
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Cover)
+
+public:
+    /// `side` px at the base text size.
+    Cover(services::Covers& covers, int side, QWidget* parent = nullptr);
+    ~Cover() override;
+
+    void setCover(const QUrl& cover);
+    [[nodiscard]] const QImage& image() const { return m_image; }
+
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
+
+Q_SIGNALS:
+    /// The picture is there, or gone.
+    void imageChanged();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    services::Covers& m_covers;
+    int m_side;
+    QUrl m_cover;
+    QImage m_image;
+    QPixmap m_drawn;
+};
+
+} // namespace olivia::ui

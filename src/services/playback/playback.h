@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QTimer>
 
 #include <functional>
 
@@ -51,19 +52,29 @@ public:
     static constexpr qsizetype kLeastAhead = 5;
     static constexpr qsizetype kPrepared = 2;
     /// After this many songs in a row that cannot be heard it stops trying.
-    static constexpr int kMostSkips = 4;
+    static constexpr int kMostFailures = 3;
+    /// How long a song that cannot be heard is shown before the next one.
+    static constexpr int kSecondsShown = 5;
+    void setSecondsShown(int seconds) { m_secondsShown = seconds; }
+    /// Until the next song takes the place of one that cannot be heard; 0 when none will.
+    [[nodiscard]] int secondsToNext() const { return m_secondsToNext; }
+
+    /// Finds other songs like the one the listener chose.
+    void pickAgain();
 
 Q_SIGNALS:
     /// The current song, what comes, or how it stands with finding more.
     void queueChanged();
-    /// A song could not be heard, and the next one took its place.
-    void skipped(const olivia::core::Song& song);
+    void secondsToNextChanged();
 
 private:
     void start();
     void onNextStarted();
     void onEnded();
     void onState();
+    void onFailed();
+    void onSecond();
+    void stopCounting();
     void refresh();
     void findPicks();
     void onPicks(const QString& chosenId, const SongPage& page);
@@ -82,7 +93,10 @@ private:
     QString m_pickedFrom;
     QString m_more;
     QString m_hinted;
-    int m_skips = 0;
+    int m_failures = 0;
+    int m_secondsShown = kSecondsShown;
+    int m_secondsToNext = 0;
+    QTimer m_untilNext;
 };
 
 } // namespace olivia::services

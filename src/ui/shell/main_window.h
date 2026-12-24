@@ -1,6 +1,10 @@
 #pragma once
 
+#include "ui/music.h"
+
 #include <QWidget>
+
+#include <optional>
 
 class QStackedWidget;
 
@@ -11,10 +15,14 @@ class Rail;
 namespace olivia::ui {
 
 class InfoSheets;
+class Look;
 class PlayerBar;
+class QueueColumn;
+class SearchPage;
+class TopBar;
 
 /// The window: the rail of places at the left, the open place beside it, and the player bar
-/// under both.
+/// under both. What plays gives the window its colours.
 class MainWindow : public QWidget
 {
     Q_OBJECT
@@ -34,20 +42,36 @@ public:
     };
     static constexpr int kPlaces = Recap + 1;
 
-    explicit MainWindow(QWidget* parent = nullptr);
+    MainWindow(const Music& music, Look& look, QWidget* parent = nullptr);
     ~MainWindow() override;
 
     void openPlace(int place);
     [[nodiscard]] int place() const;
+    /// Opens what is found for these words.
+    void search(const QString& words);
+    void setEngineReady(bool ready);
     [[nodiscard]] InfoSheets& info() const { return *m_info; }
     /// In front of the other windows, out of the taskbar if it was there.
     void bringForward();
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
 private:
+    void leaveSearch();
+    void placeQueue();
+
+    Music m_music;
     tk::ui::Rail* m_rail;
     QStackedWidget* m_pages;
     PlayerBar* m_bar;
     InfoSheets* m_info;
+    TopBar* m_top;
+    SearchPage* m_search;
+    QueueColumn* m_queue;
+    /// What the listener last chose; unset, a wide window shows it and a narrow one does not.
+    std::optional<bool> m_queueWanted;
 };
 
 } // namespace olivia::ui

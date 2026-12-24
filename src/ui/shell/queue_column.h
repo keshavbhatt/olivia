@@ -1,0 +1,59 @@
+#pragma once
+
+#include "core/music/queue.h"
+#include "ui/music.h"
+
+#include <QWidget>
+
+class QVBoxLayout;
+
+namespace olivia::ui {
+
+class Cover;
+
+/// Beside the open place: the cover of what plays, the songs the listener queued, and those
+/// Olivia goes on with.
+class QueueColumn : public QWidget
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(QueueColumn)
+
+public:
+    explicit QueueColumn(const Music& music, QWidget* parent = nullptr);
+    ~QueueColumn() override;
+
+    [[nodiscard]] QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    /// What the column shows; it is built anew only when this changes.
+    struct Shown
+    {
+        QStringList queued;
+        QStringList list;
+        QStringList picked;
+        QString chosen;
+        bool picking = false;
+        bool failed = false;
+        bool goesOn = true;
+        friend bool operator==(const Shown&, const Shown&) = default;
+    };
+
+    void refresh();
+    void fitWidth();
+    void addHead(const QString& title, QWidget* action = nullptr);
+    void addSongs(core::Queue::Part part);
+    void addPicks(const Shown& shown);
+
+    Music m_music;
+    Cover* m_cover;
+    QWidget* m_body = nullptr;
+    QVBoxLayout* m_bodyColumn = nullptr;
+    QVBoxLayout* m_column;
+    Shown m_shown;
+};
+
+} // namespace olivia::ui

@@ -1,0 +1,37 @@
+#pragma once
+
+#include <QAbstractButton>
+#include <QTimer>
+
+namespace olivia::ui {
+
+/// The round button that plays and pauses, with a ring turning around it while a song is on its
+/// way.
+class PlayButton : public QAbstractButton
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(PlayButton)
+
+public:
+    explicit PlayButton(QWidget* parent = nullptr);
+    ~PlayButton() override;
+
+    void setPlaying(bool playing);
+    void setBusy(bool busy);
+    [[nodiscard]] bool isPlaying() const { return m_playing; }
+    [[nodiscard]] bool isBusy() const { return m_busy; }
+
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    bool m_playing = false;
+    bool m_busy = false;
+    int m_angle = 0;
+    QTimer m_turning;
+};
+
+} // namespace olivia::ui

@@ -1,22 +1,45 @@
 # ui: the windows and their parts, on ktechpit-style.
 qt_add_library(olivia_ui STATIC
+    cover_colours.cpp
+    cover_colours.h
     dye.cpp
     dye.h
     look.cpp
     look.h
+    music.h
+    pages/search_page.cpp
+    pages/search_page.h
     parts/app_mark.cpp
     parts/app_mark.h
+    parts/cover.cpp
+    parts/cover.h
+    parts/play_button.cpp
+    parts/play_button.h
+    parts/seek_line.cpp
+    parts/seek_line.h
+    parts/song_row.cpp
+    parts/song_row.h
+    parts/time_text.cpp
+    parts/time_text.h
     shell/info_sheets.cpp
     shell/info_sheets.h
     shell/main_window.cpp
     shell/main_window.h
     shell/player_bar.cpp
     shell/player_bar.h
+    shell/queue_column.cpp
+    shell/queue_column.h
+    shell/search_box.cpp
+    shell/search_box.h
+    shell/suggestion_list.cpp
+    shell/suggestion_list.h
     shell/top_bar.cpp
     shell/top_bar.h
+    shell/volume_menu.cpp
+    shell/volume_menu.h
 )
 olivia_set_warnings(olivia_ui)
-target_link_libraries(olivia_ui PUBLIC olivia_core Qt6::Widgets ktechpit::style ktechpit_apps)
+target_link_libraries(olivia_ui PUBLIC olivia_services Qt6::Widgets ktechpit::style ktechpit_apps)
 
 # Lucide glyphs the module does not carry, under the module's own prefix so that every icon call
 # finds them by name.

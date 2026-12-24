@@ -1,5 +1,7 @@
 #include "app/debug_hooks.h"
 
+#include "services/catalogue/catalogue.h"
+#include "services/playback/playback.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
@@ -8,6 +10,7 @@
 
 #include <QApplication>
 #include <QFont>
+#include <QLineEdit>
 #include <QPixmap>
 #include <QStringList>
 #include <QTimer>
@@ -54,7 +57,8 @@ void applyDebugFont()
     }
 }
 
-void installDebugHooks(ui::MainWindow& window, ui::Look& look)
+void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playback& playback,
+                       services::Catalogue& catalogue)
 {
     const QStringList dye = qEnvironmentVariable("OLIVIA_DEBUG_DYE").split(u',');
     if (dye.size() == 3) {
@@ -73,9 +77,29 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look)
         tk::ui::setAnimationsOff(true);
         QTimer::singleShot(0, &window, [&window, sheet] { openSheet(window.info(), sheet); });
     }
+    if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_SEARCH"); !words.isEmpty()) {
+        window.search(words);
+    }
+    if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_PLAY"); !words.isEmpty()) {
+        catalogue.searchSongs(words).then(&window, [&playback](const services::SongPage& page) {
+            if (!page.songs.isEmpty()) {
+                playback.play(page.songs.first());
+            }
+        });
+    }
+    if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_TYPE"); !words.isEmpty()) {
+        QTimer::singleShot(0, &window, [&window, words] {
+            auto* field = window.findChild<QLineEdit*>(u"searchField"_s);
+            window.activateWindow();
+            field->setFocus();
+            field->insert(words);
+            Q_EMIT field->textEdited(field->text());
+        });
+    }
     if (const QString file = qEnvironmentVariable("OLIVIA_DEBUG_GRAB"); !file.isEmpty()) {
         tk::ui::setAnimationsOff(true);
-        QTimer::singleShot(kSettleMs, &window, [&window, file] { grab(window, file); });
+        const int settle = qEnvironmentVariableIntValue("OLIVIA_DEBUG_SETTLE");
+        QTimer::singleShot(settle > 0 ? settle : kSettleMs, &window, [&window, file] { grab(window, file); });
     }
 }
 

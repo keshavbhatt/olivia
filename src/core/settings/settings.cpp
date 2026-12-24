@@ -14,6 +14,7 @@ namespace {
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
+constexpr int kFullVolume = 100;
 
 struct ThemeName
 {
@@ -89,6 +90,40 @@ void Settings::setCoverColours(bool on)
     if (store(keys::kCoverColours, on)) {
         Q_EMIT coverColoursChanged();
     }
+}
+
+int Settings::volume() const
+{
+    bool number = false;
+    const int volume = m_store.value(keys::kVolume).toInt(&number);
+    return number ? std::clamp(volume, 0, kFullVolume) : kFullVolume;
+}
+
+void Settings::setVolume(int volume)
+{
+    m_store.setValue(keys::kVolume, std::clamp(volume, 0, kFullVolume));
+}
+
+QStringList Settings::pastSearches() const
+{
+    return m_store.value(keys::kPastSearches).toStringList().mid(0, kMostPastSearches);
+}
+
+void Settings::addPastSearch(const QString& words)
+{
+    const QString said = words.simplified();
+    if (said.isEmpty()) {
+        return;
+    }
+    QStringList searches = pastSearches();
+    searches.removeIf([&said](const QString& past) { return past.compare(said, Qt::CaseInsensitive) == 0; });
+    searches.prepend(said);
+    m_store.setValue(keys::kPastSearches, searches.mid(0, kMostPastSearches));
+}
+
+void Settings::clearPastSearches()
+{
+    m_store.remove(keys::kPastSearches);
 }
 
 QByteArray Settings::windowGeometry() const

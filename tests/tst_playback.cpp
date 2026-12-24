@@ -1,8 +1,8 @@
+#include "fake_catalogue.h"
 #include "fake_server.h"
 #include "fake_sounds.h"
 #include "services/playback/playback.h"
 
-#include <QPromise>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -31,40 +31,6 @@ QStringList ids(const QList<Song>& songs)
     return ids;
 }
 
-/// Answers when the test says so.
-class FakeCatalogue : public Catalogue
-{
-public:
-    QFuture<SongPage> searchSongs(const QString& /*words*/) override
-    {
-        return QtFuture::makeReadyValueFuture(SongPage{});
-    }
-    QFuture<Suggestions> suggest(const QString& /*typed*/) override
-    {
-        return QtFuture::makeReadyValueFuture(Suggestions{});
-    }
-    QFuture<SongPage> songsLike(const QString& songId) override { return ask(songId); }
-    QFuture<SongPage> more(const QString& next) override { return ask(next); }
-
-    void answer(qsizetype index, const SongPage& page)
-    {
-        waiting.at(static_cast<size_t>(index))->addResult(page);
-        waiting.at(static_cast<size_t>(index))->finish();
-    }
-
-    QStringList asked;
-    std::vector<std::unique_ptr<QPromise<SongPage>>> waiting;
-
-private:
-    QFuture<SongPage> ask(const QString& what)
-    {
-        asked.append(what);
-        waiting.push_back(std::make_unique<QPromise<SongPage>>());
-        waiting.back()->start();
-        return waiting.back()->future();
-    }
-};
-
 } // namespace
 
 class PlaybackTest : public QObject
@@ -91,6 +57,7 @@ private Q_SLOTS:
         m_prepared.clear();
         m_playback = std::make_unique<Playback>(*m_player, *m_catalogue,
                                                 [this](const QStringList& songs) { m_prepared = songs; });
+        m_playback->setSecondsShown(0);
     }
 
     void cleanup()
@@ -158,12 +125,32 @@ private Q_SLOTS:
     void aSongThatIsGoneGivesWay()
     {
         m_sounds->failing = {u"b"_s};
-        const QSignalSpy skipped(m_playback.get(), &Playback::skipped);
         m_playback->play({song(u"b"_s), song(u"c"_s)}, 0);
         QTRY_COMPARE(m_player->state(), Player::State::Playing);
         QCOMPARE(m_player->song().id, u"c"_s);
-        QCOMPARE(skipped.count(), 1);
-        QCOMPARE(skipped.first().first().value<Song>().id, u"b"_s);
+    }
+
+    void aSongThatIsGoneIsShownFirst()
+    {
+        m_playback->setSecondsShown(2);
+        m_sounds->failing = {u"b"_s};
+        m_playback->play({song(u"b"_s), song(u"c"_s)}, 0);
+        QCOMPARE(m_player->state(), Player::State::Failed);
+        QCOMPARE(m_playback->secondsToNext(), 2);
+        QTRY_COMPARE(m_playback->secondsToNext(), 1);
+        QTRY_COMPARE(m_player->song().id, u"c"_s);
+        QCOMPARE(m_playback->secondsToNext(), 0);
+    }
+
+    void otherPicksReplaceTheFirstOnes()
+    {
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"b"_s});
+        m_playback->pickAgain();
+        QVERIFY(m_playback->isPicking());
+        m_catalogue->answer(1, {.songs = {song(u"c"_s)}});
+        QTRY_COMPARE(ids(m_playback->queue().coming()), QStringList{u"c"_s});
     }
 
     void itDoesNotSkipForEver()
@@ -176,7 +163,7 @@ private Q_SLOTS:
         }
         m_playback->play(list, 0);
         QCOMPARE(m_player->state(), Player::State::Failed);
-        QCOMPARE(m_sounds->looked.size(), Playback::kMostSkips + 1);
+        QCOMPARE(m_sounds->looked.size(), Playback::kMostFailures);
     }
 
     void skipsToASongThatIsToCome()

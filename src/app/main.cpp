@@ -4,6 +4,12 @@
 #include "core/profile.h"
 #include "core/settings/settings.h"
 #include "core/single_instance.h"
+#include "services/catalogue/youtube_music.h"
+#include "services/covers/covers.h"
+#include "services/engine/engine.h"
+#include "services/engine/engine_release.h"
+#include "services/engine/sound_finder.h"
+#include "services/playback/playback.h"
 #include "ui/look.h"
 #include "ui/shell/main_window.h"
 
@@ -11,6 +17,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
 
 #include <cstdio>
 
@@ -80,11 +87,27 @@ int main(int argc, char* argv[])
     core::Settings settings;
     app::applyDebugFont();
     ui::Look look(app, settings);
-    ui::MainWindow window;
+
+    QNetworkAccessManager network;
+    services::Engine engine(network, core::paths::dataDir() + u"/engine"_s, services::engine_release::home());
+    services::SoundFinder sounds(engine, core::paths::cacheDir() + u"/engine"_s);
+    services::YouTubeMusic catalogue(network, services::desktopCountry());
+    services::Covers covers(core::paths::cacheDir() + u"/covers"_s);
+    services::Player player(sounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
+    services::Playback playback(player, catalogue,
+                                [&sounds](const QStringList& songs) { sounds.prepare(songs); });
+    ui::MainWindow window(
+        {.settings = settings, .catalogue = catalogue, .covers = covers, .playback = playback}, look);
+    const auto tellReady = [&window, &engine] {
+        window.setEngineReady(engine.state() == services::Engine::State::Ready);
+    };
+    QObject::connect(&engine, &services::Engine::changed, &window, tellReady);
+    engine.start();
+    tellReady();
     window.restoreGeometry(settings.windowGeometry());
     QObject::connect(&instance, &core::SingleInstance::commandReceived, &window,
                      [&window](const QJsonObject& /*command*/) { window.bringForward(); });
-    app::installDebugHooks(window, look);
+    app::installDebugHooks(window, look, playback, catalogue);
     window.show();
     const int code = QApplication::exec();
     settings.setWindowGeometry(window.saveGeometry());

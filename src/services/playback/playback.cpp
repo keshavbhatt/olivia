@@ -28,6 +28,8 @@ Playback::Playback(Player& player, Catalogue& catalogue, std::function<void(cons
     connect(&m_player, &Player::nextStarted, this, &Playback::onNextStarted);
     connect(&m_player, &Player::ended, this, &Playback::onEnded);
     connect(&m_player, &Player::stateChanged, this, &Playback::onState);
+    m_untilNext.setInterval(1s);
+    connect(&m_untilNext, &QTimer::timeout, this, &Playback::onSecond);
 }
 
 Playback::~Playback() = default;
@@ -35,7 +37,7 @@ Playback::~Playback() = default;
 void Playback::play(const Song& song)
 {
     m_queue.play(song);
-    m_skips = 0;
+    m_failures = 0;
     start();
 }
 
@@ -43,7 +45,7 @@ void Playback::play(const QList<Song>& list, qsizetype from)
 {
     if (from >= 0 && from < list.size()) {
         m_queue.play(list, from);
-        m_skips = 0;
+        m_failures = 0;
         start();
     }
 }
@@ -51,6 +53,7 @@ void Playback::play(const QList<Song>& list, qsizetype from)
 void Playback::start()
 {
     m_waiting = false;
+    stopCounting();
     m_player.play(*m_queue.current());
     refresh();
 }
@@ -89,7 +92,6 @@ void Playback::skipTo(Queue::Part part, qsizetype index)
 void Playback::next()
 {
     if (m_queue.next()) {
-        m_skips = 0;
         start();
     }
 }
@@ -145,21 +147,58 @@ void Playback::onEnded()
 
 void Playback::onState()
 {
+    if (m_player.state() == Player::State::Failed) {
+        onFailed();
+        return;
+    }
+    stopCounting();
     if (m_player.state() == Player::State::Playing) {
-        m_skips = 0;
+        m_failures = 0;
+    }
+}
+
+void Playback::onFailed()
+{
+    // What is wrong with one song leaves the next one; what is wrong with all of them does not.
+    const bool onlyThis =
+        m_player.error() == SoundError::Unavailable || m_player.error() == SoundError::Unknown;
+    ++m_failures;
+    if (!onlyThis || m_failures >= kMostFailures || m_queue.coming().isEmpty()) {
         return;
     }
-    // A song that is gone gives way to the next one; what would fail for every song does not.
-    if (m_player.state() != Player::State::Failed || m_player.error() != SoundError::Unavailable ||
-        m_skips >= kMostSkips || m_queue.coming().isEmpty()) {
+    m_secondsToNext = m_secondsShown;
+    if (m_secondsToNext == 0) {
+        next();
         return;
     }
-    const int skips = m_skips + 1;
-    const Song gone = m_player.song();
-    m_queue.next();
-    m_skips = skips;
-    start();
-    Q_EMIT skipped(gone);
+    m_untilNext.start();
+    Q_EMIT secondsToNextChanged();
+}
+
+void Playback::onSecond()
+{
+    if (m_secondsToNext > 1) {
+        --m_secondsToNext;
+        Q_EMIT secondsToNextChanged();
+    } else {
+        next();
+    }
+}
+
+void Playback::stopCounting()
+{
+    m_untilNext.stop();
+    if (std::exchange(m_secondsToNext, 0) != 0) {
+        Q_EMIT secondsToNextChanged();
+    }
+}
+
+void Playback::pickAgain()
+{
+    if (m_goesOn && m_queue.chosen()) {
+        m_pickedFrom.clear();
+        refresh();
+    }
 }
 
 void Playback::refresh()

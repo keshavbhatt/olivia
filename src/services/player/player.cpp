@@ -335,6 +335,8 @@ void Player::pause()
     m_mpv.setProperty("pause", true);
     if (m_state == State::Playing || m_state == State::Waiting) {
         setState(State::Paused);
+    } else if (m_state == State::Starting) {
+        Q_EMIT stateChanged();
     }
 }
 
@@ -344,17 +346,25 @@ void Player::resume()
     if (m_state == State::Paused) {
         m_mpv.setProperty("pause", false);
         setState(State::Playing);
-    } else if (m_state == State::Failed) {
+    } else if (m_state == State::Starting) {
+        m_mpv.setProperty("pause", false);
+        Q_EMIT stateChanged();
+    } else if (m_state == State::Failed || (m_state == State::Stopped && !m_song.id.isEmpty())) {
         m_attempt = Attempt::First;
+        m_position = 0ms;
         look();
     }
 }
 
+bool Player::isGoing() const
+{
+    return (m_state == State::Starting && !m_wantsPause) || m_state == State::Playing ||
+           m_state == State::Waiting;
+}
+
 void Player::toggle()
 {
-    const bool goesOn = (m_state == State::Starting && !m_wantsPause) || m_state == State::Playing ||
-                        m_state == State::Waiting;
-    if (goesOn) {
+    if (isGoing()) {
         pause();
     } else {
         resume();

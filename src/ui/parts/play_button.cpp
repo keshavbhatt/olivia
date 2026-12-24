@@ -1,0 +1,113 @@
+#include "ui/parts/play_button.h"
+
+#include "tk/ui/buttons.h"
+#include "tk/ui/icons.h"
+#include "tk/ui/style.h"
+
+#include <QKeySequence>
+#include <QPainter>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+namespace {
+
+constexpr int kDisc = 40;
+constexpr int kRing = 52;
+constexpr qreal kRingWidth = 2.5;
+constexpr int kTurnMs = 900;
+constexpr int kFrameMs = 33;
+constexpr int kStillAngle = 40;
+constexpr int kCircle = 360;
+/// QPainter counts sixteenths of a degree.
+constexpr int kSixteenths = 16;
+
+} // namespace
+
+PlayButton::PlayButton(QWidget* parent)
+    : QAbstractButton(parent)
+{
+    setFocusPolicy(Qt::TabFocus);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    setAttribute(Qt::WA_Hover);
+    m_turning.setInterval(kFrameMs);
+    connect(&m_turning, &QTimer::timeout, this, [this] {
+        m_angle = (m_angle + (kCircle * kFrameMs / kTurnMs)) % kCircle;
+        update();
+    });
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+    m_playing = true;
+    setPlaying(false);
+}
+
+PlayButton::~PlayButton() = default;
+
+QSize PlayButton::sizeHint() const
+{
+    return {tk::ui::scaled(kRing), tk::ui::scaled(kDisc)};
+}
+
+void PlayButton::setPlaying(bool playing)
+{
+    if (playing == m_playing) {
+        return;
+    }
+    m_playing = playing;
+    const QString name = playing ? tr("Pause") : tr("Play");
+    setAccessibleName(name);
+    setToolTip(tk::ui::tipWithKey(name, Qt::Key_Space));
+    update();
+}
+
+void PlayButton::setBusy(bool busy)
+{
+    if (busy == m_busy) {
+        return;
+    }
+    m_busy = busy;
+    m_angle = kStillAngle;
+    if (busy && tk::ui::duration(kTurnMs) > 0) {
+        m_turning.start();
+    } else {
+        m_turning.stop();
+    }
+    update();
+}
+
+void PlayButton::paintEvent(QPaintEvent* /*event*/)
+{
+    using namespace tk::ui;
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QPointF middle = QRectF(rect()).center();
+    qreal disc = scaled(kDisc);
+    if (m_busy) {
+        // The ring fits inside the button's height, so the disc steps back a little.
+        const qreal line = kRingWidth * textScale();
+        const QRectF ring = QRectF(rect()).adjusted(line / 2, line / 2, -line / 2, -line / 2);
+        const qreal side = ring.height();
+        const QRectF circle(middle.x() - (side / 2), middle.y() - (side / 2), side, side);
+        QColor track = t.accent;
+        track.setAlphaF(0.25F);
+        p.setPen(QPen(track, line));
+        p.drawEllipse(circle);
+        p.setPen(QPen(t.accent, line, Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(circle, -m_angle * kSixteenths, (kCircle / 4) * kSixteenths);
+        disc = side - (line * 4);
+    }
+    QColor fill = t.text;
+    if (isDown() || underMouse()) {
+        fill = mix(t.text, t.bg, isDown() ? 0.24 : 0.12);
+    }
+    p.setPen(Qt::NoPen);
+    p.setBrush(isEnabled() ? fill : t.faint);
+    p.drawEllipse(middle, disc / 2, disc / 2);
+    const int side = size::iconNav();
+    p.drawPixmap(
+        middle - QPointF(side / 2.0, side / 2.0),
+        icons::pixmap(m_playing ? u"pause-solid"_s : u"play-solid"_s, t.bg, side, devicePixelRatioF()));
+}
+
+} // namespace olivia::ui

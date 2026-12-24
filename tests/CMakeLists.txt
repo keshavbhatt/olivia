@@ -43,6 +43,7 @@ set_tests_properties(tst_live PROPERTIES TIMEOUT 120)
 olivia_add_test(tst_dye olivia_ui)
 target_compile_definitions(tst_dye PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 olivia_add_test(tst_smoke olivia_ui ktechpit::style_testing)
+olivia_add_test(tst_listening olivia_ui ktechpit::style_testing)
 
 olivia_add_test(tst_changelog Qt6::Core)
 target_compile_definitions(tst_changelog PRIVATE
