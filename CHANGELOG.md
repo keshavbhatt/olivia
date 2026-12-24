@@ -11,7 +11,7 @@ Olivia, written anew for music.
 ### Added
 
 - **A window in the colours of the music**: every part of it takes its colours from the cover of
-  what plays, in dark, light and black.
+  what plays, in dark, light and black. One record's colours flow into the next.
 - **One song is enough**: play a song and songs like it follow by themselves. They stand in the
   queue before they play, so you can skip to one, take one out or ask for others.
 - **How Olivia picks** is yours to choose: songs you know, songs that are new to you, or a mix. Without
