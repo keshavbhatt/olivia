@@ -1,0 +1,88 @@
+#include "core/profile.h"
+#include "core/settings/settings.h"
+#include "core/single_instance.h"
+
+#include <QJsonObject>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace olivia::core;
+
+class CoreTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void settingsStartWithTheirDefaults()
+    {
+        const Settings settings(m_dir.filePath(u"none.conf"_s));
+        QCOMPARE(settings.theme(), Settings::Theme::Dark);
+        QCOMPARE(settings.textSize(), 1.0);
+        QVERIFY(settings.coverColours());
+        QVERIFY(settings.windowGeometry().isEmpty());
+    }
+
+    void settingsAreKept()
+    {
+        const QString file = m_dir.filePath(u"kept.conf"_s);
+        {
+            Settings settings(file);
+            const QSignalSpy changed(&settings, &Settings::themeChanged);
+            settings.setTheme(Settings::Theme::Black);
+            settings.setTheme(Settings::Theme::Black);
+            QCOMPARE(changed.count(), 1);
+            settings.setTextSize(1.25);
+            settings.setCoverColours(false);
+        }
+        const Settings again(file);
+        QCOMPARE(again.theme(), Settings::Theme::Black);
+        QCOMPARE(again.textSize(), 1.25);
+        QVERIFY(!again.coverColours());
+    }
+
+    void aValueThatMakesNoSenseReadsAsTheDefault()
+    {
+        const QString file = m_dir.filePath(u"odd.conf"_s);
+        {
+            QSettings raw(file, QSettings::IniFormat);
+            raw.setValue(u"appearance/theme"_s, u"plaid"_s);
+            raw.setValue(u"appearance/textSize"_s, u"huge"_s);
+        }
+        Settings settings(file);
+        QCOMPARE(settings.theme(), Settings::Theme::Dark);
+        QCOMPARE(settings.textSize(), 1.0);
+        settings.setTextSize(9);
+        QCOMPARE(settings.textSize(), 1.5);
+    }
+
+    void profilesKeepApart()
+    {
+        QVERIFY(isValidProfileName(u"scratch"_s));
+        QVERIFY(!isValidProfileName(u"../x"_s));
+        QVERIFY(!isValidProfileName(QString()));
+        QCOMPARE(applicationNameFor(u"olivia"_s, {}), u"olivia"_s);
+        QCOMPARE(applicationNameFor(u"olivia"_s, u"scratch"_s), u"olivia-scratch"_s);
+    }
+
+    void aSecondStartSpeaksToTheFirst()
+    {
+        const QString key = m_dir.filePath(u"instance"_s);
+        const SingleInstance first(key);
+        QVERIFY(first.isPrimary());
+        QSignalSpy received(&first, &SingleInstance::commandReceived);
+        const SingleInstance second(key);
+        QVERIFY(second.isSecondary());
+        QVERIFY(second.sendToPrimary({{u"command"_s, u"activate"_s}}));
+        QTRY_COMPARE(received.count(), 1);
+        QCOMPARE(received.first().first().toJsonObject().value(u"command"_s).toString(), u"activate"_s);
+    }
+
+private:
+    QTemporaryDir m_dir;
+};
+
+QTEST_GUILESS_MAIN(CoreTest)
+#include "tst_core.moc"

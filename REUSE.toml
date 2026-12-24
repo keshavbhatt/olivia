@@ -1,0 +1,22 @@
+version = 1
+SPDX-PackageName = "Olivia"
+SPDX-PackageSupplier = "Keshav Bhatt <connect@ktechpit.com>"
+SPDX-PackageDownloadLocation = "https://github.com/keshavbhatt/olivia"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["libs/ktechpit-style/**", "libs/ktechpit-apps/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["src/ui/resources/glyphs/**", "libs/ktechpit-style/resources/icons/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Lucide Contributors"
+SPDX-License-Identifier = "ISC"

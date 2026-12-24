@@ -1,0 +1,41 @@
+find_package(Qt6 ${OLIVIA_QT_MIN_VERSION} REQUIRED COMPONENTS Test)
+
+# Every test runs headless and in one region, with the app's own logging quiet; a dev build
+# against the snap SDK runs it on the kf6-core24 runtime snap's libraries.
+set(OLIVIA_TEST_ENV
+    "LC_ALL=en_IN"
+    "QT_QPA_PLATFORM=offscreen"
+    "QT_LOGGING_RULES=olivia.*.debug=false"
+    "QT_FORCE_STDERR_LOGGING=1"
+)
+if(OLIVIA_SNAP_RUNTIME)
+    list(APPEND OLIVIA_TEST_ENV
+        "LD_LIBRARY_PATH=${OLIVIA_SNAP_RUNTIME_LIB_PATH}"
+        "QT_PLUGIN_PATH=${OLIVIA_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/qt6/plugins")
+endif()
+
+# olivia_add_test(<name> <library>...): tests/<name>.cpp linked to the given libraries.
+function(olivia_add_test name)
+    qt_add_executable(${name} ${name}.cpp)
+    olivia_set_warnings(${name})
+    # Qt Test's slots and macros trip the readability checks; the tests are held to the warnings.
+    set_target_properties(${name} PROPERTIES CXX_CLANG_TIDY "")
+    target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${OLIVIA_TEST_ENV}" TIMEOUT 60)
+endfunction()
+
+olivia_add_test(tst_core olivia_core)
+olivia_add_test(tst_dye olivia_ui)
+target_compile_definitions(tst_dye PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+olivia_add_test(tst_smoke olivia_ui ktechpit::style_testing)
+
+# The design system's guards over the window's code: spacing and margins from tokens, and no
+# colour or size of its own.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME ui_lint COMMAND Python3::Interpreter
+        "${PROJECT_SOURCE_DIR}/libs/ktechpit-style/scripts/ui_lint.py" "${PROJECT_SOURCE_DIR}/src/ui")
+    add_test(NAME ui_literals COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui_literals.py" "${PROJECT_SOURCE_DIR}/src/ui")
+endif()

@@ -1,0 +1,104 @@
+#include "core/settings/settings.h"
+
+#include "core/app_paths.h"
+#include "core/settings/settings_keys.h"
+
+#include <algorithm>
+#include <array>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::core {
+
+namespace {
+
+constexpr double kLeastTextSize = 1.0;
+constexpr double kMostTextSize = 1.5;
+
+struct ThemeName
+{
+    Settings::Theme theme;
+    QStringView name;
+};
+
+constexpr std::array kThemes{
+    ThemeName{.theme = Settings::Theme::Dark, .name = u"dark"},
+    ThemeName{.theme = Settings::Theme::Light, .name = u"light"},
+    ThemeName{.theme = Settings::Theme::Black, .name = u"black"},
+    ThemeName{.theme = Settings::Theme::System, .name = u"system"},
+};
+
+} // namespace
+
+Settings::Settings(QObject* parent)
+    : Settings(paths::settingsFile(), parent)
+{}
+
+Settings::Settings(const QString& file, QObject* parent)
+    : QObject(parent)
+    , m_store(file, QSettings::IniFormat)
+{}
+
+Settings::~Settings() = default;
+
+bool Settings::store(QStringView key, const QVariant& value)
+{
+    if (m_store.value(key) == value) {
+        return false;
+    }
+    m_store.setValue(key, value);
+    return true;
+}
+
+Settings::Theme Settings::theme() const
+{
+    const QString name = m_store.value(keys::kTheme).toString();
+    const auto* const found = std::ranges::find(kThemes, name, &ThemeName::name);
+    return found == kThemes.end() ? Theme::Dark : found->theme;
+}
+
+void Settings::setTheme(Theme theme)
+{
+    const auto* const found = std::ranges::find(kThemes, theme, &ThemeName::theme);
+    if (found != kThemes.end() && store(keys::kTheme, found->name.toString())) {
+        Q_EMIT themeChanged();
+    }
+}
+
+double Settings::textSize() const
+{
+    bool number = false;
+    const double size = m_store.value(keys::kTextSize).toDouble(&number);
+    return number ? std::clamp(size, kLeastTextSize, kMostTextSize) : kLeastTextSize;
+}
+
+void Settings::setTextSize(double size)
+{
+    if (store(keys::kTextSize, std::clamp(size, kLeastTextSize, kMostTextSize))) {
+        Q_EMIT textSizeChanged();
+    }
+}
+
+bool Settings::coverColours() const
+{
+    return m_store.value(keys::kCoverColours, true).toBool();
+}
+
+void Settings::setCoverColours(bool on)
+{
+    if (store(keys::kCoverColours, on)) {
+        Q_EMIT coverColoursChanged();
+    }
+}
+
+QByteArray Settings::windowGeometry() const
+{
+    return m_store.value(keys::kWindowGeometry).toByteArray();
+}
+
+void Settings::setWindowGeometry(const QByteArray& geometry)
+{
+    m_store.setValue(keys::kWindowGeometry, geometry);
+}
+
+} // namespace olivia::core

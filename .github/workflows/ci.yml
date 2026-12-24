@@ -1,0 +1,52 @@
+# Builds Olivia and runs its tests for every push and pull request, as a development machine
+# builds it: against the Qt SDK and runtime snaps, with warnings as errors.
+name: CI
+
+on:
+  push:
+    branches: [master, main, v2-rewrite]
+    paths-ignore: ['README.md']
+  pull_request:
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Snaps (Qt SDK and runtime, cmake)
+        run: |
+          sudo snap install kde-qt6-core24-sdk kf6-core24
+          sudo snap install cmake --classic
+      - name: Build tools and the keyboard library Qt asks for
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libxkbcommon-dev
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ github.job }}
+          max-size: 500M
+      - name: Build and test
+        env:
+          OLIVIA_CMAKE_ARGS: -DOLIVIA_WERROR=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: scripts/dev-build.sh --tests
+
+  lint:
+    name: Scripts and licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shell scripts
+        run: shellcheck -x scripts/*.sh
+      - uses: fsfe/reuse-action@v5

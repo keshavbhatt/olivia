@@ -1,0 +1,56 @@
+#pragma once
+
+#include <QByteArray>
+#include <QObject>
+#include <QSettings>
+#include <QString>
+
+namespace olivia::core {
+
+/// What the user chose, typed: the one place that reads and writes the settings file. A value
+/// that is missing or makes no sense reads as its default.
+class Settings : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Settings)
+
+public:
+    enum class Theme
+    {
+        System,
+        Light,
+        Dark,
+        Black, ///< dark, with a black page for OLED screens
+    };
+
+    explicit Settings(QObject* parent = nullptr);
+    /// The settings in `file`, for tests.
+    explicit Settings(const QString& file, QObject* parent = nullptr);
+    ~Settings() override;
+
+    [[nodiscard]] QString fileName() const { return m_store.fileName(); }
+
+    /// Dark by default.
+    [[nodiscard]] Theme theme() const;
+    void setTheme(Theme theme);
+    /// The size of text and controls, 1.0 to 1.5.
+    [[nodiscard]] double textSize() const;
+    void setTextSize(double size);
+    /// Whether the window takes its colours from the cover.
+    [[nodiscard]] bool coverColours() const;
+    void setCoverColours(bool on);
+    [[nodiscard]] QByteArray windowGeometry() const;
+    void setWindowGeometry(const QByteArray& geometry);
+
+Q_SIGNALS:
+    void themeChanged();
+    void textSizeChanged();
+    void coverColoursChanged();
+
+private:
+    [[nodiscard]] bool store(QStringView key, const QVariant& value);
+
+    QSettings m_store;
+};
+
+} // namespace olivia::core
