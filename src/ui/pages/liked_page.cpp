@@ -1,8 +1,10 @@
 #include "ui/pages/liked_page.h"
 
+#include "core/settings/settings.h"
 #include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/parts/offline_parts.h"
@@ -12,14 +14,38 @@
 #include "ui/parts/time_text.h"
 
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStackedLayout>
+#include <QToolButton>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
+
+namespace {
+
+QList<core::Song> inOrder(QList<core::Song> songs, core::Settings::LikedOrder order)
+{
+    if (order == core::Settings::LikedOrder::Latest) {
+        return songs;
+    }
+    const auto before = [](const QString& one, const QString& other) {
+        return one.localeAwareCompare(other);
+    };
+    std::ranges::stable_sort(songs, [before, order](const core::Song& one, const core::Song& other) {
+        const int artist =
+            order == core::Settings::LikedOrder::Artist ? before(one.artistNames(), other.artistNames()) : 0;
+        return artist != 0 ? artist < 0 : before(one.title, other.title) < 0;
+    });
+    return songs;
+}
+
+} // namespace
 
 LikedPage::LikedPage(const Music& music, QWidget* parent)
     : QWidget(parent)
@@ -28,6 +54,7 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     , m_play(tk::ui::button(tr("Play"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"play-solid"_s))
     , m_shuffle(tk::ui::button(tr("Shuffle"), tk::ui::Kind::Default, tk::ui::Size::Default, u"shuffle"_s))
     , m_keep(new KeepOffline(music, tr("your liked songs"), this))
+    , m_sort(tk::ui::iconButton(u"ellipsis"_s, tr("Sort")))
     , m_list(new SongList(music))
     , m_body(new QStackedLayout)
 {
@@ -37,6 +64,11 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     m_head->addAction(m_play);
     m_head->addAction(m_shuffle);
     m_head->addAction(m_keep->button());
+    m_sort->setObjectName(u"sortLiked"_s);
+    m_head->addAction(m_sort);
+    m_list->setFindShown(true);
+    connect(m_sort, &QToolButton::clicked, this, &LikedPage::openSort);
+    connect(&music.settings, &core::Settings::likedOrderChanged, this, &LikedPage::refresh);
     connect(m_play, &QPushButton::clicked, this, &LikedPage::onPlay);
     connect(m_shuffle, &QPushButton::clicked, this, [this] { shuffleAll(m_music, all(), this); });
     connect(m_list, &SongList::songClicked, this,
@@ -107,14 +139,35 @@ void LikedPage::showEvent(QShowEvent* event)
 void LikedPage::refresh()
 {
     m_stale = false;
-    m_list->setSongs(m_music.library.liked());
+    m_list->setSongs(inOrder(m_music.library.liked(), m_music.settings.likedOrder()));
     const qsizetype count = m_list->songs().size();
     m_head->setSubtitle(count > 0 ? songsInWords(m_list->songs()) : QString());
     m_keep->setSongs(m_list->songs(), tr("your liked songs"));
     m_play->setVisible(count > 0);
     m_shuffle->setVisible(count > 1);
+    m_sort->setVisible(count > 1);
     m_body->setCurrentIndex(count > 0 ? 1 : 0);
     showPlaying();
+}
+
+void LikedPage::openSort()
+{
+    using Order = core::Settings::LikedOrder;
+    auto* menu = new QMenu(this);
+    menu->setObjectName(u"sortMenu"_s);
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    tk::ui::addMenuHeading(menu, tr("Sort by"));
+    const auto add = [this, menu](const QString& name, Order order) {
+        QAction* item = menu->addAction(name);
+        item->setCheckable(true);
+        item->setChecked(m_music.settings.likedOrder() == order);
+        connect(item, &QAction::triggered, &m_music.settings,
+                [this, order] { m_music.settings.setLikedOrder(order); });
+    };
+    add(tr("Latest first"), Order::Latest);
+    add(tr("Title"), Order::Title);
+    add(tr("Artist"), Order::Artist);
+    tk::ui::popUnder(menu, m_sort);
 }
 
 void LikedPage::showPlaying()

@@ -23,6 +23,7 @@
 #include "ui/pages/home_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/parts/card_grid.h"
+#include "ui/parts/grip.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_button.h"
@@ -308,6 +309,96 @@ private Q_SLOTS:
         QTest::keyClick(field(), Qt::Key_Return);
         QCOMPARE(m_catalogue->searched, QStringList{u"lantern season"_s});
         QCOMPARE(m_settings->pastSearches(), QStringList{u"lantern season"_s});
+    }
+
+    void ownSongsAreSuggestedAndPlayAtOnce()
+    {
+        m_library->setLiked(song(u"b"_s, u"Paper Lanterns"_s), true);
+        QTest::keyClick(m_window.get(), Qt::Key_K, Qt::ControlModifier);
+        QTest::keyClicks(field(), u"paper"_s);
+        const auto own = [this] {
+            const auto* rows = list()->findChild<QListWidget*>();
+            const auto found = rows->findItems(u"Paper Lanterns, Mira Vale"_s, Qt::MatchExactly);
+            return found.isEmpty() ? QPoint() : rows->visualItemRect(found.first()).center();
+        };
+        QTRY_VERIFY(!own().isNull());
+        QTest::mouseClick(list()->findChild<QListWidget*>()->viewport(), Qt::LeftButton, {}, own());
+        QTRY_COMPARE(m_player->song().id, u"b"_s);
+        QVERIFY(!list()->isVisible());
+    }
+
+    void wordsThatFindNothingLeadToOthers()
+    {
+        m_catalogue->found = {};
+        m_catalogue->suggested.words = {u"lantern season"_s};
+        m_window->search(u"lnatern sesson"_s);
+        QTRY_VERIFY(m_window->findChild<QPushButton*>(u"searchInstead"_s) != nullptr);
+        noFaults();
+        m_window->findChild<QPushButton*>(u"searchInstead"_s)->click();
+        QCOMPARE(m_catalogue->searched.last(), u"lantern season"_s);
+        QCOMPARE(field()->text(), u"lantern season"_s);
+    }
+
+    void aSongThatIsGoneIsSwappedForAnother()
+    {
+        const core::Song gone = song(u"x"_s, u"Lantern Season"_s);
+        m_library->setLiked(gone, true);
+        const qint64 list = m_library->playlists().add({.name = u"Mine"_s}, {gone});
+        m_window->openPlace(ui::MainWindow::Liked);
+        QTRY_COMPARE(rows().size(), 1);
+        QVERIFY(m_window->findChild<QPushButton*>(u"findAnother"_s) == nullptr);
+        m_library->setGone(u"x"_s, true);
+        QTRY_VERIFY(m_window->findChild<QPushButton*>(u"findAnother"_s) != nullptr);
+        noFaults();
+        m_window->findChild<QPushButton*>(u"findAnother"_s)->click();
+        QTRY_VERIFY(m_library->isLiked(u"a"_s));
+        QVERIFY(!m_library->isLiked(u"x"_s));
+        QCOMPARE(m_library->playlists().songs(list).first().id, u"a"_s);
+        QTRY_COMPARE(rows().size(), 1);
+        QCOMPARE(rows().first()->song().id, u"a"_s);
+    }
+
+    void likedSongsAreSortedAsChosen()
+    {
+        m_library->setLiked(song(u"a"_s, u"Zephyr"_s), true);
+        m_library->setLiked(song(u"b"_s, u"Amber"_s), true);
+        m_library->setLiked(song(u"c"_s, u"Mist"_s), true);
+        m_window->openPlace(ui::MainWindow::Liked);
+        QTRY_COMPARE(rows().size(), 3);
+        QCOMPARE(rows().first()->song().id, u"c"_s);
+        m_settings->setLikedOrder(core::Settings::LikedOrder::Title);
+        QTRY_COMPARE(rows().first()->song().id, u"b"_s);
+        noFaults();
+    }
+
+    void queuedSongsAreMovedByTheirGrips()
+    {
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        for (const QString& id : {u"b"_s, u"c"_s, u"d"_s}) {
+            m_playback->playLast(song(id, id));
+        }
+        const auto queued = [this] {
+            QStringList ids;
+            const auto songs = m_playback->queue().part(core::Queue::Part::Queued);
+            for (const core::Song& one : songs) {
+                ids.append(one.id);
+            }
+            return ids.join(QString());
+        };
+        const auto grips = [this] { return queue()->findChildren<ui::Grip*>(); };
+        QTRY_VERIFY(grips().size() == 3 && grips().first()->isVisible());
+        noFaults();
+        QTest::keyClick(grips().first(), Qt::Key_Down);
+        QCOMPARE(queued(), u"cbd"_s);
+        QTRY_VERIFY(queue()->findChild<QWidget*>(u"queuedSongs"_s)->isVisible());
+
+        QTest::qWait(50);
+        auto* list = queue()->findChildren<QWidget*>(u"queuedSongs"_s).last();
+        const QList<ui::Grip*> held = list->findChildren<ui::Grip*>();
+        QTest::mousePress(held.last(), Qt::LeftButton);
+        QTest::mouseMove(list, QPoint(list->width() / 2, 4));
+        QTest::mouseRelease(list, Qt::LeftButton, {}, QPoint(list->width() / 2, 4));
+        QCOMPARE(queued(), u"dcb"_s);
     }
 
     void backLeavesTheResults()

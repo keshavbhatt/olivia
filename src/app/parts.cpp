@@ -152,11 +152,26 @@ void Parts::joinSound()
         m_lyrics.look(song);
     });
     m_allSounds.setHeard(&m_heard);
+    connect(&m_player, &services::Player::stateChanged, this, &Parts::noteGone);
     m_player.setLoudness(
         {.known = [this](const QString& song) { return m_loudness.of(song); },
          .learned = [this](const QString& song, double lufs) { m_loudness.keep(song, lufs); }});
     m_player.setCopies({.placeFor = [this](const QString& song) { return m_heard.placeFor(song); },
                         .done = [this](const QString& place, bool whole) { m_heard.take(place, whole); }});
+}
+
+void Parts::noteGone()
+{
+    const core::Song& song = m_player.song();
+    if (!core::isOnline(song.id)) {
+        return;
+    }
+    if (m_player.state() == services::Player::State::Playing) {
+        m_library.setGone(song.id, false);
+    } else if (m_player.state() == services::Player::State::Failed &&
+               m_player.error() == services::SoundError::Unavailable) {
+        m_library.setGone(song.id, true);
+    }
 }
 
 void Parts::joinConnection()

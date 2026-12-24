@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/music/song.h"
+
 #include <QFrame>
 #include <QStringList>
 
@@ -17,7 +19,7 @@ public:
     explicit SuggestionList(QWidget* window);
     ~SuggestionList() override;
 
-    void fill(const QStringList& past, const QStringList& suggested);
+    void fill(const QStringList& past, const QStringList& suggested, const QList<core::Song>& own = {});
     [[nodiscard]] bool isEmpty() const;
     /// Moves the mark to the next or the previous line that can be chosen.
     void step(int by);
@@ -30,6 +32,7 @@ public:
 
 Q_SIGNALS:
     void chosen(const QString& words);
+    void songChosen(const olivia::core::Song& song);
     void clearPastRequested();
 
 protected:

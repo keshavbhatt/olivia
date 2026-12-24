@@ -51,6 +51,12 @@ public:
     [[nodiscard]] qsizetype likedCount() const;
 
     /// Albums, artists and playlists of the catalogue, by their page.
+    /// The catalogue has it no more, or not here.
+    void setGone(const QString& songId, bool gone);
+    [[nodiscard]] bool isGone(const QString& songId) const { return m_gone.contains(songId); }
+    /// Puts `other` in its place among the liked songs and in every playlist.
+    void swapSong(const core::Song& song, const core::Song& other);
+
     void setLiked(const core::Card& card, bool liked);
     [[nodiscard]] bool isPageLiked(const QString& pageId) const { return m_likedPages.contains(pageId); }
     [[nodiscard]] QList<core::Card> likedPages(core::Kind kind) const;
@@ -120,6 +126,7 @@ public:
 
 Q_SIGNALS:
     void likedChanged(const QString& songId, bool liked);
+    void goneChanged(const QString& songId);
     void likedPageChanged(const QString& pageId, bool liked);
     void played();
     /// What may be learned from is another now.
@@ -135,6 +142,7 @@ private:
     Store m_store;
     Playlists m_playlists;
     QSet<QString> m_liked;
+    QSet<QString> m_gone;
     QSet<QString> m_notForMe;
     QSet<QString> m_likedPages;
     /// By their names, as songs do not always say an artist's page.

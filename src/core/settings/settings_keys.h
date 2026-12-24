@@ -9,6 +9,7 @@ inline constexpr QStringView kTheme = u"appearance/theme";
 inline constexpr QStringView kTextSize = u"appearance/textSize";
 inline constexpr QStringView kCoverColours = u"appearance/coverColours";
 inline constexpr QStringView kVolume = u"player/volume";
+inline constexpr QStringView kLikedOrder = u"library/likedOrder";
 inline constexpr QStringView kVisualizer = u"player/visualizer";
 inline constexpr QStringView kLyrics = u"player/lyrics";
 inline constexpr QStringView kEqualizer = u"player/equalizer";

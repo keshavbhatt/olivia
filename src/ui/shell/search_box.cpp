@@ -1,7 +1,12 @@
 #include "ui/shell/search_box.h"
 
+#include "core/music/song_search.h"
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
+#include "services/files/own_files.h"
+#include "services/library/library.h"
+#include "services/offline/offline_songs.h"
+#include "services/playback/playback.h"
 #include "tk/ui/fields.h"
 #include "tk/ui/style.h"
 #include "ui/shell/suggestion_list.h"
@@ -10,6 +15,8 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QShortcut>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -22,6 +29,7 @@ constexpr int kLeastWidth = 160;
 constexpr int kTypingMs = 180;
 constexpr int kMostPast = 3;
 constexpr int kMostSuggested = 7;
+constexpr qsizetype kMostOwn = 3;
 
 } // namespace
 
@@ -47,6 +55,10 @@ SearchBox::SearchBox(const Music& music, QWidget* parent)
 
     m_list->hide();
     connect(m_list, &SuggestionList::chosen, this, &SearchBox::search);
+    connect(m_list, &SuggestionList::songChosen, this, [this](const core::Song& song) {
+        hideList();
+        m_music.playback.play(song);
+    });
     connect(m_list, &SuggestionList::clearPastRequested, this, [this] {
         m_music.settings.clearPastSearches();
         showList();
@@ -62,6 +74,7 @@ SearchBox::SearchBox(const Music& music, QWidget* parent)
     connect(m_field, &QLineEdit::textChanged, this, [this](const QString& words) {
         if (words.isEmpty()) {
             m_suggested.clear();
+            m_own.clear();
         }
     });
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, [this] {
@@ -156,12 +169,31 @@ void SearchBox::ask()
     if (typed.isEmpty()) {
         return;
     }
+    m_own = ownWith(typed);
+    showList();
     m_music.catalogue.suggest(typed).then(this, [this, typed](const services::Suggestions& answer) {
         if (typed == m_askedFor) {
             m_suggested = answer.words.mid(0, kMostSuggested);
             showList();
         }
     });
+}
+
+QList<core::Song> SearchBox::ownWith(const QString& words) const
+{
+    QList<core::Song> found;
+    const QList<QList<core::Song>> places{m_music.library.liked(), m_music.offline.songs(),
+                                          m_music.files.songs()};
+    for (const QList<core::Song>& songs : places) {
+        const QList<core::Song> here = core::songsWith(songs, words);
+        for (const core::Song& song : here) {
+            if (found.size() < kMostOwn &&
+                std::ranges::find(found, song.id, &core::Song::id) == found.end()) {
+                found.append(song);
+            }
+        }
+    }
+    return found;
 }
 
 void SearchBox::showList()
@@ -178,7 +210,7 @@ void SearchBox::showList()
     past = past.mid(0, typed.isEmpty() ? kMostSuggested : kMostPast);
     QStringList suggested = m_suggested;
     suggested.removeIf([&past](const QString& words) { return past.contains(words, Qt::CaseInsensitive); });
-    m_list->fill(past, suggested);
+    m_list->fill(past, suggested, typed.isEmpty() ? QList<core::Song>() : m_own);
     m_list->placeUnder(m_field);
     m_list->setVisible(!m_list->isEmpty());
     m_list->raise();

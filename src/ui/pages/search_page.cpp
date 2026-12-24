@@ -27,6 +27,8 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
@@ -39,6 +41,7 @@ namespace {
 constexpr int kBestCover = 132;
 /// Of the songs, beside everything else that was found.
 constexpr qsizetype kFirstSongs = 4;
+constexpr qsizetype kFirstFiles = 3;
 
 Kind kindOf(int tab)
 {
@@ -193,8 +196,14 @@ void SearchPage::onAll(const services::SongPage& songs, const services::PageAnsw
 {
     if (songs.songs.isEmpty() && mixed.page.shelves.isEmpty()) {
         const CatalogueError error = songs.error != CatalogueError::None ? songs.error : mixed.error;
-        showBody(error != CatalogueError::None ? failed(error) : nothing());
-        return;
+        if (error != CatalogueError::None) {
+            showBody(failed(error));
+            return;
+        }
+        if (m_music.files.find(m_words).isEmpty()) {
+            showBody(nothing());
+            return;
+        }
     }
     auto* page = new QWidget;
     auto* column = pageColumn(page);
@@ -222,6 +231,7 @@ void SearchPage::onAll(const services::SongPage& songs, const services::PageAnsw
         part->addWidget(songList(songs.songs.first(qMin(kFirstSongs, songs.songs.size()))));
         column->addLayout(part);
     }
+    addFiles(column);
     for (const core::Shelf& shelf : mixed.page.shelves) {
         addInLine(column, new CardShelf(m_music, shelf));
     }
@@ -310,10 +320,43 @@ QWidget* SearchPage::waiting() const
     return page;
 }
 
-QWidget* SearchPage::nothing() const
+QWidget* SearchPage::nothing()
 {
-    return scrolled(new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(m_words),
-                                           tr("Check the spelling, or try fewer words.")));
+    auto* none = new tk::ui::EmptyState(u"search"_s, tr("Nothing found for \u201c%1\u201d").arg(m_words),
+                                        tr("Check the spelling, or try fewer words."));
+    if (m_music.connection.isOffline()) {
+        return scrolled(none);
+    }
+    m_music.catalogue.suggest(m_words).then(none, [this, none](const services::Suggestions& answer) {
+        const auto other = std::ranges::find_if(answer.words, [this](const QString& words) {
+            return words.compare(m_words, Qt::CaseInsensitive) != 0;
+        });
+        if (other == answer.words.end()) {
+            return;
+        }
+        QPushButton* instead = tk::ui::button(tr("Search for %1").arg(tk::ui::buttonText(*other)),
+                                              tk::ui::Kind::Default, tk::ui::Size::Default, u"search"_s);
+        instead->setObjectName(u"searchInstead"_s);
+        connect(instead, &QPushButton::clicked, this, [this, words = *other] { Q_EMIT otherAsked(words); });
+        none->addAction(instead);
+    });
+    return scrolled(none);
+}
+
+void SearchPage::addFiles(QVBoxLayout* column)
+{
+    const QList<core::Song> songs = m_music.files.find(m_words);
+    if (songs.isEmpty()) {
+        return;
+    }
+    auto* part = new QVBoxLayout;
+    part->setSpacing(tk::ui::gap::items());
+    auto* head = new ShelfHead(tr("Your files"));
+    head->setAllShown(songs.size() > kFirstFiles);
+    connect(head, &ShelfHead::allClicked, this, [this] { m_tabs->setCurrent(Files); });
+    addInLine(part, head);
+    part->addWidget(songList(songs.first(qMin(kFirstFiles, songs.size()))));
+    column->addLayout(part);
 }
 
 QWidget* SearchPage::failed(CatalogueError error)

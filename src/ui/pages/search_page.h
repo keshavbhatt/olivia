@@ -40,6 +40,10 @@ public:
     void search(const QString& words);
     [[nodiscard]] const QString& words() const { return m_words; }
 
+Q_SIGNALS:
+    /// To search for these words instead.
+    void otherAsked(const QString& words);
+
 protected:
     void resizeEvent(QResizeEvent* event) override;
 
@@ -52,7 +56,9 @@ private:
     void loadMore();
     void showBody(QWidget* body);
     [[nodiscard]] QWidget* waiting() const;
-    [[nodiscard]] QWidget* nothing() const;
+    /// Songs among the listener's own files, beside what was found online.
+    void addFiles(QVBoxLayout* column);
+    [[nodiscard]] QWidget* nothing();
     [[nodiscard]] QWidget* failed(services::CatalogueError error);
     /// The listener's own files with those words, when nothing else can be searched.
     [[nodiscard]] QWidget* onlyHere(const QList<core::Song>& songs);

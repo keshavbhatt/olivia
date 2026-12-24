@@ -82,6 +82,12 @@ void Playback::remove(Queue::Part part, qsizetype index)
     refresh();
 }
 
+void Playback::move(Queue::Part part, qsizetype from, qsizetype to)
+{
+    m_queue.move(part, from, to);
+    refresh();
+}
+
 void Playback::clear(Queue::Part part)
 {
     m_queue.clear(part);

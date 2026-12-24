@@ -49,6 +49,7 @@ public:
     /// The picks go on from the current song, whoever chose it.
     void chooseCurrent() { m_chosen = m_current; }
     void removeAt(Part part, qsizetype index);
+    void move(Part part, qsizetype from, qsizetype to);
     void clear(Part part);
 
     /// Goes to the next song, or the one before; false when there is none.

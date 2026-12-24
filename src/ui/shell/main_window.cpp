@@ -294,6 +294,7 @@ void MainWindow::search(const QString& words)
     auto* found = qobject_cast<SearchPage*>(m_pages->currentWidget());
     if (found == nullptr) {
         found = new SearchPage(m_music);
+        connect(found, &SearchPage::otherAsked, this, &MainWindow::search);
         addVisit(found);
     }
     found->search(words);

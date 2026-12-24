@@ -20,7 +20,7 @@ constexpr std::array kInBackup{
     keys::kQuality,      keys::kStartsPlaying, keys::kHeardSpace,     keys::kLearns,
     keys::kKeepsLiked,   keys::kMoves,         keys::kCountry,        keys::kSmallLook,
     keys::kSmallSlim,    keys::kSmallUpNext,   keys::kSmallLyrics,    keys::kSmallOnTop,
-    keys::kSmallRests,   keys::kSmallClear};
+    keys::kSmallRests,   keys::kSmallClear,    keys::kLikedOrder};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -45,6 +45,7 @@ constexpr std::array<QStringView, 4> kVisualizers{u"mirror", u"bars", u"wave", u
 /// In the order of Settings::Quality and Settings::Proxy.
 constexpr std::array<QStringView, 3> kQualities{u"best", u"medium", u"low"};
 constexpr std::array<QStringView, 3> kProxies{u"desktop", u"none", u"byHand"};
+constexpr std::array<QStringView, 3> kLikedOrders{u"latest", u"title", u"artist"};
 constexpr int kUsualHeardSpace = 1000;
 
 /// The first for a name that is not among them.
@@ -446,6 +447,18 @@ void Settings::setLeavesOutToday(bool leavesOut)
     }
 }
 
+Settings::LikedOrder Settings::likedOrder() const
+{
+    return static_cast<LikedOrder>(indexIn(kLikedOrders, m_store.value(keys::kLikedOrder).toString()));
+}
+
+void Settings::setLikedOrder(LikedOrder order)
+{
+    if (store(keys::kLikedOrder, kLikedOrders.at(static_cast<size_t>(order)).toString())) {
+        Q_EMIT likedOrderChanged();
+    }
+}
+
 QString Settings::chartCountry() const
 {
     const QString country = m_store.value(keys::kChartCountry).toString();
@@ -522,6 +535,7 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT keepsLikedChanged();
     Q_EMIT movesChanged();
     Q_EMIT countryChanged();
+    Q_EMIT likedOrderChanged();
 }
 
 } // namespace olivia::core

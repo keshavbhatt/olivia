@@ -82,6 +82,8 @@ qt_add_library(olivia_ui STATIC
     parts/offline_parts.h
     parts/play_actions.cpp
     parts/play_actions.h
+    parts/row_mover.cpp
+    parts/row_mover.h
     parts/scrolled.cpp
     parts/scrolled.h
     parts/seek_line.cpp

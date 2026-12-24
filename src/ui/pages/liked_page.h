@@ -7,6 +7,7 @@
 
 class QLabel;
 class QPushButton;
+class QToolButton;
 class QStackedLayout;
 
 namespace tk::ui {
@@ -37,6 +38,7 @@ protected:
 
 private:
     void refresh();
+    void openSort();
     void showPlaying();
     void onPlay();
     [[nodiscard]] Playlist all() const;
@@ -48,6 +50,7 @@ private:
     QPushButton* m_play;
     QPushButton* m_shuffle;
     KeepOffline* m_keep;
+    QToolButton* m_sort;
     SongList* m_list;
     QStackedLayout* m_body;
     bool m_stale = true;

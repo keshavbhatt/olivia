@@ -19,9 +19,11 @@ enum LineKind
     Heading,
     Past,
     Suggested,
+    Own,
     ClearPast,
 };
 constexpr int kKindRole = Qt::UserRole;
+constexpr int kSongRole = Qt::UserRole + 1;
 constexpr int kLine = 32;
 constexpr int kHeading = 28;
 
@@ -32,6 +34,8 @@ QString iconOf(int kind)
         return u"clock"_s;
     case ClearPast:
         return u"x"_s;
+    case Own:
+        return u"music"_s;
     default:
         return u"search"_s;
     }
@@ -118,7 +122,7 @@ SuggestionList::SuggestionList(QWidget* window)
 
 SuggestionList::~SuggestionList() = default;
 
-void SuggestionList::fill(const QStringList& past, const QStringList& suggested)
+void SuggestionList::fill(const QStringList& past, const QStringList& suggested, const QList<core::Song>& own)
 {
     m_rows->clear();
     const auto add = [this](const QString& text, LineKind kind) {
@@ -136,6 +140,15 @@ void SuggestionList::fill(const QStringList& past, const QStringList& suggested)
         add(tr("Suggestions"), Heading);
         for (const QString& words : suggested) {
             add(words, Suggested);
+        }
+    }
+    if (!own.isEmpty()) {
+        add(tr("In your library"), Heading);
+        for (const core::Song& song : own) {
+            QStringList parts{song.title, song.artistNames()};
+            parts.removeAll(QString());
+            add(parts.join(u", "_s), Own);
+            m_rows->item(m_rows->count() - 1)->setData(kSongRole, QVariant::fromValue(song));
         }
     }
     if (!past.isEmpty()) {
@@ -185,6 +198,9 @@ void SuggestionList::activate(int row)
     }
     if (item->data(kKindRole).toInt() == ClearPast) {
         Q_EMIT clearPastRequested();
+    } else if (item->data(kKindRole).toInt() == Own) {
+        const auto song = item->data(kSongRole).value<core::Song>();
+        Q_EMIT songChosen(song);
     } else {
         const QString words = item->text();
         Q_EMIT chosen(words);

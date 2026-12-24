@@ -1,5 +1,6 @@
 #include "ui/parts/song_actions.h"
 
+#include "services/catalogue/match.h"
 #include "services/library/library.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
@@ -102,6 +103,30 @@ void turnAwayArtist(const Music& music, const core::Card& artist, bool away, QWi
                           library.takeBackArtist(artist.id);
                           library.setLiked(artist, liked);
                       });
+}
+
+void findAnother(const Music& music, const core::Song& song, QWidget* window)
+{
+    const QString by = song.artists.isEmpty() ? QString() : song.artists.first().name;
+    tk::ui::showToast(window, words("Looking for another %1...").arg(song.title));
+    music.catalogue.searchSongs(QString(song.title + u' ' + by).trimmed())
+        .then(window, [&library = music.library, song, by, window](const services::SongPage& page) {
+            QList<core::Song> others = page.songs;
+            others.removeIf([&library, &song](const core::Song& one) {
+                return one.id == song.id || library.isGone(one.id);
+            });
+            const auto other =
+                services::bestFor({.title = song.title, .artist = by, .length = song.length}, others);
+            if (!other) {
+                tk::ui::showToast(window, page.error == services::CatalogueError::None
+                                              ? words("There is no other %1").arg(song.title)
+                                              : words("Could not look for another one"));
+                return;
+            }
+            library.swapSong(song, *other);
+            tk::ui::showToast(window, words("Found another %1").arg(song.title), words("Undo"),
+                              [&library, song, other] { library.swapSong(*other, song); });
+        });
 }
 
 void openSongMenu(const Music& music, const core::Song& song, QWidget* button,

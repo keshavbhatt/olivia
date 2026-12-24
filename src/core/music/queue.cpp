@@ -121,6 +121,14 @@ void Queue::removeAt(Part part, qsizetype index)
     }
 }
 
+void Queue::move(Part part, qsizetype from, qsizetype to)
+{
+    QList<Song>& songs = songsIn(part);
+    if (from >= 0 && from < songs.size() && to >= 0 && to < songs.size()) {
+        songs.move(from, to);
+    }
+}
+
 bool Queue::next()
 {
     if (!m_queued.isEmpty()) {

@@ -12,8 +12,10 @@
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/grip.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
+#include "ui/parts/row_mover.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 #include "ui/shell/picks_menu.h"
@@ -258,7 +260,30 @@ void QueueColumn::addSongs(Queue::Part part, qsizetype most)
 {
     using namespace tk::ui;
     const QList<core::Song>& songs = m_music.playback.queue().part(part);
-    for (qsizetype i = 0; i < qMin(most, songs.size()); ++i) {
+    auto* list = new QWidget;
+    auto* rows = new QVBoxLayout(list);
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setSpacing(gap::tight());
+    m_bodyColumn->addWidget(list);
+    const auto shown = static_cast<int>(qMin(most, songs.size()));
+    const bool moves = part == Queue::Part::Queued && shown > 1;
+    RowMover* mover = nullptr;
+    if (moves) {
+        list->setObjectName(u"queuedSongs"_s);
+        mover = new RowMover(list, {.count = [shown] { return shown; },
+                                    .rect = [rows](int index) { return rows->itemAt(index)->geometry(); }});
+        connect(mover, &RowMover::moved, this,
+                [this, part](int from, int to) { m_music.playback.move(part, from, to); });
+        connect(mover, &RowMover::stepped, this, [this, part](int from, int to) {
+            m_music.playback.move(part, from, to);
+            // The keyboard stays on the song that moved.
+            const QList<Grip*> grips = m_body->findChildren<Grip*>();
+            if (to < grips.size()) {
+                grips.at(to)->setFocus(Qt::OtherFocusReason);
+            }
+        });
+    }
+    for (qsizetype i = 0; i < shown; ++i) {
         const core::Song& song = songs.at(i);
         auto* row = new SongRow(m_music.covers, song, SongRow::Look::Narrow);
         connect(row, &SongRow::clicked, this, [this, part, i] { m_music.playback.skipTo(part, i); });
@@ -277,7 +302,12 @@ void QueueColumn::addSongs(Queue::Part part, qsizetype most)
         });
         row->addAction(out);
         row->addMenu(moreButton(m_music, song));
-        m_bodyColumn->addWidget(row);
+        if (mover != nullptr) {
+            auto* grip = new Grip;
+            row->addGrip(grip);
+            mover->follow(grip, static_cast<int>(i));
+        }
+        rows->addWidget(row);
     }
 }
 

@@ -3,7 +3,6 @@
 #include "core/music/song.h"
 #include "ui/music.h"
 
-#include <QTimer>
 #include <QWidget>
 
 #include <functional>
@@ -15,6 +14,7 @@ class LongList;
 
 namespace olivia::ui {
 
+class RowMover;
 class SongRow;
 
 /// Songs in rows, of any number, with the heart and the menu of each. The one that plays is
@@ -51,6 +51,8 @@ public:
     void setLines(const QHash<QString, QString>& lines) { m_lines = lines; }
     /// Says on the row which songs could not be kept offline, with a way to try again.
     void setTroubleShown(bool shown) { m_troubleShown = shown; }
+    /// Offers to look for another of a song that is gone; for lists the listener made.
+    void setFindShown(bool shown) { m_findShown = shown; }
 
 Q_SIGNALS:
     void songClicked(int index);
@@ -58,35 +60,23 @@ Q_SIGNALS:
     void moved(int from, int to);
     void removeAsked(int index);
 
-protected:
-    void mouseMoveEvent(QMouseEvent* event) override;
-    void mouseReleaseEvent(QMouseEvent* event) override;
-    void keyPressEvent(QKeyEvent* event) override;
-    void hideEvent(QHideEvent* event) override;
-
 private:
     void showPlaying();
     [[nodiscard]] QWidget* makeRow(int index);
     void addGrip(SongRow* row, int index);
-    void hold(int index);
-    void drop(bool take);
-    void placeLine();
-    void scrollAlong();
+    void step(int from, int to);
 
     Music m_music;
     Look m_look;
     bool m_addShown = false;
     bool m_own = false;
     bool m_troubleShown = false;
+    bool m_findShown = false;
     std::function<void(const core::Song&)> m_offer;
     QHash<QString, QString> m_lines;
     QList<core::Song> m_songs;
     tk::ui::LongList* m_list;
-    /// Where the row that is held would go.
-    QWidget* m_line;
-    int m_held = -1;
-    int m_gap = -1;
-    QTimer m_along;
+    RowMover* m_mover;
 };
 
 } // namespace olivia::ui

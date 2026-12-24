@@ -46,6 +46,7 @@ Library::Library(const QString& file, QObject* parent)
     , m_playlists(m_store, QFileInfo(file).dir().filePath(u"pictures"_s))
 {
     m_liked = idsIn(u"likes"_s, u"song"_s);
+    m_gone = idsIn(u"gone_songs"_s, u"song"_s);
     m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
     m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
     readArtistsNotForMe();
@@ -86,6 +87,58 @@ void Library::setLiked(const Song& song, bool liked)
     }
     m_likedArtists.reset();
     Q_EMIT likedChanged(song.id, liked);
+}
+
+void Library::setGone(const QString& songId, bool gone)
+{
+    if (songId.isEmpty() || gone == isGone(songId)) {
+        return;
+    }
+    QSqlQuery query = m_store.prepared(gone ? u"INSERT INTO gone_songs VALUES (?)"_s
+                                            : u"DELETE FROM gone_songs WHERE song = ?"_s);
+    query.addBindValue(songId);
+    m_store.run(query);
+    if (gone) {
+        m_gone.insert(songId);
+    } else {
+        m_gone.remove(songId);
+    }
+    Q_EMIT goneChanged(songId);
+}
+
+void Library::swapSong(const Song& song, const Song& other)
+{
+    if (song.id == other.id || other.id.isEmpty()) {
+        return;
+    }
+    m_store.keepSong(other);
+    if (isLiked(song.id)) {
+        const bool both = isLiked(other.id);
+        QSqlQuery query = m_store.prepared(both ? u"DELETE FROM likes WHERE song = ?"_s
+                                                : u"UPDATE likes SET song = ? WHERE song = ?"_s);
+        if (!both) {
+            query.addBindValue(other.id);
+        }
+        query.addBindValue(song.id);
+        m_store.run(query);
+        m_liked.remove(song.id);
+        m_liked.insert(other.id);
+        m_likedArtists.reset();
+        Q_EMIT likedChanged(song.id, false);
+        Q_EMIT likedChanged(other.id, true);
+    }
+    const QSet<qint64> lists = m_playlists.with(song.id);
+    for (const qint64 list : lists) {
+        QList<Song> songs = m_playlists.songs(list);
+        const bool both = std::ranges::find(songs, other.id, &Song::id) != songs.end();
+        const auto place = std::ranges::find(songs, song.id, &Song::id);
+        if (place != songs.end() && both) {
+            songs.erase(place);
+        } else if (place != songs.end()) {
+            *place = other;
+        }
+        m_playlists.setSongs(list, songs);
+    }
 }
 
 qsizetype Library::likedCount() const

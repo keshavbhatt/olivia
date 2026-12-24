@@ -1,22 +1,20 @@
 #include "ui/parts/song_list.h"
 
+#include "services/library/library.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
 #include "tk/ui/lists.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 #include "ui/parts/grip.h"
 #include "ui/parts/offline_parts.h"
+#include "ui/parts/row_mover.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
 
-#include <QKeyEvent>
-#include <QMouseEvent>
-#include <QPainter>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -26,46 +24,28 @@ using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
 
-namespace {
-
-constexpr int kLine = 2;
-constexpr std::chrono::milliseconds kAlong(30);
-constexpr int kSlower = 4;
-
-class DropLine : public QWidget
-{
-public:
-    using QWidget::QWidget;
-
-protected:
-    void paintEvent(QPaintEvent* /*event*/) override
-    {
-        QPainter(this).fillRect(rect(), tk::ui::tokens().accent);
-    }
-};
-
-} // namespace
-
 SongList::SongList(const Music& music, Look look, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
     , m_look(look)
     , m_list(new tk::ui::LongList([this](int index) { return makeRow(index); }))
-    , m_line(new DropLine(this))
+    , m_mover(new RowMover(this, {.count = [this] { return m_list->count(); },
+                                  .rect = [this](int index) { return m_list->rowRect(index); }}))
 {
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->addWidget(m_list);
-    m_line->hide();
-    m_along.setInterval(kAlong);
-    connect(&m_along, &QTimer::timeout, this, &SongList::scrollAlong);
+    connect(m_mover, &RowMover::moved, this, &SongList::moved);
+    connect(m_mover, &RowMover::stepped, this, &SongList::step);
+    connect(&music.library, &services::Library::goneChanged, this, [this](const QString& songId) {
+        if (std::ranges::find(m_songs, songId, &core::Song::id) != m_songs.end()) {
+            m_list->refresh();
+        }
+    });
     connect(&music.playback.player(), &services::Player::songChanged, this, &SongList::showPlaying);
 }
 
-SongList::~SongList()
-{
-    m_along.stop();
-}
+SongList::~SongList() = default;
 
 void SongList::setSongs(const QList<core::Song>& songs)
 {
@@ -97,6 +77,19 @@ QWidget* SongList::makeRow(int index)
         again->setAccessibleDescription(song.title);
         connect(again, &QPushButton::clicked, this, [this, id = song.id] { m_music.offline.retry(id); });
         row->addAction(again);
+    }
+    if (m_music.library.isGone(song.id) && !m_music.offline.isKept(song.id)) {
+        row->setTrouble(tr("Not available online"));
+        if (m_findShown) {
+            QPushButton* other =
+                tk::ui::button(tr("Find another"), tk::ui::Kind::Default, tk::ui::Size::Small);
+            other->setObjectName(u"findAnother"_s);
+            other->setToolTip(tk::ui::plainTip(tr("Look for the same song elsewhere")));
+            other->setAccessibleDescription(song.title);
+            connect(other, &QPushButton::clicked, this,
+                    [this, song] { findAnother(m_music, song, window()); });
+            row->addAction(other);
+        }
     }
     if (m_addShown) {
         QToolButton* add = tk::ui::iconButton(u"list-plus"_s, tr("Add to the queue"), {}, tk::ui::Kind::Flat,
@@ -140,110 +133,17 @@ void SongList::addGrip(SongRow* row, int index)
 {
     auto* grip = new Grip;
     row->addGrip(grip);
-    connect(grip, &Grip::held, this, [this, index] { hold(index); });
-    connect(grip, &Grip::stepped, this, [this, index](int by) {
-        const int to = index + by;
-        if (to < 0 || to >= m_list->count()) {
-            return;
-        }
-        Q_EMIT moved(index, to);
-        // The keyboard stays on the song that moved.
-        m_list->reveal(to);
-        if (QWidget* there = m_list->row(to)) {
-            there->findChild<Grip*>()->setFocus(Qt::OtherFocusReason);
-        }
-    });
+    m_mover->follow(grip, index);
 }
 
-void SongList::hold(int index)
+void SongList::step(int from, int to)
 {
-    m_held = index;
-    m_gap = index;
-    // The list holds the pointer, not the row: that may be gone when the list has scrolled.
-    grabMouse(Qt::ClosedHandCursor);
-    grabKeyboard();
-    m_along.start();
-    placeLine();
-}
-
-void SongList::drop(bool take)
-{
-    if (m_held < 0) {
-        return;
+    Q_EMIT moved(from, to);
+    // The keyboard stays on the song that moved.
+    m_list->reveal(to);
+    if (QWidget* there = m_list->row(to)) {
+        there->findChild<Grip*>()->setFocus(Qt::OtherFocusReason);
     }
-    const int from = std::exchange(m_held, -1);
-    const int to = m_gap > from ? m_gap - 1 : m_gap;
-    m_along.stop();
-    m_line->hide();
-    releaseMouse();
-    releaseKeyboard();
-    if (take && to != from) {
-        Q_EMIT moved(from, to);
-    }
-}
-
-void SongList::placeLine()
-{
-    const int last = m_list->count() - 1;
-    const bool still = m_gap == m_held || m_gap == m_held + 1;
-    const int y = m_gap > last ? m_list->rowRect(last).bottom() + 1 : m_list->rowRect(m_gap).top();
-    m_line->setGeometry(0, std::clamp(y - (kLine / 2), 0, height() - kLine), width(), kLine);
-    m_line->raise();
-    m_line->setVisible(!still);
-}
-
-void SongList::scrollAlong()
-{
-    QWidget* above = parentWidget();
-    while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr) {
-        above = above->parentWidget();
-    }
-    const auto* area = qobject_cast<QScrollArea*>(above);
-    if (area == nullptr) {
-        return;
-    }
-    const int y = area->viewport()->mapFromGlobal(QCursor::pos()).y();
-    const int edge = m_list->rowRect(0).height();
-    const int past = y < edge ? y - edge : std::max(0, y - (area->viewport()->height() - edge));
-    if (past != 0) {
-        QScrollBar* bar = area->verticalScrollBar();
-        bar->setValue(bar->value() + std::clamp(past / kSlower, -edge, edge));
-    }
-}
-
-void SongList::mouseMoveEvent(QMouseEvent* event)
-{
-    if (m_held < 0) {
-        QWidget::mouseMoveEvent(event);
-        return;
-    }
-    const int step = m_list->count() > 1 ? m_list->rowRect(1).top() - m_list->rowRect(0).top() : height();
-    m_gap = std::clamp(static_cast<int>(event->position().y() + (step / 2.0)) / step, 0, m_list->count());
-    placeLine();
-}
-
-void SongList::mouseReleaseEvent(QMouseEvent* event)
-{
-    if (m_held < 0) {
-        QWidget::mouseReleaseEvent(event);
-        return;
-    }
-    drop(true);
-}
-
-void SongList::keyPressEvent(QKeyEvent* event)
-{
-    if (m_held < 0) {
-        QWidget::keyPressEvent(event);
-    } else if (event->key() == Qt::Key_Escape) {
-        drop(false);
-    }
-}
-
-void SongList::hideEvent(QHideEvent* event)
-{
-    drop(false);
-    QWidget::hideEvent(event);
 }
 
 } // namespace olivia::ui

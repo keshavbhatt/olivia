@@ -44,6 +44,7 @@ public:
 private:
     void joinSound();
     void joinConnection();
+    void noteGone();
     void followConnection();
     void followSettings();
     void followSpace();

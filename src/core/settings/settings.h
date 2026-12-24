@@ -30,6 +30,14 @@ public:
         Black, ///< dark, with a black page for OLED screens
     };
 
+    /// How the liked songs are listed.
+    enum class LikedOrder
+    {
+        Latest,
+        Title,
+        Artist,
+    };
+
     enum class Visualizer
     {
         Mirror,
@@ -167,6 +175,8 @@ public:
     void setWorksOffline(bool offline);
 
     /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
+    [[nodiscard]] LikedOrder likedOrder() const;
+    void setLikedOrder(LikedOrder order);
     [[nodiscard]] QString chartCountry() const;
     void setChartCountry(const QString& country);
 
@@ -183,6 +193,7 @@ public:
     void fromBackup(const QJsonObject& backup);
 
 Q_SIGNALS:
+    void likedOrderChanged();
     void themeChanged();
     void textSizeChanged();
     void coverColoursChanged();

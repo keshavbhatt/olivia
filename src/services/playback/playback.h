@@ -34,6 +34,7 @@ public:
     void playNext(const core::Song& song);
     void playLast(const core::Song& song);
     void remove(core::Queue::Part part, qsizetype index);
+    void move(core::Queue::Part part, qsizetype from, qsizetype to);
     void clear(core::Queue::Part part);
     /// Goes to a song that is to come, leaving out the ones before it.
     void skipTo(core::Queue::Part part, qsizetype index);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/music/song.h"
 #include "ui/music.h"
 
 #include <QStringList>
@@ -40,6 +41,8 @@ private:
     bool onKey(int key);
     void search(const QString& words);
     void ask();
+    /// Liked songs, songs kept offline and files with these words, a few of them.
+    [[nodiscard]] QList<core::Song> ownWith(const QString& words) const;
     void showList();
     void hideList();
 
@@ -50,6 +53,7 @@ private:
     QTimer m_typing;
     QString m_askedFor;
     QStringList m_suggested;
+    QList<core::Song> m_own;
 };
 
 } // namespace olivia::ui

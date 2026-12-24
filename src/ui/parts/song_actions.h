@@ -47,6 +47,8 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
 /// "More for this song", as small as a row needs.
 [[nodiscard]] QToolButton* moreButton(const Music& music, const core::Song& song,
                                       const std::function<void()>& remove = {});
+/// Looks for the same song elsewhere in the catalogue and puts it in this one's place.
+void findAnother(const Music& music, const core::Song& song, QWidget* window);
 /// Takes the song and what is like it out of what Olivia picks, and says so with a way back.
 void turnAway(const Music& music, const core::Song& song, QWidget* window);
 /// The same for all songs of an artist, or takes it back.

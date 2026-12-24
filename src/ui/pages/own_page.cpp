@@ -63,6 +63,7 @@ OwnPage::OwnPage(const Music& music, qint64 id, QWidget* parent)
     m_hero->cover().setStandIn(u"list-music"_s);
     addActions();
     m_songs->setOwn(true);
+    m_songs->setFindShown(true);
     m_offers->setOffer([this](const Song& song) {
         m_found.removeOne(song);
         m_music.library.playlists().addSongs(m_playlist.id, {song});
