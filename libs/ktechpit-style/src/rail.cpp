@@ -363,6 +363,20 @@ void Rail::showEvent(QShowEvent* event)
     }
 }
 
+void Rail::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    fitBrand();
+}
+
+void Rail::fitBrand()
+{
+    // In a window too short for everything the mark goes before the places are cut.
+    const int without = m_column->sizeHint().height() -
+                        (m_brand->isHidden() ? 0 : m_brand->sizeHint().height() + m_column->spacing());
+    m_brand->setVisible(without + m_brand->sizeHint().height() + m_column->spacing() <= height());
+}
+
 bool Rail::eventFilter(QObject* watched, QEvent* event)
 {
     if (m_autoFold && event->type() == QEvent::Resize && watched == window()) {

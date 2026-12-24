@@ -1188,6 +1188,25 @@ private Q_SLOTS:
         setTheme(Theme::Light);
     }
 
+    void theRailDropsItsMarkBeforeItCutsAPlace()
+    {
+        QWidget window;
+        window.resize(400, 700);
+        Rail rail(u"An app"_s, u"house"_s, &window);
+        rail.setAutoFold(false);
+        for (int i = 0; i < 6; ++i) {
+            rail.addPlace(u"house"_s, u"A place"_s);
+        }
+        auto* mark = rail.findChild<QWidget*>(u"railBrand"_s);
+        rail.resize(rail.width(), 600);
+        window.show();
+        QVERIFY(mark->isVisible());
+        rail.resize(rail.width(), rail.sizeHint().height() - 10);
+        QTRY_VERIFY(!mark->isVisible());
+        rail.resize(rail.width(), 600);
+        QTRY_VERIFY(mark->isVisible());
+    }
+
     void theRailCanMarkNoPlace()
     {
         Rail rail(u"An app"_s, u"house"_s);

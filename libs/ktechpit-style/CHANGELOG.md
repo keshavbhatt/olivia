@@ -4,7 +4,8 @@
 
 - New `Config::seeThroughPages`: pages and the rail leave their background to the window behind
   them, for one picture under the whole window. New `Config::railWidth`. `Rail::setCurrent(-1)`
-  marks no place, for a page that is not one of them (search results).
+  marks no place, for a page that is not one of them (search results). In a window too short for
+  everything the rail drops the app's mark before a place is cut.
 - New `Config::adjustTokens`: an app may change the finished colours each time they are worked out,
   so a whole window can take the colours of what it shows. Set again with `setConfig`.
 - New LineSlider: a value set along a thin line, by a press, a drag, the keys or the wheel. With
