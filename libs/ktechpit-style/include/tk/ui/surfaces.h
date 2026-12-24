@@ -297,6 +297,7 @@ public:
     void clearStatus();
 
     [[nodiscard]] int current() const;
+    /// Marks a place as open; -1 marks none, for a page that is not one of them.
     void setCurrent(int index);
     [[nodiscard]] bool isFolded() const { return m_folded; }
     void setFolded(bool folded);

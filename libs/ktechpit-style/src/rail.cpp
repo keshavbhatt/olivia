@@ -319,6 +319,10 @@ void Rail::setCurrent(int index)
 {
     if (QAbstractButton* place = m_places->button(index)) {
         place->setChecked(true);
+    } else if (QAbstractButton* open = m_places->checkedButton()) {
+        m_places->setExclusive(false);
+        open->setChecked(false);
+        m_places->setExclusive(true);
     }
 }
 
@@ -369,6 +373,9 @@ bool Rail::eventFilter(QObject* watched, QEvent* event)
 
 void Rail::paintEvent(QPaintEvent* /*event*/)
 {
+    if (config().seeThroughPages) {
+        return;
+    }
     QPainter p(this);
     p.fillRect(rect(), tokens().bar);
 }

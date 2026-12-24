@@ -360,6 +360,9 @@ Page::~Page() = default;
 
 void Page::paintEvent(QPaintEvent* /*event*/)
 {
+    if (config().seeThroughPages) {
+        return;
+    }
     QPainter p(this);
     p.fillRect(rect(), tokens().bg);
     paintWash(&p, this);
