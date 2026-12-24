@@ -33,6 +33,16 @@ struct PageAnswer
     CatalogueError error = CatalogueError::None;
 };
 
+/// The songs most heard in a country, and the countries that have a list of their own; "ZZ" is the
+/// whole world.
+struct ChartAnswer
+{
+    QList<core::Song> songs{};
+    QString country{};
+    QStringList countries{};
+    CatalogueError error = CatalogueError::None;
+};
+
 struct Suggestions
 {
     QStringList words{};
@@ -53,6 +63,12 @@ public:
     /// One kind on one shelf, which morePage() goes on with.
     [[nodiscard]] virtual QFuture<PageAnswer> search(const QString& words, core::Kind kind) = 0;
     [[nodiscard]] virtual QFuture<PageAnswer> open(const QString& pageId) = 0;
+    /// `country` is two letters; empty is the listener's own.
+    [[nodiscard]] virtual QFuture<ChartAnswer> chart(const QString& country) = 0;
+    /// New albums and songs, on shelves.
+    [[nodiscard]] virtual QFuture<PageAnswer> newMusic() = 0;
+    /// Moods on one shelf, genres on the next; open() opens each.
+    [[nodiscard]] virtual QFuture<PageAnswer> moods() = 0;
     [[nodiscard]] virtual QFuture<PageAnswer> morePage(const QString& next) = 0;
     /// Songs that go with a page, from its `radio`.
     [[nodiscard]] virtual QFuture<SongPage> radio(const QString& radio) = 0;

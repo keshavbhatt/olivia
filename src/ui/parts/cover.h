@@ -24,6 +24,8 @@ public:
     ~Cover() override;
 
     void setCover(const QUrl& cover);
+    /// Four pictures as one; the first alone when there are fewer.
+    void setCovers(const QList<QUrl>& covers);
     /// A circle, for people.
     void setRound(bool round);
     /// This many real px, instead of the side it was made with.
@@ -46,6 +48,7 @@ private:
     int m_fixed = 0;
     bool m_round = false;
     QUrl m_cover;
+    QList<QUrl> m_quarters;
     QImage m_image;
     QPixmap m_drawn;
 };

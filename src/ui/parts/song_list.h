@@ -26,6 +26,8 @@ public:
         Covers,
         /// For an album, whose songs share their cover.
         Numbers,
+        /// For a chart.
+        Ranks,
     };
 
     explicit SongList(const Music& music, Look look = Look::Covers, QWidget* parent = nullptr);

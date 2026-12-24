@@ -4,6 +4,7 @@
 #include "services/logging.h"
 
 #include <QDate>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
@@ -40,6 +41,7 @@ QLatin1StringView only(core::Kind kind)
     case core::Kind::Playlist:
         return kPlaylistsOnly;
     case core::Kind::Song:
+    case core::Kind::Mood:
         break;
     }
     return kSongsOnly;
@@ -112,9 +114,58 @@ QFuture<PageAnswer> YouTubeMusic::search(const QString& words, core::Kind kind)
 
 QFuture<PageAnswer> YouTubeMusic::open(const QString& pageId)
 {
-    return answerOf<PageAnswer>(
-        post(u"browse"_s, {{u"browseId"_s, pageId}}),
-        [pageId](const QByteArray& answer) { return youtube_music::pageFrom(answer, pageId); });
+    // A mood has a word of its own beside the page it is on.
+    QJsonObject question{{u"browseId"_s, pageId.section(u' ', 0, 0)}};
+    if (const QString word = pageId.section(u' ', 1); !word.isEmpty()) {
+        question.insert(u"params"_s, word);
+    }
+    return answerOf<PageAnswer>(post(u"browse"_s, question), [pageId](const QByteArray& answer) {
+        return youtube_music::pageFrom(answer, pageId);
+    });
+}
+
+QFuture<ChartAnswer> YouTubeMusic::chart(const QString& country)
+{
+    struct Found
+    {
+        youtube_music::Charts charts;
+        CatalogueError error = CatalogueError::None;
+    };
+    QJsonObject question{{u"browseId"_s, u"FEmusic_charts"_s}};
+    if (const QString wanted = country.isEmpty() ? m_country : country; !wanted.isEmpty()) {
+        question.insert(u"formData"_s, QJsonObject{{u"selectedValues"_s, QJsonArray{wanted}}});
+    }
+    return answerOf<Found>(post(u"browse"_s, question),
+                           [](const QByteArray& answer) {
+                               Found found{.charts = youtube_music::chartsFrom(answer)};
+                               if (found.charts.songsPage.isEmpty()) {
+                                   found.error = CatalogueError::Changed;
+                               }
+                               return found;
+                           })
+        .then(this,
+              [this](const Found& found) {
+                  if (found.error != CatalogueError::None) {
+                      return QtFuture::makeReadyValueFuture(ChartAnswer{.error = found.error});
+                  }
+                  return open(found.charts.songsPage).then([found](const PageAnswer& answer) {
+                      return ChartAnswer{.songs = answer.page.songs(),
+                                         .country = found.charts.country,
+                                         .countries = found.charts.countries,
+                                         .error = answer.error};
+                  });
+              })
+        .unwrap();
+}
+
+QFuture<PageAnswer> YouTubeMusic::newMusic()
+{
+    return open(u"FEmusic_new_releases"_s);
+}
+
+QFuture<PageAnswer> YouTubeMusic::moods()
+{
+    return open(u"FEmusic_moods_and_genres"_s);
 }
 
 QFuture<PageAnswer> YouTubeMusic::morePage(const QString& next)

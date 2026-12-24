@@ -43,7 +43,6 @@ private:
     void showPlaying();
     void showBody(QWidget* body);
     [[nodiscard]] QWidget* makeBody();
-    [[nodiscard]] QWidget* makeFailed(services::CatalogueError error);
     void addSongs(QVBoxLayout* column);
     void onPlay();
     void startRadio();

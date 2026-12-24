@@ -4,6 +4,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -61,6 +62,24 @@ QList<Song> picksFrom(const QList<Song>& candidates, const QList<Song>& heard)
         last = firstArtist(picks.last());
     }
     return picks;
+}
+
+QList<Song> favouredFirst(const QList<Song>& songs, const std::function<bool(const Song&)>& isFavoured)
+{
+    constexpr qsizetype kForward = 8;
+    QList<std::pair<qsizetype, Song>> placed;
+    placed.reserve(songs.size());
+    for (qsizetype i = 0; i < songs.size(); ++i) {
+        placed.append({isFavoured(songs.at(i)) ? i - kForward : i, songs.at(i)});
+    }
+    std::stable_sort(placed.begin(), placed.end(),
+                     [](const auto& one, const auto& other) { return one.first < other.first; });
+    QList<Song> sorted;
+    sorted.reserve(placed.size());
+    for (const auto& [place, song] : std::as_const(placed)) {
+        sorted.append(song);
+    }
+    return sorted;
 }
 
 } // namespace olivia::core

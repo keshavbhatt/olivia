@@ -24,4 +24,13 @@ inline constexpr Dyestuff kOwnColours{.hue = 264, .saturation = 52, .second = 48
 /// on all of them (WCAG AA), whatever the hue.
 void dye(tk::ui::Tokens& t, const Dyestuff& stuff, bool black = false);
 
+/// The colours of a mood's tile: a run from one to the other, dark enough for its light words.
+struct MoodColours
+{
+    QColor from;
+    QColor to;
+    QColor ink;
+};
+[[nodiscard]] MoodColours moodColours(double hue);
+
 } // namespace olivia::ui

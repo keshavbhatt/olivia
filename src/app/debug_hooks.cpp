@@ -5,6 +5,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
+#include "ui/pages/browse_page.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 
@@ -46,6 +47,19 @@ void openSheet(ui::InfoSheets& info, const QString& name)
     }
 }
 
+void openPage(ui::MainWindow& window, const QString& what, const QString& which)
+{
+    if (what == u"browse"_s) {
+        window.openBrowse(static_cast<ui::BrowsePage::Tab>(which.toInt()));
+        return;
+    }
+    const core::Kind kind = what == u"artist"_s  ? core::Kind::Artist
+                            : what == u"album"_s ? core::Kind::Album
+                            : what == u"mood"_s  ? core::Kind::Mood
+                                                 : core::Kind::Playlist;
+    window.openPage({.kind = kind, .id = which, .title = u"..."_s});
+}
+
 } // namespace
 
 void applyDebugFont()
@@ -80,11 +94,8 @@ void installDebugHooks(ui::MainWindow& window, ui::Look& look, services::Playbac
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_SEARCH"); !words.isEmpty()) {
         window.search(words);
     }
-    if (const QStringList page = qEnvironmentVariable("OLIVIA_DEBUG_PAGE").split(u' '); page.size() == 2) {
-        const core::Kind kind = page.first() == u"artist"_s  ? core::Kind::Artist
-                                : page.first() == u"album"_s ? core::Kind::Album
-                                                             : core::Kind::Playlist;
-        window.openPage({.kind = kind, .id = page.last(), .title = u"..."_s});
+    if (const QStringList page = qEnvironmentVariable("OLIVIA_DEBUG_PAGE").split(u' '); page.size() > 1) {
+        openPage(window, page.first(), page.mid(1).join(u' '));
     }
     if (const QString words = qEnvironmentVariable("OLIVIA_DEBUG_PLAY"); !words.isEmpty()) {
         catalogue.searchSongs(words).then(&window, [&playback](const services::SongPage& page) {

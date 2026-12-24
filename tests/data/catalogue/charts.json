@@ -199,7 +199,7 @@
               "title": {
                "runs": [
                 {
-                 "text": "Paper Bells",
+                 "text": "Top 100 Music Videos India",
                  "navigationEndpoint": {
                   "browseEndpoint": {
                    "browseId": "VLPLpage003",
@@ -656,6 +656,39 @@
      }
     ]
    }
+  }
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "payload": {
+      "musicFormBooleanChoice": {
+       "id": "IN",
+       "selected": true,
+       "opaqueToken": "IN"
+      }
+     }
+    },
+    {
+     "payload": {
+      "musicFormBooleanChoice": {
+       "id": "ZZ",
+       "selected": false,
+       "opaqueToken": "ZZ"
+      }
+     }
+    },
+    {
+     "payload": {
+      "musicFormBooleanChoice": {
+       "id": "NO",
+       "selected": false,
+       "opaqueToken": "NO"
+      }
+     }
+    }
+   ]
   }
  }
 }

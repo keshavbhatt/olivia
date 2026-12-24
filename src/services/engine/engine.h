@@ -55,6 +55,18 @@ public:
     /// Looks now; also the way to try again after a problem.
     void look();
 
+    struct Status
+    {
+        State state = State::Missing;
+        Problem problem = Problem::None;
+        /// Of the copy on its way; the total is 0 until it is known.
+        qint64 fetched = 0;
+        qint64 total = 0;
+    };
+    [[nodiscard]] Status status() const
+    {
+        return {.state = m_state, .problem = m_problem, .fetched = m_fetched, .total = m_total};
+    }
     [[nodiscard]] State state() const { return m_state; }
     [[nodiscard]] Problem problem() const { return m_problem; }
     [[nodiscard]] QString version() const { return m_version; }

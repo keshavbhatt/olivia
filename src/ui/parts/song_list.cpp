@@ -42,9 +42,10 @@ void SongList::addSongs(const QList<core::Song>& songs)
 QWidget* SongList::makeRow(int index)
 {
     const core::Song song = m_songs.at(index);
-    auto* row =
-        new SongRow(m_music.covers, song,
-                    m_look == Look::Numbers ? SongRow::Look::Numbered : SongRow::Look::Wide, index + 1);
+    const SongRow::Look look = m_look == Look::Numbers ? SongRow::Look::Numbered
+                               : m_look == Look::Ranks ? SongRow::Look::Ranked
+                                                       : SongRow::Look::Wide;
+    auto* row = new SongRow(m_music.covers, song, look, index + 1);
     if (m_addShown) {
         QToolButton* add = tk::ui::iconButton(u"list-plus"_s, tr("Add to the queue"), {}, tk::ui::Kind::Flat,
                                               tk::ui::Size::Small);

@@ -9,6 +9,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/failed.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -278,7 +279,7 @@ void CataloguePage::load()
 void CataloguePage::onAnswer(const services::PageAnswer& answer)
 {
     if (answer.error != CatalogueError::None) {
-        showBody(makeFailed(answer.error));
+        showBody(makeFailed(tr("Could not open this page"), answer.error, [this] { load(); }));
         return;
     }
     const core::Card known = m_page.about;
@@ -331,20 +332,6 @@ void CataloguePage::showBody(QWidget* body)
     }
     m_body = body;
     m_column->insertWidget(1, body);
-}
-
-QWidget* CataloguePage::makeFailed(CatalogueError error)
-{
-    auto* failed = new tk::ui::EmptyState(u"wifi-off"_s, tr("Could not open this page"),
-                                          error == CatalogueError::Offline
-                                              ? tr("The music service did not answer.")
-                                              : tr("The music service answered in a way Olivia cannot use."),
-                                          tk::ui::EmptyKind::Failed);
-    QPushButton* again =
-        tk::ui::button(tr("Try again"), tk::ui::Kind::Primary, tk::ui::Size::Default, u"refresh-cw"_s);
-    connect(again, &QPushButton::clicked, this, &CataloguePage::load);
-    failed->addAction(again);
-    return failed;
 }
 
 void CataloguePage::addSongs(QVBoxLayout* column)

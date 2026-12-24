@@ -184,6 +184,27 @@ private Q_SLOTS:
         QCOMPARE(charts.page.shelves.last().cards.first().kind, Kind::Artist);
     }
 
+    void findsTheTopSongsAndTheCountries()
+    {
+        const youtube_music::Charts charts = youtube_music::chartsFrom(data("charts.json"));
+        QVERIFY(charts.songsPage.startsWith(u"VL"_s));
+        QCOMPARE(charts.country, u"IN"_s);
+        const QStringList countries{u"IN"_s, u"ZZ"_s, u"NO"_s};
+        QCOMPARE(charts.countries, countries);
+        QVERIFY(youtube_music::chartsFrom("{}").songsPage.isEmpty());
+    }
+
+    void readsMoodsWithTheWordThatOpensThem()
+    {
+        const PageAnswer moods = youtube_music::pageFrom(data("moods.json"), u"FEmusic_moods_and_genres"_s);
+        const QStringList shelves{u"Moods & moments"_s, u"Genres"_s};
+        QCOMPARE(titles(moods.page), shelves);
+        const olivia::core::Card calm = moods.page.shelves.first().cards.first();
+        QCOMPARE(calm.kind, Kind::Mood);
+        QCOMPARE(calm.title, u"Calm"_s);
+        QCOMPARE(calm.id, u"FEmusic_moods_and_genres_category ggMPc3Rpbmc"_s);
+    }
+
     void readsSuggestions()
     {
         const QStringList words{u"lantern season"_s, u"land of rain"_s};
@@ -301,6 +322,35 @@ private Q_SLOTS:
         QFuture<SongPage> radio = music.radio(artist.result().page.radio);
         QTRY_VERIFY_WITH_TIMEOUT(radio.isFinished(), kPatienceMs);
         QVERIFY(radio.result().songs.size() > 20);
+    }
+
+    void theRealChartsAndMoodsCanBeRead()
+    {
+        if (!qEnvironmentVariableIsSet("OLIVIA_LIVE")) {
+            QSKIP("set OLIVIA_LIVE=1 to ask the real service");
+        }
+        constexpr int kPatienceMs = 20000;
+        YouTubeMusic music(m_network, u"IN"_s);
+        QFuture<ChartAnswer> own = music.chart({});
+        QFuture<ChartAnswer> other = music.chart(u"NO"_s);
+        QFuture<PageAnswer> newest = music.newMusic();
+        QFuture<PageAnswer> moods = music.moods();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            own.isFinished() && other.isFinished() && newest.isFinished() && moods.isFinished(), kPatienceMs);
+        QCOMPARE(own.result().country, u"IN"_s);
+        QCOMPARE(other.result().country, u"NO"_s);
+        QVERIFY(own.result().songs.size() > 20 && other.result().songs.size() > 20);
+        QVERIFY(own.result().songs != other.result().songs);
+        QVERIFY(own.result().countries.size() > 40);
+        const Page news = newest.result().page;
+        QVERIFY(std::ranges::any_of(news.shelves, [](const olivia::core::Shelf& shelf) {
+            return !shelf.cards.isEmpty() && shelf.cards.first().kind == Kind::Album;
+        }));
+        QVERIFY(moods.result().page.shelves.size() > 1);
+        QFuture<PageAnswer> mood = music.open(moods.result().page.shelves.first().cards.first().id);
+        QTRY_VERIFY_WITH_TIMEOUT(mood.isFinished(), kPatienceMs);
+        QVERIFY(!mood.result().page.about.title.isEmpty());
+        QVERIFY(!mood.result().page.shelves.isEmpty());
     }
 
     // Asks the real service; by hand, since it needs the internet: OLIVIA_LIVE=1.

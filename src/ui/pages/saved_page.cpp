@@ -41,12 +41,6 @@ SavedPage::SavedPage(const Music& music, QWidget* parent)
     auto* cards = pageColumn(page);
     addInLine(cards, m_grid);
     cards->addStretch();
-    m_body->addWidget(scrolled(page, cards));
-    m_body->addWidget(makeNone(u"disc-3"_s, tr("No albums yet"),
-                               tr("Press the heart on the page of an album to find it here again.")));
-    m_body->addWidget(makeNone(u"user"_s, tr("No artists yet"),
-                               tr("Press the heart on the page of an artist to find them here again.")));
-
     auto* head = new QVBoxLayout;
     head->setContentsMargins(pad::page(), 0, pad::page(), 0);
     head->setSpacing(gap::groups());
@@ -57,6 +51,11 @@ SavedPage::SavedPage(const Music& music, QWidget* parent)
     column->setSpacing(gap::groups());
     column->addLayout(head);
     column->addLayout(m_body, 1);
+    m_body->addWidget(scrolled(page, cards));
+    m_body->addWidget(makeNone(u"disc-3"_s, tr("No albums yet"),
+                               tr("Press the heart on the page of an album to find it here again.")));
+    m_body->addWidget(makeNone(u"user"_s, tr("No artists yet"),
+                               tr("Press the heart on the page of an artist to find them here again.")));
 
     connect(m_kinds->group(), &QButtonGroup::idToggled, this, [this](int /*id*/, bool on) {
         if (on) {

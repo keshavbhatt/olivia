@@ -11,6 +11,7 @@
 #include <QMouseEvent>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -30,7 +31,27 @@ constexpr int kInNarrow = 3;
 constexpr int kUnderCover = 10;
 constexpr int kOnCover = 8;
 
+QList<QUrl> coversOf(const QList<core::Song>& songs)
+{
+    QList<QUrl> covers;
+    for (const core::Song& song : songs) {
+        if (!song.cover.isEmpty() && !covers.contains(song.cover)) {
+            covers.append(song.cover);
+        }
+    }
+    return covers;
+}
+
 } // namespace
+
+CardColumns cardColumns(int width)
+{
+    const int gap = tk::ui::scaled(kGap);
+    const int count = width < tk::ui::scaled(kNarrow)
+                          ? kInNarrow
+                          : std::clamp(width / tk::ui::scaled(kWidest), kLeast, kMost);
+    return {.count = count, .side = std::max(1, (width - (gap * (count - 1))) / count), .gap = gap};
+}
 
 CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
     : QWidget(parent)
@@ -46,7 +67,6 @@ CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
     setCursor(Qt::PointingHandCursor);
     setAccessibleName((card.song ? tr("Play %1") : tr("Open %1")).arg(card.title));
     m_cover->setRound(card.kind == Kind::Artist);
-    m_cover->setCover(card.picture);
     setRole(m_title, Role::BodyStrong);
     setRole(m_line, Role::Small);
     setTone(m_line, Tone::Muted);
@@ -88,6 +108,18 @@ void CardTile::resizeEvent(QResizeEvent* event)
     const QSize play = m_play->sizeHint();
     const int in = scaled(kOnCover);
     m_play->setGeometry(QRect(QPoint(width() - in - play.width(), width() - in - play.height()), play));
+}
+
+void CardTile::paintEvent(QPaintEvent* event)
+{
+    QWidget::paintEvent(event);
+    if (!std::exchange(m_seen, true)) {
+        if (m_card.songs.isEmpty()) {
+            m_cover->setCover(m_card.picture);
+        } else {
+            m_cover->setCovers(coversOf(m_card.songs));
+        }
+    }
 }
 
 void CardTile::showPlay()
@@ -171,24 +203,14 @@ void CardGrid::setRows(Rows rows)
     arrange();
 }
 
-int CardGrid::columns() const
-{
-    if (width() < tk::ui::scaled(kNarrow)) {
-        return kInNarrow;
-    }
-    return std::clamp(width() / tk::ui::scaled(kWidest), kLeast, kMost);
-}
-
 bool CardGrid::isCut() const
 {
-    return m_rows == Rows::One && m_tiles.size() > columns();
+    return m_rows == Rows::One && m_tiles.size() > cardColumns(width()).count;
 }
 
 void CardGrid::arrange()
 {
-    const int gap = tk::ui::scaled(kGap);
-    const int count = columns();
-    const int side = std::max(1, (width() - (gap * (count - 1))) / count);
+    const auto [count, side, gap] = cardColumns(width());
     int bottom = 0;
     for (qsizetype i = 0; i < m_tiles.size(); ++i) {
         CardTile* tile = m_tiles.at(i);

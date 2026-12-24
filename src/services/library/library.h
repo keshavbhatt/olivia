@@ -58,6 +58,26 @@ public:
     [[nodiscard]] QList<core::Song> recentlyPlayed(int most) const;
     [[nodiscard]] QList<core::Song> playedSince(const QDateTime& since) const;
 
+    /// The songs heard and liked most, one for each artist.
+    [[nodiscard]] QList<core::Song> favourites(int most) const;
+    /// Whether the listener liked something by one of its artists.
+    [[nodiscard]] bool isFavoured(const core::Song& song) const;
+
+    struct Play
+    {
+        QString songId;
+        QDateTime at;
+        std::chrono::milliseconds heard;
+    };
+    /// Forgets everything heard, and returns it for restorePlays().
+    QList<Play> clearPlays();
+    void restorePlays(const QList<Play>& plays);
+
+    /// A list worth keeping for a while, such as the songs like another one. Those made before
+    /// `since` are gone.
+    void keepList(const QString& name, const QList<core::Song>& songs);
+    [[nodiscard]] QList<core::Song> list(const QString& name, const QDateTime& since) const;
+
     void keepSession(const Session& session);
     [[nodiscard]] Session session() const;
 
@@ -83,6 +103,8 @@ private:
     QSet<QString> m_liked;
     QSet<QString> m_notForMe;
     QSet<QString> m_likedPages;
+    /// Of what was liked; read again after a like.
+    mutable std::optional<QSet<QString>> m_likedArtists;
 };
 
 } // namespace olivia::services

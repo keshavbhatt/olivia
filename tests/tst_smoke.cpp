@@ -70,8 +70,7 @@ private Q_SLOTS:
             for (int place = 0; place < ui::MainWindow::kPlaces; ++place) {
                 m_window->openPlace(place);
                 QCOMPARE(m_window->place(), place);
-                QCoreApplication::processEvents();
-                const QStringList faults = tk::ui::testing::allFaults(m_window.get());
+                const QStringList faults = settledFaults();
                 QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
             }
         }
@@ -94,7 +93,7 @@ private Q_SLOTS:
                 QCoreApplication::processEvents();
                 tk::ui::Sheet* sheet = openSheet();
                 QVERIFY2(sheet != nullptr && sheet->objectName() == name, qPrintable(name));
-                const QStringList faults = tk::ui::testing::allFaults(m_window.get());
+                const QStringList faults = settledFaults();
                 QVERIFY2(faults.isEmpty(), qPrintable(name + u'\n' + faults.join(u'\n')));
                 sheet->requestClose();
                 QTRY_VERIFY(openSheet() == nullptr);
@@ -161,6 +160,19 @@ private Q_SLOTS:
     }
 
 private:
+    /// What is still wrong once the page has had time to lay itself out.
+    [[nodiscard]] QStringList settledFaults() const
+    {
+        QStringList faults;
+        const bool clean = QTest::qWaitFor(
+            [this, &faults] {
+                faults = tk::ui::testing::allFaults(m_window.get());
+                return faults.isEmpty();
+            },
+            500);
+        return clean ? QStringList() : faults;
+    }
+
     [[nodiscard]] tk::ui::Sheet* openSheet() const
     {
         const QList<tk::ui::Sheet*> sheets = m_window->findChildren<tk::ui::Sheet*>();

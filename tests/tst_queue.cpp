@@ -141,6 +141,20 @@ private Q_SLOTS:
         QCOMPARE(ids(picksFrom(candidates, heard)), left);
     }
 
+    void whatIsFavouredComesEarlierButNotAlone()
+    {
+        QList<Song> songs;
+        for (int i = 0; i < 20; ++i) {
+            songs.append(song(QString::number(i), i % 10 == 9 ? u"Liked"_s : u"Other"_s));
+        }
+        const QStringList sorted =
+            ids(favouredFirst(songs, [](const Song& one) { return one.artists.first().name == u"Liked"_s; }));
+        QCOMPARE(sorted.size(), 20);
+        QCOMPARE(sorted.indexOf(u"9"_s), 2);
+        QCOMPARE(sorted.indexOf(u"19"_s), 12);
+        QCOMPARE(sorted.first(), u"0"_s);
+    }
+
     void noArtistFollowsItself()
     {
         const QList<Song> heard{song(u"h"_s, u"A"_s)};

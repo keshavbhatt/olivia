@@ -14,6 +14,15 @@ namespace olivia::ui {
 class Cover;
 class PlayButton;
 
+/// How cards stand side by side in this width.
+struct CardColumns
+{
+    int count;
+    int side;
+    int gap;
+};
+[[nodiscard]] CardColumns cardColumns(int width);
+
 /// A card as a picture with its name under it. A click opens its page, or plays the song it is;
 /// the button on the picture plays at once.
 class CardTile : public QWidget
@@ -32,6 +41,8 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    /// Its picture is asked for when it first comes into sight.
+    void paintEvent(QPaintEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -44,6 +55,7 @@ private:
     Music m_music;
     core::Card m_card;
     Cover* m_cover;
+    bool m_seen = false;
     PlayButton* m_play;
     tk::ui::ElidedLabel* m_title;
     tk::ui::ElidedLabel* m_line;
@@ -82,7 +94,6 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    [[nodiscard]] int columns() const;
     void arrange();
 
     Music m_music;

@@ -22,6 +22,7 @@ using core::Song;
 
 const QString kRow = u"musicResponsiveListItemRenderer"_s;
 const QString kTile = u"musicTwoRowItemRenderer"_s;
+const QString kMood = u"musicNavigationButtonRenderer"_s;
 const QString kCarousel = u"musicCarouselShelfRenderer"_s;
 
 std::optional<Kind> kindOf(const QString& pageType)
@@ -52,7 +53,9 @@ QString lineOf(const QJsonArray& runs)
             line += text;
         }
     }
-    return line.trimmed();
+    // The service's own name says nothing about a list.
+    line = line.trimmed();
+    return line == u"YouTube Music"_s ? QString() : line;
 }
 
 QUrl pictureOf(const QJsonValue& thumbnail)
@@ -137,8 +140,16 @@ QString titleOf(const QJsonObject& shelf)
 Shelf shelfOf(const QJsonObject& object)
 {
     Shelf shelf{.title = titleOf(object).simplified()};
-    const QList<Found> items = allOf(object, {kRow, kTile});
+    const QList<Found> items = allOf(object, {kRow, kTile, kMood});
     for (const Found& item : items) {
+        if (item.key == kMood) {
+            const QJsonValue page = item.object.value(u"clickCommand")[u"browseEndpoint"];
+            shelf.cards.append(
+                {.kind = Kind::Mood,
+                 .id = QString(page[u"browseId"].toString() + u' ' + page[u"params"].toString()),
+                 .title = plain(item.object.value(u"buttonText"))});
+            continue;
+        }
         if (item.key == kRow) {
             if (const std::optional<Song> song = songFromRow(item.object)) {
                 shelf.songs.append(*song);
@@ -257,9 +268,42 @@ PageAnswer pageFrom(const QByteArray& answer, const QString& id)
         page.about.kind = Kind::Artist;
         readArtistHead(artist.isEmpty() ? visual : artist, page);
         page.next.clear();
+    } else if (id.contains(u' ')) {
+        page.about.kind = Kind::Mood;
+        page.about.title = plain(root.value(u"header")[u"musicHeaderRenderer"][u"title"]);
     }
     fillFromHead(page);
     return checked(std::move(page));
+}
+
+Charts chartsFrom(const QByteArray& answer)
+{
+    const QJsonObject root = QJsonDocument::fromJson(answer).object();
+    Charts charts;
+    Page page;
+    readShelves(root.value(u"contents"), page);
+    // By what they are worth: a hundred songs, today's, the ones that rise.
+    for (const QString& wanted : {u"Top 100 Music Videos"_s, u"Daily Top Music Videos"_s, u"Trending"_s}) {
+        for (const Shelf& shelf : std::as_const(page.shelves)) {
+            const auto found = std::ranges::find_if(shelf.cards, [&wanted](const Card& card) {
+                return card.kind == Kind::Playlist && card.title.startsWith(wanted);
+            });
+            if (found != shelf.cards.end() && charts.songsPage.isEmpty()) {
+                charts.songsPage = found->id;
+            }
+        }
+    }
+    const QList<QJsonObject> choices = all(root.value(u"frameworkUpdates"), u"musicFormBooleanChoice"_s);
+    for (const QJsonObject& choice : choices) {
+        const QString country = choice.value(u"opaqueToken").toString();
+        if (!country.isEmpty() && !charts.countries.contains(country)) {
+            charts.countries.append(country);
+        }
+        if (choice.value(u"selected").toBool()) {
+            charts.country = country;
+        }
+    }
+    return charts;
 }
 
 PageAnswer morePageFrom(const QByteArray& answer)

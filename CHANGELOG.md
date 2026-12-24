@@ -22,6 +22,9 @@ Olivia, written anew for music.
 - **It goes on where you left off**: the queue and the place in the song are there at the next start.
 - **Search** with suggestions as you type and the words you searched for before. It finds songs,
   albums, artists and playlists.
+- **Home** grows with you: mixes and songs that go with what you played, new music, and what you
+  heard lately. At the first start it offers what is popular where you are, and moods to start from.
+- **Browse** the top songs of 68 countries, new albums and songs, and moods and genres.
 - **Pages for albums, artists and playlists**, with Play, Shuffle and an artist's own radio. Playing an
   album takes the queue's place, and Undo gives it back.
 - **Albums and artists** you like have a place of their own.

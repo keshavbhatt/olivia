@@ -9,6 +9,8 @@
 #include <QSqlQuery>
 #include <QUuid>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace olivia::services {
@@ -37,6 +39,10 @@ const QList<QStringList>& versions()
         {
             u"CREATE TABLE liked_pages (page TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,"
             " line TEXT NOT NULL, picture TEXT NOT NULL, at INTEGER NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE lists (name TEXT NOT NULL, at INTEGER NOT NULL, place INTEGER NOT NULL,"
+            " song TEXT NOT NULL REFERENCES songs(id))"_s,
         }};
     return kVersions;
 }
@@ -50,6 +56,8 @@ QString nameOf(core::Kind kind)
         return u"artist"_s;
     case core::Kind::Playlist:
         return u"playlist"_s;
+    case core::Kind::Mood:
+        return u"mood"_s;
     case core::Kind::Song:
         break;
     }
@@ -229,6 +237,7 @@ void Library::setLiked(const Song& song, bool liked)
         run(query);
         m_liked.remove(song.id);
     }
+    m_likedArtists.reset();
     Q_EMIT likedChanged(song.id, liked);
 }
 
@@ -261,6 +270,7 @@ void Library::setLiked(const core::Card& card, bool liked)
         run(query);
         m_likedPages.remove(card.id);
     }
+    m_likedArtists.reset();
     Q_EMIT likedPageChanged(card.id, liked);
 }
 
@@ -332,6 +342,111 @@ QList<Song> Library::playedSince(const QDateTime& since) const
 {
     QSqlQuery query =
         prepared(u"SELECT songs.* FROM songs WHERE id IN (SELECT song FROM plays WHERE at >= ?)"_s);
+    query.addBindValue(since.toMSecsSinceEpoch());
+    return songsOf(query);
+}
+
+QList<Song> Library::favourites(int most) const
+{
+    // A like weighs as much as three plays, and what was heard long ago weighs less.
+    QSqlQuery query = prepared(u"SELECT songs.*, (SELECT total(CASE WHEN at > ? THEN 1.0 ELSE 0.3 END) FROM "
+                               u"plays WHERE song = songs.id)"
+                               " + 3 * (SELECT count(*) FROM likes WHERE song = songs.id) AS weight"
+                               " FROM songs WHERE weight > 0 ORDER BY weight DESC, title LIMIT 200"_s);
+    constexpr int kLately = 30;
+    query.addBindValue(QDateTime::currentDateTime().addDays(-kLately).toMSecsSinceEpoch());
+    QList<Song> chosen;
+    QSet<QString> artists;
+    const QList<Song> songs = songsOf(query);
+    for (const Song& song : songs) {
+        const QString artist = song.artists.isEmpty() ? QString() : song.artists.first().name.toCaseFolded();
+        if (chosen.size() < most && !artists.contains(artist)) {
+            artists.insert(artist);
+            chosen.append(song);
+        }
+    }
+    return chosen;
+}
+
+bool Library::isFavoured(const Song& song) const
+{
+    if (!m_likedArtists) {
+        m_likedArtists.emplace();
+        const QList<core::Card> artists = likedPages(core::Kind::Artist);
+        for (const core::Card& artist : artists) {
+            m_likedArtists->insert(artist.title.toCaseFolded());
+        }
+        const QList<Song> songs = liked();
+        for (const Song& one : songs) {
+            for (const core::Credit& artist : one.artists) {
+                m_likedArtists->insert(artist.name.toCaseFolded());
+            }
+        }
+    }
+    return std::ranges::any_of(song.artists, [this](const core::Credit& artist) {
+        return m_likedArtists->contains(artist.name.toCaseFolded());
+    });
+}
+
+QList<Library::Play> Library::clearPlays()
+{
+    QList<Play> plays;
+    QSqlQuery query = prepared(u"SELECT song, at, heard FROM plays"_s);
+    run(query);
+    while (query.next()) {
+        plays.append({.songId = query.value(0).toString(),
+                      .at = QDateTime::fromMSecsSinceEpoch(query.value(1).toLongLong()),
+                      .heard = std::chrono::milliseconds(query.value(2).toLongLong())});
+    }
+    run(u"DELETE FROM plays"_s);
+    // The mixes tell what was heard as well.
+    run(u"DELETE FROM lists"_s);
+    Q_EMIT played();
+    return plays;
+}
+
+void Library::restorePlays(const QList<Play>& plays)
+{
+    m_store.transaction();
+    for (const Play& play : plays) {
+        QSqlQuery query = prepared(u"INSERT INTO plays VALUES (?, ?, ?)"_s);
+        query.addBindValue(play.songId);
+        query.addBindValue(play.at.toMSecsSinceEpoch());
+        query.addBindValue(static_cast<qint64>(play.heard.count()));
+        run(query);
+    }
+    m_store.commit();
+    Q_EMIT played();
+}
+
+void Library::keepList(const QString& name, const QList<Song>& songs)
+{
+    constexpr int kLongest = 7;
+    const QDateTime now = QDateTime::currentDateTime();
+    m_store.transaction();
+    QSqlQuery old = prepared(u"DELETE FROM lists WHERE name = ? OR at < ?"_s);
+    old.addBindValue(name);
+    old.addBindValue(now.addDays(-kLongest).toMSecsSinceEpoch());
+    run(old);
+    for (qsizetype place = 0; place < songs.size(); ++place) {
+        keepSong(songs.at(place));
+        QSqlQuery query = prepared(u"INSERT INTO lists VALUES (?, ?, ?, ?)"_s);
+        query.addBindValue(name);
+        query.addBindValue(now.toMSecsSinceEpoch());
+        query.addBindValue(place);
+        query.addBindValue(songs.at(place).id);
+        run(query);
+    }
+    if (!m_store.commit()) {
+        m_store.rollback();
+    }
+}
+
+QList<Song> Library::list(const QString& name, const QDateTime& since) const
+{
+    QSqlQuery query = prepared(
+        u"SELECT songs.* FROM lists JOIN songs ON songs.id = song WHERE name = ? AND at >= ? ORDER BY place"_s);
+    query.addBindValue(name);
     query.addBindValue(since.toMSecsSinceEpoch());
     return songsOf(query);
 }

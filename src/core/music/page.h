@@ -16,6 +16,8 @@ enum class Kind
     Album,
     Artist,
     Playlist,
+    /// A mood or a genre: a page of shelves.
+    Mood,
 };
 
 /// Something shown by its picture: an album, an artist or a playlist, which has a page of its
@@ -30,9 +32,21 @@ struct Card
     QString line{};
     QUrl picture{};
     std::optional<Song> song{};
+    /// Of a mix, which has no page in the catalogue; its picture is made of their covers.
+    QList<Song> songs{};
 
     friend bool operator==(const Card&, const Card&) = default;
 };
+
+[[nodiscard]] inline Card cardOf(const Song& song)
+{
+    return {.kind = Kind::Song,
+            .id = song.id,
+            .title = song.title,
+            .line = song.artistNames(),
+            .picture = song.cover,
+            .song = song};
+}
 
 struct Shelf
 {

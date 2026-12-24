@@ -57,19 +57,20 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, in
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(gap::related(), gap::small(), gap::related(), gap::small());
     row->setSpacing(gap::items());
-    if (look == Look::Numbered) {
+    if (look == Look::Numbered || look == Look::Ranked) {
         auto* place = new NumberLabel(QString::number(number), Role::Body);
         setTone(place, Tone::Muted);
         place->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         place->setMinimumWidth(scaled(kNumber));
         row->addWidget(place);
-    } else {
+    }
+    if (look != Look::Numbered) {
         auto* cover = new Cover(covers, kCover);
         cover->setCover(song.cover);
         row->addWidget(cover);
     }
     row->addLayout(words, 1);
-    if (look == Look::Wide) {
+    if (look == Look::Wide || look == Look::Ranked) {
         m_album = new ElidedLabel(song.album.name);
         setRole(m_album, Role::Small);
         setTone(m_album, Tone::Muted);

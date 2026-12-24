@@ -6,14 +6,18 @@
 #include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/choices.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "tk/ui/text.h"
 #include "ui/cover_colours.h"
 #include "ui/look.h"
+#include "ui/pages/browse_page.h"
+#include "ui/pages/home_page.h"
 #include "ui/pages/search_page.h"
 #include "ui/parts/card_grid.h"
+#include "ui/parts/mood_grid.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_button.h"
 #include "ui/parts/seek_line.h"
@@ -26,11 +30,13 @@
 
 #include <QApplication>
 #include <QBuffer>
+#include <QComboBox>
 #include <QImage>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -57,6 +63,23 @@ QByteArray picture(const QColor& colour)
 
 } // namespace
 
+/// Notes every window that opens beside the one under test: a part shown before it has its place.
+class StrayWindows : public QObject
+{
+public:
+    QStringList seen;
+
+    bool eventFilter(QObject* object, QEvent* event) override
+    {
+        const auto* widget = event->type() == QEvent::Show ? qobject_cast<QWidget*>(object) : nullptr;
+        if (widget != nullptr && widget->windowType() == Qt::Window &&
+            qobject_cast<const ui::MainWindow*>(widget) == nullptr) {
+            seen.append(QString::fromLatin1(widget->metaObject()->className()));
+        }
+        return false;
+    }
+};
+
 /// From typing words to music that goes on, by the window's own controls.
 class ListeningTest : public QObject
 {
@@ -67,6 +90,7 @@ private Q_SLOTS:
     {
         QStandardPaths::setTestModeEnabled(true);
         QGuiApplication::setApplicationDisplayName(u"Olivia"_s);
+        qApp->installEventFilter(&m_stray);
     }
 
     void init()
@@ -113,6 +137,8 @@ private Q_SLOTS:
         m_player.reset();
         m_covers.reset();
         m_look.reset();
+        const QStringList stray = std::exchange(m_stray.seen, {});
+        QVERIFY2(stray.isEmpty(), qPrintable(stray.join(u' ')));
     }
 
     void fromWordsToMusicThatGoesOn()
@@ -217,12 +243,12 @@ private Q_SLOTS:
         QCOMPARE(m_player->song().id, u"b"_s);
         QVERIFY(!skip->isVisible());
 
-        m_window->setEngineReady(false);
+        m_window->setEngine({});
         m_sounds->sounds.clear();
         m_playback->play(song(u"b"_s, u"Paper Lanterns"_s));
         QCOMPARE(line(), u"Starts when Olivia is ready"_s);
         QVERIFY(playButton()->isBusy());
-        m_window->setEngineReady(true);
+        m_window->setEngine({.state = services::Engine::State::Ready});
         QCOMPARE(line(), u"Getting the song..."_s);
     }
 
@@ -378,6 +404,122 @@ private Q_SLOTS:
         noFaults();
     }
 
+    void aFirstStartOffersMusicAtOnce()
+    {
+        fillBrowse();
+        m_window->openPlace(ui::MainWindow::Liked);
+        m_window->openPlace(ui::MainWindow::Home);
+        QTRY_COMPARE(tiles().size(), 3);
+        QVERIFY(heading(u"Welcome to Olivia"_s));
+        QVERIFY(heading(u"Popular in India"_s));
+        QCOMPARE(moods().size(), 2);
+        noFaults();
+        QTest::mouseClick(tiles().first(), Qt::LeftButton);
+        QCOMPARE(m_player->song().id, u"a"_s);
+
+        moods().first()->click();
+        QTRY_VERIFY(heading(u"Quiet evenings"_s));
+        QCOMPARE(tiles().size(), 1);
+        noFaults();
+        QTest::keyClick(m_window.get(), Qt::Key_Left, Qt::AltModifier);
+        QTRY_COMPARE(m_window->place(), static_cast<int>(ui::MainWindow::Home));
+        button(u"All moods"_s)->click();
+        QCOMPARE(m_window->place(), static_cast<int>(ui::MainWindow::Browse));
+        QTRY_COMPARE(moods().size(), 3);
+        QVERIFY(heading(u"Calm"_s));
+        QCOMPARE(tiles().size(), 1);
+        noFaults();
+    }
+
+    void homeGrowsFromWhatWasHeard()
+    {
+        fillBrowse();
+        const QDateTime now = QDateTime::currentDateTime();
+        m_library->addPlay(song(u"a"_s, u"Lantern Season"_s), 60s, now.addSecs(-60));
+        m_library->addPlay(song(u"b"_s, u"Paper Lanterns"_s), 60s, now);
+        m_window->openPlace(ui::MainWindow::Liked);
+        m_window->openPlace(ui::MainWindow::Home);
+        QVERIFY(heading(u"Home"_s));
+        QVERIFY(heading(u"Because you played Mira Vale"_s));
+        noFaults();
+        QCOMPARE(m_catalogue->asked.last(), u"b"_s);
+        m_catalogue->answer(m_catalogue->asked.size() - 1,
+                            {.songs = {song(u"c"_s, u"Monsoon Radio"_s), song(u"d"_s, u"Northbound"_s)}});
+        QTRY_COMPARE(tiles().size(), 5); // two like it, one new album, two heard
+        noFaults();
+        m_window->resize(760, 520);
+        noFaults();
+    }
+
+    void whatWasHeardCanBeForgottenAndTakenBack()
+    {
+        m_library->addPlay(song(u"a"_s, u"Lantern Season"_s), 60s, QDateTime::currentDateTime());
+        m_places.showRecent();
+        QTRY_COMPARE(rows().size(), 1);
+        noFaults();
+        button(u"Clear"_s)->click();
+        QTRY_VERIFY(rows().isEmpty());
+        QVERIFY(button(u"Clear"_s) == nullptr);
+        noFaults();
+        button(u"Undo"_s)->click();
+        QTRY_COMPARE(rows().size(), 1);
+    }
+
+    void browseShowsTheChartsOfACountry()
+    {
+        fillBrowse();
+        m_window->openPlace(ui::MainWindow::Browse);
+        QTRY_COMPARE(rows().size(), 3);
+        noFaults();
+        auto* country = m_window->findChild<QComboBox*>(u"chartCountry"_s);
+        QCOMPARE(country->currentText(), u"India"_s);
+        QCOMPARE(country->itemText(0), u"Everywhere"_s);
+        const int norway = country->findText(u"Norway"_s);
+        QVERIFY(norway > 0);
+        country->setCurrentIndex(norway);
+        Q_EMIT country->activated(norway);
+        QCOMPARE(m_catalogue->charted.last(), u"NO"_s);
+        QCOMPARE(m_settings->chartCountry(), u"NO"_s);
+
+        QTRY_VERIFY(button(u"Play all"_s) != nullptr);
+        button(u"Play all"_s)->click();
+        QTRY_COMPARE(m_playback->queue().part(core::Queue::Part::List).size(), 2);
+
+        auto* tabs = m_window->findChild<ui::BrowsePage*>()->findChild<tk::ui::Tabs*>();
+        tabs->setCurrent(ui::BrowsePage::NewMusic);
+        QTRY_COMPARE(tiles().size(), 1);
+        QVERIFY(heading(u"New albums"_s));
+        noFaults();
+    }
+
+    void chartsThatDoNotComeCanBeAskedForAgain()
+    {
+        m_catalogue->charts.error = CatalogueError::Refused;
+        m_window->openPlace(ui::MainWindow::Browse);
+        QTRY_VERIFY(button(u"Try again"_s) != nullptr);
+        noFaults();
+        fillBrowse();
+        button(u"Try again"_s)->click();
+        QTRY_COMPARE(rows().size(), 3);
+    }
+
+    void homeSaysHowTheEngineIsComing()
+    {
+        using services::Engine;
+        m_window->setEngine({.state = Engine::State::Fetching, .fetched = 14'000'000, .total = 34'000'000});
+        auto* line = m_window->findChild<ui::HomePage*>()->findChild<tk::ui::ProgressLine*>();
+        QVERIFY(line->isVisible());
+        noFaults();
+        m_window->setEngine({.state = Engine::State::Missing, .problem = Engine::Problem::Offline});
+        QVERIFY(!line->isVisible());
+        const QSignalSpy wanted(m_window.get(), &ui::MainWindow::engineWanted);
+        m_window->findChild<tk::ui::NoteBox*>(u"noEngine"_s)->actionButton()->click();
+        QCOMPARE(wanted.size(), 1);
+        noFaults();
+        m_window->setEngine({.state = Engine::State::Ready});
+        QVERIFY(!m_window->findChild<tk::ui::NoteBox*>(u"noEngine"_s)->isVisible());
+    }
+
     void aLongListShowsItsNextSongsAndTheWayToTheRest()
     {
         QList<core::Song> list;
@@ -466,6 +608,36 @@ private:
         rows.removeIf([](const ui::SongRow* row) { return !row->isVisible(); });
         return rows;
     }
+    void fillBrowse()
+    {
+        const core::Card quiet{.kind = core::Kind::Mood, .id = u"FEmood calm"_s, .title = u"Calm"_s};
+        const core::Card loud{.kind = core::Kind::Mood, .id = u"FEmood party"_s, .title = u"Party"_s};
+        const core::Card folk{.kind = core::Kind::Mood, .id = u"FEmood folk"_s, .title = u"Folk"_s};
+        const core::Card list{.kind = core::Kind::Playlist, .id = u"VLquiet"_s, .title = u"Still water"_s};
+        const core::Card tide{.kind = core::Kind::Album,
+                              .id = u"MPREb_tide"_s,
+                              .title = u"Low Tide Letters"_s,
+                              .line = u"Mira Vale"_s};
+        m_catalogue->charts = {
+            .songs = m_catalogue->found.songs, .country = u"IN"_s, .countries = {u"IN"_s, u"ZZ"_s, u"NO"_s}};
+        m_catalogue->newest.page.shelves = {{.title = u"Albums & singles"_s, .cards = {tide}}};
+        m_catalogue->moodPage.page.shelves = {{.title = u"Moods & moments"_s, .cards = {quiet, loud}},
+                                              {.title = u"Genres"_s, .cards = {folk}}};
+        m_catalogue->pages[quiet.id].page.shelves = {{.title = u"Quiet evenings"_s, .cards = {list}}};
+    }
+    [[nodiscard]] QList<ui::MoodTile*> moods() const
+    {
+        QList<ui::MoodTile*> shown = m_window->findChildren<ui::MoodTile*>();
+        shown.removeIf([](const ui::MoodTile* one) { return !one->isVisible(); });
+        return shown;
+    }
+    /// Whether these words stand as a title or a heading in sight.
+    [[nodiscard]] bool heading(const QString& words) const
+    {
+        return std::ranges::any_of(
+            m_window->findChildren<tk::ui::ElidedLabel*>(),
+            [&words](const tk::ui::ElidedLabel* one) { return one->isVisible() && one->text() == words; });
+    }
     void fillPages()
     {
         const core::Card mira{.kind = core::Kind::Artist, .id = u"UCmira"_s, .title = u"Mira Vale"_s};
@@ -524,6 +696,7 @@ private:
                                   qPrintable(faults.join(u'\n')), 500);
     }
 
+    StrayWindows m_stray;
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<FakeServer> m_server;
     std::unique_ptr<core::Settings> m_settings;

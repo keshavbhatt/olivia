@@ -6,7 +6,7 @@
 
 namespace olivia::ui {
 
-/// Where any part of the window asks for the page of an album, an artist or a playlist.
+/// Where any part of the window asks for a page.
 class Places : public QObject
 {
     Q_OBJECT
@@ -19,9 +19,16 @@ public:
     ~Places() override = default;
 
     void open(const core::Card& card) { Q_EMIT asked(card); }
+    /// All of a shelf that had room for one row.
+    void showAll(const core::Shelf& shelf) { Q_EMIT shelfAsked(shelf); }
+    void showRecent() { Q_EMIT recentAsked(); }
+    void showMoods() { Q_EMIT moodsAsked(); }
 
 Q_SIGNALS:
     void asked(const core::Card& card);
+    void shelfAsked(const core::Shelf& shelf);
+    void recentAsked();
+    void moodsAsked();
 };
 
 } // namespace olivia::ui

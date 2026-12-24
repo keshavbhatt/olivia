@@ -44,6 +44,10 @@ public:
     [[nodiscard]] int volume() const;
     void setVolume(int volume);
     /// The latest words searched for, newest first.
+    /// Whose top songs Browse shows: two letters, or empty for the listener's own country.
+    [[nodiscard]] QString chartCountry() const;
+    void setChartCountry(const QString& country);
+
     [[nodiscard]] QStringList pastSearches() const;
     void addPastSearch(const QString& words);
     void clearPastSearches();

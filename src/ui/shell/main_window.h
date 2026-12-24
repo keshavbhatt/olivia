@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/music/page.h"
+#include "services/engine/engine.h"
 #include "ui/music.h"
+#include "ui/pages/browse_page.h"
 #include "ui/shell/backdrop.h"
 
 #include <QWidget>
@@ -16,6 +18,7 @@ class Rail;
 
 namespace olivia::ui {
 
+class HomePage;
 class InfoSheets;
 class Look;
 class PlayerBar;
@@ -52,12 +55,17 @@ public:
     void search(const QString& words);
     /// Opens the page of an album, an artist or a playlist.
     void openPage(const core::Card& card);
+    void openBrowse(BrowsePage::Tab tab);
     /// To the page before this one; does nothing on a place of the rail.
     void goBack();
-    void setEngineReady(bool ready);
+    void setEngine(const services::Engine::Status& engine);
     [[nodiscard]] InfoSheets& info() const { return *m_info; }
     /// In front of the other windows, out of the taskbar if it was there.
     void bringForward();
+
+Q_SIGNALS:
+    /// Look for the playback engine, or a newer one, now.
+    void engineWanted();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -79,6 +87,8 @@ private:
     QList<QWidget*> m_trail;
     tk::ui::Rail* m_rail;
     QStackedWidget* m_pages;
+    HomePage* m_home;
+    BrowsePage* m_browse;
     PlayerBar* m_bar;
     InfoSheets* m_info;
     TopBar* m_top;

@@ -39,8 +39,6 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     connect(m_list, &SongList::songClicked, this,
             [this](int index) { m_music.playback.play(m_list->songs(), index, tr("Liked songs")); });
 
-    m_body->addWidget(makeNone());
-    m_body->addWidget(makeList());
     auto* head = new QHBoxLayout;
     head->setContentsMargins(pad::page(), 0, pad::page(), 0);
     head->addWidget(m_head);
@@ -49,6 +47,8 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     column->setSpacing(gap::groups());
     column->addLayout(head);
     column->addLayout(m_body, 1);
+    m_body->addWidget(makeNone());
+    m_body->addWidget(makeList());
 
     connect(&music.library, &services::Library::likedChanged, this, [this] {
         m_stale = true;

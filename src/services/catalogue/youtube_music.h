@@ -28,6 +28,9 @@ public:
     [[nodiscard]] QFuture<PageAnswer> searchAll(const QString& words) override;
     [[nodiscard]] QFuture<PageAnswer> search(const QString& words, core::Kind kind) override;
     [[nodiscard]] QFuture<PageAnswer> open(const QString& pageId) override;
+    [[nodiscard]] QFuture<ChartAnswer> chart(const QString& country) override;
+    [[nodiscard]] QFuture<PageAnswer> newMusic() override;
+    [[nodiscard]] QFuture<PageAnswer> moods() override;
     [[nodiscard]] QFuture<PageAnswer> morePage(const QString& next) override;
     [[nodiscard]] QFuture<SongPage> radio(const QString& radio) override;
     [[nodiscard]] QFuture<Suggestions> suggest(const QString& typed) override;

@@ -125,6 +125,50 @@ private Q_SLOTS:
         QVERIFY(library.likedPages(olivia::core::Kind::Artist).isEmpty());
     }
 
+    void favouritesAreOnePerArtist()
+    {
+        Library library(m_file);
+        const auto by = [](const QString& id, const QString& artist) {
+            Song one = song(id);
+            one.artists = {{artist, {}}};
+            return one;
+        };
+        const QDateTime now = QDateTime::currentDateTime();
+        for (int i = 0; i < 2; ++i) {
+            library.addPlay(by(u"a"_s, u"Mira Vale"_s), 60s, now.addSecs(-i));
+        }
+        library.addPlay(by(u"b"_s, u"Mira Vale"_s), 60s, now);
+        library.setLiked(by(u"c"_s, u"Ida Berg"_s), true);
+        library.addPlay(by(u"d"_s, u"Kavi Anand"_s), 60s, now.addDays(-90));
+        const QStringList liked{u"c"_s, u"a"_s, u"d"_s};
+        QCOMPARE(ids(library.favourites(5)), liked);
+        QCOMPARE(library.favourites(1).size(), 1);
+        QVERIFY(library.isFavoured(by(u"x"_s, u"IDA BERG"_s)));
+        QVERIFY(!library.isFavoured(by(u"x"_s, u"Mira Vale"_s)));
+        library.setLiked(by(u"c"_s, u"Ida Berg"_s), false);
+        QVERIFY(!library.isFavoured(by(u"x"_s, u"Ida Berg"_s)));
+    }
+
+    void listsLastForAWhileAndGoWithTheHistory()
+    {
+        Library library(m_file);
+        const QDateTime now = QDateTime::currentDateTime();
+        library.addPlay(song(u"a"_s), 60s, now);
+        library.keepList(u"mix 0"_s, {song(u"c"_s), song(u"b"_s)});
+        const QStringList kept{u"c"_s, u"b"_s};
+        QCOMPARE(ids(library.list(u"mix 0"_s, now.addSecs(-60))), kept);
+        QVERIFY(library.list(u"mix 0"_s, now.addSecs(60)).isEmpty());
+        QVERIFY(library.list(u"mix 1"_s, now.addSecs(-60)).isEmpty());
+        library.keepList(u"mix 0"_s, {song(u"b"_s)});
+        QCOMPARE(library.list(u"mix 0"_s, now.addSecs(-60)).size(), 1);
+
+        const QList<Library::Play> plays = library.clearPlays();
+        QVERIFY(library.recentlyPlayed(9).isEmpty());
+        QVERIFY(library.list(u"mix 0"_s, now.addSecs(-60)).isEmpty());
+        library.restorePlays(plays);
+        QCOMPARE(ids(library.recentlyPlayed(9)), QStringList{u"a"_s});
+    }
+
     void rememberWhatWasHeard()
     {
         Library library(m_file);

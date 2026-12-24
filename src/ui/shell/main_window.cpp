@@ -7,9 +7,12 @@
 #include "ui/cover_colours.h"
 #include "ui/look.h"
 #include "ui/pages/catalogue_page.h"
+#include "ui/pages/home_page.h"
 #include "ui/pages/liked_page.h"
+#include "ui/pages/mood_page.h"
 #include "ui/pages/saved_page.h"
 #include "ui/pages/search_page.h"
+#include "ui/pages/shelf_page.h"
 #include "ui/parts/app_mark.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/places.h"
@@ -81,6 +84,8 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_look(look)
     , m_rail(new tk::ui::Rail(QGuiApplication::applicationDisplayName(), u"headphones"_s))
     , m_pages(new QStackedWidget)
+    , m_home(new HomePage(music))
+    , m_browse(new BrowsePage(music))
     , m_bar(new PlayerBar(music))
     , m_info(new InfoSheets(this))
     , m_top(new TopBar(music))
@@ -100,6 +105,11 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(m_rail, &tk::ui::Rail::currentChanged, this, &MainWindow::openPlace);
     connect(m_pages, &QStackedWidget::currentChanged, this, &MainWindow::onPageChanged);
     connect(&music.places, &Places::asked, this, &MainWindow::openPage);
+    connect(&music.places, &Places::shelfAsked, this,
+            [this](const core::Shelf& shelf) { addVisit(new ShelfPage(m_music, shelf)); });
+    connect(&music.places, &Places::recentAsked, this, [this] { addVisit(new RecentPage(m_music)); });
+    connect(&music.places, &Places::moodsAsked, this, [this] { openBrowse(BrowsePage::Moods); });
+    connect(m_home, &HomePage::engineWanted, this, &MainWindow::engineWanted);
 
     m_info->fillMenu(m_top->menu());
     connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
@@ -144,6 +154,10 @@ MainWindow::~MainWindow() = default;
 QWidget* MainWindow::makePlace(int place)
 {
     switch (place) {
+    case Home:
+        return m_home;
+    case Browse:
+        return m_browse;
     case Liked:
         return makeLiked();
     case AlbumsAndArtists:
@@ -196,9 +210,19 @@ void MainWindow::openPage(const core::Card& card)
     if (card.id.isEmpty() || (open != nullptr && open->about().id == card.id)) {
         return;
     }
-    auto* page = new CataloguePage(m_music, card);
-    addVisit(page);
-    page->setFocus();
+    if (!card.songs.isEmpty()) {
+        addVisit(new ShelfPage(m_music, {.title = card.title, .songs = card.songs}));
+    } else if (card.kind == core::Kind::Mood) {
+        addVisit(new MoodPage(m_music, card));
+    } else {
+        addVisit(new CataloguePage(m_music, card));
+    }
+}
+
+void MainWindow::openBrowse(BrowsePage::Tab tab)
+{
+    m_browse->showTab(tab);
+    openPlace(Browse);
 }
 
 void MainWindow::addVisit(QWidget* page)
@@ -212,6 +236,7 @@ void MainWindow::addVisit(QWidget* page)
     m_pages->addWidget(page);
     m_pages->setCurrentWidget(page);
     m_rail->setCurrent(-1);
+    page->setFocus();
 }
 
 void MainWindow::goBack()
@@ -236,9 +261,10 @@ void MainWindow::onPageChanged()
     m_top->search().setWords(found != nullptr ? found->words() : QString());
 }
 
-void MainWindow::setEngineReady(bool ready)
+void MainWindow::setEngine(const services::Engine::Status& engine)
 {
-    m_bar->setEngineReady(ready);
+    m_home->setEngine(engine);
+    m_bar->setEngineReady(engine.state == services::Engine::State::Ready);
 }
 
 void MainWindow::placeQueue()

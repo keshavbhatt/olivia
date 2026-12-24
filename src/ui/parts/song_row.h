@@ -30,6 +30,7 @@ public:
         Wide,     ///< with the album and the length
         Narrow,   ///< in the queue
         Numbered, ///< in an album: its number stands for the cover
+        Ranked,   ///< as Wide, with its number before the cover
     };
 
     SongRow(services::Covers& covers, const core::Song& song, Look look, int number = 0,

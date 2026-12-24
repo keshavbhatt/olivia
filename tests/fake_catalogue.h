@@ -33,6 +33,19 @@ public:
         return QtFuture::makeReadyValueFuture(
             pages.value(pageId, {.error = olivia::services::CatalogueError::Offline}));
     }
+    QFuture<olivia::services::ChartAnswer> chart(const QString& country) override
+    {
+        charted.append(country);
+        return QtFuture::makeReadyValueFuture(charts);
+    }
+    QFuture<olivia::services::PageAnswer> newMusic() override
+    {
+        return QtFuture::makeReadyValueFuture(newest);
+    }
+    QFuture<olivia::services::PageAnswer> moods() override
+    {
+        return QtFuture::makeReadyValueFuture(moodPage);
+    }
     QFuture<olivia::services::PageAnswer> morePage(const QString& next) override { return open(next); }
     QFuture<olivia::services::SongPage> radio(const QString& radio) override { return ask(radio); }
     QFuture<olivia::services::Suggestions> suggest(const QString& /*typed*/) override
@@ -53,6 +66,10 @@ public:
     QHash<olivia::core::Kind, olivia::services::PageAnswer> kinds;
     QHash<QString, olivia::services::PageAnswer> pages;
     QStringList opened;
+    olivia::services::ChartAnswer charts;
+    QStringList charted;
+    olivia::services::PageAnswer newest;
+    olivia::services::PageAnswer moodPage;
     olivia::services::Suggestions suggested;
     QStringList searched;
     QStringList asked;

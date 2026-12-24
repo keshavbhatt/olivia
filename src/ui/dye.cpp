@@ -221,4 +221,17 @@ void dye(Tokens& t, const Dyestuff& stuff, bool black)
     setDerived(t, stuff);
 }
 
+MoodColours moodColours(double hue)
+{
+    constexpr double kFullTurn = 360;
+    constexpr double kTurnTo = 34;
+    const QColor ink(255, 255, 255);
+    Hsl from{.h = std::fmod(hue, kFullTurn), .s = 55, .l = 36};
+    while (contrast(ink, toColor(from)) < kTextContrast) {
+        --from.l;
+    }
+    const Hsl to{.h = std::fmod(hue + kTurnTo, kFullTurn), .s = 55, .l = std::min(22.0, from.l)};
+    return {.from = toColor(from), .to = toColor(to), .ink = ink};
+}
+
 } // namespace olivia::ui

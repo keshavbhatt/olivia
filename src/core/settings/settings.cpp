@@ -104,6 +104,17 @@ void Settings::setVolume(int volume)
     m_store.setValue(keys::kVolume, std::clamp(volume, 0, kFullVolume));
 }
 
+QString Settings::chartCountry() const
+{
+    const QString country = m_store.value(keys::kChartCountry).toString();
+    return country.size() == 2 ? country : QString();
+}
+
+void Settings::setChartCountry(const QString& country)
+{
+    m_store.setValue(keys::kChartCountry, country);
+}
+
 QStringList Settings::pastSearches() const
 {
     return m_store.value(keys::kPastSearches).toStringList().mid(0, kMostPastSearches);

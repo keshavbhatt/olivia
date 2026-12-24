@@ -16,6 +16,8 @@ qt_add_library(olivia_services STATIC
     engine/engine_release.h
     engine/sound_finder.cpp
     engine/sound_finder.h
+    home/home_music.cpp
+    home/home_music.h
     library/library.cpp
     library/library.h
     library/listening_log.cpp

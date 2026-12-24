@@ -73,6 +73,7 @@ Playlist playlistOf(const core::Page& page)
         return {.songs = page.songs(), .name = page.about.title, .subject = page.about.title};
     case Kind::Playlist:
     case Kind::Song:
+    case Kind::Mood:
         break;
     }
     return {.songs = page.songs(), .name = page.about.title, .subject = words("The playlist")};
@@ -82,6 +83,10 @@ void playCard(const Music& music, const core::Card& card, QWidget* part)
 {
     if (card.song) {
         music.playback.play(*card.song);
+        return;
+    }
+    if (!card.songs.isEmpty()) {
+        playAll(music, {.songs = card.songs, .name = card.title, .subject = card.title}, part);
         return;
     }
     // The card may be gone by the time its songs are there; the window is not.

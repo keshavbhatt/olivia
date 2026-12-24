@@ -107,7 +107,8 @@ int main(int argc, char* argv[])
     const services::ListeningLog log(player, library);
     playback.setTaste(
         {.heardToday = [&library] { return library.playedSince(QDate::currentDate().startOfDay()); },
-         .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); }});
+         .never = [&library](const core::Song& song) { return library.isNotForMe(song.id); },
+         .favoured = [&library](const core::Song& song) { return library.isFavoured(song); }});
     const auto keepSession = [&library, &playback, &player] {
         library.keepSession({.songs = playback.queue().songs(), .position = player.position()});
     };
@@ -124,10 +125,9 @@ int main(int argc, char* argv[])
                            .playback = playback,
                            .places = places},
                           look);
-    const auto tellReady = [&window, &engine] {
-        window.setEngineReady(engine.state() == services::Engine::State::Ready);
-    };
+    const auto tellReady = [&window, &engine] { window.setEngine(engine.status()); };
     QObject::connect(&engine, &services::Engine::changed, &window, tellReady);
+    QObject::connect(&window, &ui::MainWindow::engineWanted, &engine, &services::Engine::look);
     engine.start();
     tellReady();
     const services::Library::Session last = library.session();

@@ -7,18 +7,32 @@ qt_add_library(olivia_ui STATIC
     look.cpp
     look.h
     music.h
+    pages/browse_page.cpp
+    pages/browse_page.h
     pages/catalogue_page.cpp
     pages/catalogue_page.h
+    pages/home_page.cpp
+    pages/home_page.h
     pages/liked_page.cpp
     pages/liked_page.h
+    pages/mood_page.cpp
+    pages/mood_page.h
     pages/saved_page.cpp
     pages/saved_page.h
     pages/search_page.cpp
     pages/search_page.h
+    pages/shelf_page.cpp
+    pages/shelf_page.h
     parts/app_mark.cpp
     parts/app_mark.h
+    parts/country.cpp
+    parts/country.h
     parts/cover.cpp
     parts/cover.h
+    parts/failed.cpp
+    parts/failed.h
+    parts/mood_grid.cpp
+    parts/mood_grid.h
     parts/play_button.cpp
     parts/play_button.h
     parts/card_grid.cpp

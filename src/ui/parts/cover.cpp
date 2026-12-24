@@ -19,6 +19,7 @@ namespace {
 constexpr int kLargeSide = 200;
 /// Covers are asked for sharp enough for any screen.
 constexpr int kSharp = 2;
+constexpr int kQuarters = 4;
 
 } // namespace
 
@@ -58,6 +59,7 @@ void Cover::setCover(const QUrl& cover)
         return;
     }
     m_cover = cover;
+    m_quarters.clear();
     const auto take = [this](const QImage& image) {
         m_image = image;
         m_drawn = {};
@@ -74,6 +76,35 @@ void Cover::setCover(const QUrl& cover)
             take(image);
         }
     });
+}
+
+void Cover::setCovers(const QList<QUrl>& covers)
+{
+    if (covers.size() < kQuarters) {
+        setCover(covers.value(0));
+        return;
+    }
+    const int side = tk::ui::scaled(m_side) * kSharp / 2;
+    m_cover.clear();
+    m_quarters = covers.first(kQuarters);
+    m_image = QImage(side * 2, side * 2, QImage::Format_ARGB32_Premultiplied);
+    m_image.fill(tk::ui::tokens().fill);
+    m_drawn = {};
+    for (int i = 0; i < kQuarters; ++i) {
+        const auto take = [this, i, side, asked = m_quarters](const QImage& image) {
+            if (asked != m_quarters || image.isNull()) {
+                return;
+            }
+            const int least = std::min(image.width(), image.height());
+            const QRect middle((image.width() - least) / 2, (image.height() - least) / 2, least, least);
+            QPainter p(&m_image);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.drawImage(QRect((i % 2) * side, (i / 2) * side, side, side), image, middle);
+            m_drawn = {};
+            update();
+        };
+        m_covers.ask(m_quarters.at(i), side, this, take);
+    }
 }
 
 void Cover::paintEvent(QPaintEvent* /*event*/)

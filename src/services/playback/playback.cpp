@@ -171,6 +171,9 @@ QList<Song> Playback::picks(QList<Song> candidates) const
     if (m_taste.never) {
         candidates.removeIf(m_taste.never);
     }
+    if (m_taste.favoured) {
+        candidates = core::favouredFirst(candidates, m_taste.favoured);
+    }
     if (m_taste.heardToday) {
         const QList<Song> fresh = core::picksFrom(candidates, m_taste.heardToday() + heard());
         if (!fresh.isEmpty()) {

@@ -53,8 +53,10 @@ public:
     /// Says which songs may be picked now; when none of them may, any that `never` does not name.
     struct Taste
     {
-        std::function<QList<core::Song>()> heardToday;
-        std::function<bool(const core::Song&)> never;
+        std::function<QList<core::Song>()> heardToday{};
+        std::function<bool(const core::Song&)> never{};
+        /// What the listener is known to like comes earlier.
+        std::function<bool(const core::Song&)> favoured{};
     };
     void setTaste(Taste taste) { m_taste = std::move(taste); }
 
@@ -78,6 +80,11 @@ public:
     void setSecondsShown(int seconds) { m_secondsShown = seconds; }
     /// Until the next song takes the place of one that cannot be heard; 0 when none will.
     [[nodiscard]] int secondsToNext() const { return m_secondsToNext; }
+    /// Too many songs in a row could not be heard.
+    [[nodiscard]] bool hasGivenUp() const
+    {
+        return m_failures >= kMostFailures && m_player.state() == Player::State::Failed;
+    }
 
     /// Finds other songs like the one the listener chose.
     void pickAgain();
