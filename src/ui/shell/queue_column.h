@@ -5,6 +5,7 @@
 
 #include <QWidget>
 
+class QScrollArea;
 class QVBoxLayout;
 
 namespace olivia::ui {
@@ -35,6 +36,9 @@ private:
         QStringList queued;
         QStringList list;
         QStringList picked;
+        qsizetype queuedMore = 0;
+        qsizetype listMore = 0;
+        QString listName;
         QString chosen;
         bool picking = false;
         bool failed = false;
@@ -47,16 +51,20 @@ private:
     void fitWidth();
     void addHead(const QString& title, QWidget* action = nullptr);
     void addWords(QWidget* words, Qt::Alignment alignment = {});
-    void addSongs(core::Queue::Part part);
+    void addSongs(core::Queue::Part part, qsizetype most);
+    /// A part the listener chose: its head, the first songs, and a way to the others.
+    void addChosen(core::Queue::Part part, const QString& title, qsizetype& most);
     void addRepeats();
     void addPicks(const Shown& shown);
 
     Music m_music;
     Cover* m_cover;
-    QWidget* m_body = nullptr;
+    QScrollArea* m_body = nullptr;
     QVBoxLayout* m_bodyColumn = nullptr;
     QVBoxLayout* m_column;
     Shown m_shown;
+    qsizetype m_queuedRows;
+    qsizetype m_listRows;
 };
 
 } // namespace olivia::ui

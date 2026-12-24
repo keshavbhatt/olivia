@@ -39,7 +39,10 @@ public:
     void setCurrent(bool current);
     /// Adds a small button before the length, for the pointer and the keyboard.
     void addAction(QWidget* action);
+    /// The song's menu, at the very end.
+    void addMenu(QWidget* opener);
 
+    [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
 
 Q_SIGNALS:

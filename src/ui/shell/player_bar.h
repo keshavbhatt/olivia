@@ -58,10 +58,14 @@ private:
     void onState();
     void onPosition();
     void showLine();
+    void fitWords();
+    /// Shares the width out between the parts.
+    void arrange();
 
     Music m_music;
     Cover* m_cover;
     tk::ui::IconTile* m_tile;
+    QWidget* m_words = nullptr;
     tk::ui::ElidedLabel* m_title;
     tk::ui::ElidedLabel* m_line;
     QPushButton* m_skip;

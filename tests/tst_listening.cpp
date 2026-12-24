@@ -294,6 +294,26 @@ private Q_SLOTS:
         QVERIFY(!m_library->isLiked(u"a"_s));
     }
 
+    void aLongListShowsItsNextSongsAndTheWayToTheRest()
+    {
+        QList<core::Song> list;
+        for (int i = 0; i < 30; ++i) {
+            list.append(song(u"long%1"_s.arg(i), u"Song %1"_s.arg(i)));
+        }
+        m_playback->play(list, 0, u"Liked songs"_s);
+        QTRY_VERIFY(button(u"26 more songs"_s) != nullptr);
+        const QList<tk::ui::Paragraph*> words = m_window->findChildren<tk::ui::Paragraph*>();
+        QVERIFY(std::ranges::any_of(words, [](const tk::ui::Paragraph* one) {
+            return one->isVisible() && one->paragraph().startsWith(u"Similar songs"_s);
+        }));
+        noFaults();
+        button(u"26 more songs"_s)->click();
+        QTRY_VERIFY(button(u"6 more songs"_s) != nullptr);
+        m_playback->clear(core::Queue::Part::List);
+        QTRY_VERIFY(button(u"6 more songs"_s) == nullptr);
+        QCOMPARE(m_player->song().id, u"long0"_s);
+    }
+
     void shuffleAndRepeatShowAndWork()
     {
         m_playback->play(m_catalogue->found.songs, 0);
@@ -374,6 +394,15 @@ private:
     void noFaults() const
     {
         QCoreApplication::processEvents();
+        // Words given no room at all are not "clipped" to the guards.
+        for (const tk::ui::ElidedLabel* label : m_window->findChildren<tk::ui::ElidedLabel*>()) {
+            QVERIFY2(
+                !label->isVisible() || label->text().isEmpty() || label->width() >= 24,
+                qPrintable(u"no room for: %1 (%2 px in %3, window %4)"_s.arg(label->text().left(20))
+                               .arg(label->width())
+                               .arg(QString::fromLatin1(label->parentWidget()->metaObject()->className()))
+                               .arg(m_window->width())));
+        }
         const QStringList faults = tk::ui::testing::allFaults(m_window.get());
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
     }

@@ -122,7 +122,8 @@ private Q_SLOTS:
                                            .chosen = song(u"c"_s),
                                            .queued = {song(u"q1"_s), song(u"q2"_s)},
                                            .list = {song(u"q1"_s)},
-                                           .picked = {song(u"p"_s)}},
+                                           .picked = {song(u"p"_s)},
+                                           .listName = u"Liked songs"_s},
                                  .position = 83s});
         }
         const Library::Session session = Library(m_file).session();
@@ -133,6 +134,7 @@ private Q_SLOTS:
         QCOMPARE(ids(session.songs.list), QStringList{u"q1"_s});
         QCOMPARE(ids(session.songs.picked), QStringList{u"p"_s});
         QCOMPARE(session.position, 83s);
+        QCOMPARE(session.songs.listName, u"Liked songs"_s);
         QVERIFY(!Library(m_dir->filePath(u"new.db"_s)).session().songs.current);
     }
 

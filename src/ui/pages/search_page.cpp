@@ -176,7 +176,7 @@ QWidget* SearchPage::found(const QList<core::Song>& songs)
         });
         row->addAction(add);
         row->addAction(likeButton(m_music, song));
-        row->addAction(moreButton(m_music, song));
+        row->addMenu(moreButton(m_music, song));
         const auto mark = [this, row] {
             row->setCurrent(m_music.playback.player().song().id == row->song().id);
         };

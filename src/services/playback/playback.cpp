@@ -41,10 +41,10 @@ void Playback::play(const Song& song)
     start();
 }
 
-void Playback::play(const QList<Song>& list, qsizetype from)
+void Playback::play(const QList<Song>& list, qsizetype from, const QString& name)
 {
     if (from >= 0 && from < list.size()) {
-        m_queue.play(list, from);
+        m_queue.play(list, from, name);
         m_failures = 0;
         start();
     }
@@ -73,6 +73,12 @@ void Playback::playLast(const Song& song)
 void Playback::remove(Queue::Part part, qsizetype index)
 {
     m_queue.removeAt(part, index);
+    refresh();
+}
+
+void Playback::clear(Queue::Part part)
+{
+    m_queue.clear(part);
     refresh();
 }
 

@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -32,11 +33,13 @@ constexpr int kCover = 284;
 /// Without the cover in a low window, so that the songs keep their room.
 constexpr int kCoverFrom = 560;
 constexpr qsizetype kMostRows = 20;
+/// Of a list only the next songs show, so that what follows it is in sight too.
+constexpr qsizetype kListRows = 3;
 
-QStringList idsOf(const QList<core::Song>& songs)
+QStringList idsOf(const QList<core::Song>& songs, qsizetype most)
 {
     QStringList ids;
-    for (const core::Song& song : songs.first(qMin(kMostRows, songs.size()))) {
+    for (const core::Song& song : songs.first(qMin(most, songs.size()))) {
         ids.append(song.id);
     }
     return ids;
@@ -49,6 +52,8 @@ QueueColumn::QueueColumn(const Music& music, QWidget* parent)
     , m_music(music)
     , m_cover(new Cover(music.covers, kCover))
     , m_column(new QVBoxLayout(this))
+    , m_queuedRows(kMostRows)
+    , m_listRows(kListRows)
 {
     using namespace tk::ui;
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
@@ -92,9 +97,20 @@ void QueueColumn::refresh()
     using namespace tk::ui;
     const Playback& playback = m_music.playback;
     const Queue& queue = playback.queue();
-    const Shown shown{.queued = idsOf(queue.part(Queue::Part::Queued)),
-                      .list = idsOf(queue.part(Queue::Part::List)),
-                      .picked = idsOf(queue.part(Queue::Part::Picked)),
+    const QList<core::Song>& queued = queue.part(Queue::Part::Queued);
+    const QList<core::Song>& list = queue.part(Queue::Part::List);
+    if (list.isEmpty() || queue.listName() != m_shown.listName) {
+        m_listRows = kListRows;
+    }
+    if (queued.isEmpty()) {
+        m_queuedRows = kMostRows;
+    }
+    const Shown shown{.queued = idsOf(queued, m_queuedRows),
+                      .list = idsOf(list, m_listRows),
+                      .picked = idsOf(queue.part(Queue::Part::Picked), kMostRows),
+                      .queuedMore = qMax(0, queued.size() - m_queuedRows),
+                      .listMore = qMax(0, list.size() - m_listRows),
+                      .listName = queue.listName(),
                       .chosen = queue.chosen() ? queue.chosen()->title : QString(),
                       .picking = playback.isPicking(),
                       .failed = playback.pickError() != services::CatalogueError::None,
@@ -103,6 +119,9 @@ void QueueColumn::refresh()
     if (m_body != nullptr && shown == m_shown) {
         return;
     }
+    // Taking a song out or asking for more leaves the eye where it was.
+    const int scrolled =
+        m_body != nullptr && shown.chosen == m_shown.chosen ? m_body->verticalScrollBar()->value() : 0;
     m_shown = shown;
     if (m_body != nullptr) {
         m_body->hide();
@@ -114,14 +133,13 @@ void QueueColumn::refresh()
     m_bodyColumn->setContentsMargins(gap::related(), 0, 0, gap::groups());
     m_bodyColumn->setSpacing(gap::tight());
     if (!shown.queued.isEmpty()) {
-        addHead(tr("Your queue"));
-        addSongs(Queue::Part::Queued);
-        m_bodyColumn->addSpacing(gap::related());
+        addChosen(Queue::Part::Queued, tr("Your queue"), m_queuedRows);
     }
     if (!shown.list.isEmpty()) {
-        addHead(tr("The rest of the list"));
-        addSongs(Queue::Part::List);
-        m_bodyColumn->addSpacing(gap::related());
+        addChosen(Queue::Part::List,
+                  shown.listName.isEmpty() ? tr("The rest of the list")
+                                           : tr("The rest of %1").arg(shown.listName),
+                  m_listRows);
     }
     if (shown.repeats) {
         addRepeats();
@@ -136,6 +154,12 @@ void QueueColumn::refresh()
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
     keepRightMargin(area, m_bodyColumn, [] { return gap::related(); });
+    if (scrolled > 0) {
+        QScrollBar* bar = area->verticalScrollBar();
+        connect(
+            bar, &QScrollBar::rangeChanged, bar, [bar, scrolled] { bar->setValue(scrolled); },
+            Qt::SingleShotConnection);
+    }
     m_body = area;
     m_column->addWidget(area, 1);
 }
@@ -162,11 +186,30 @@ void QueueColumn::addWords(QWidget* words, Qt::Alignment alignment)
     m_bodyColumn->addLayout(row);
 }
 
-void QueueColumn::addSongs(Queue::Part part)
+void QueueColumn::addChosen(Queue::Part part, const QString& title, qsizetype& most)
+{
+    using namespace tk::ui;
+    QToolButton* clear = iconButton(u"x"_s, tr("Clear these songs"), {}, Kind::Flat, Size::Small);
+    connect(clear, &QToolButton::clicked, this, [this, part] { m_music.playback.clear(part); });
+    addHead(title, clear);
+    addSongs(part, most);
+    const qsizetype more = m_music.playback.queue().part(part).size() - most;
+    if (more > 0) {
+        QPushButton* show = button(more == 1 ? tr("1 more song") : tr("%1 more songs").arg(more), Kind::Link);
+        connect(show, &QPushButton::clicked, this, [this, &most] {
+            most += kMostRows;
+            refresh();
+        });
+        addWords(show, Qt::AlignLeading);
+    }
+    m_bodyColumn->addSpacing(gap::related());
+}
+
+void QueueColumn::addSongs(Queue::Part part, qsizetype most)
 {
     using namespace tk::ui;
     const QList<core::Song>& songs = m_music.playback.queue().part(part);
-    for (qsizetype i = 0; i < qMin(kMostRows, songs.size()); ++i) {
+    for (qsizetype i = 0; i < qMin(most, songs.size()); ++i) {
         const core::Song& song = songs.at(i);
         auto* row = new SongRow(m_music.covers, song, SongRow::Look::Narrow);
         connect(row, &SongRow::clicked, this, [this, part, i] { m_music.playback.skipTo(part, i); });
@@ -184,7 +227,7 @@ void QueueColumn::addSongs(Queue::Part part)
             }
         });
         row->addAction(out);
-        row->addAction(moreButton(m_music, song));
+        row->addMenu(moreButton(m_music, song));
         m_bodyColumn->addWidget(row);
     }
 }
@@ -230,13 +273,19 @@ void QueueColumn::addPicks(const Shown& shown)
         addWords(line);
         return;
     }
+    if (shown.picked.isEmpty() && !shown.list.isEmpty()) {
+        auto* later = new Paragraph(tr("Similar songs, once these have played."));
+        setTone(later, Tone::Muted);
+        addWords(later);
+        return;
+    }
     if (!shown.picked.isEmpty()) {
         auto* why = new ElidedLabel(tr("Songs like %1").arg(shown.chosen));
         setRole(why, Role::Small);
         setTone(why, Tone::Muted);
         addWords(why);
         m_bodyColumn->addSpacing(gap::small());
-        addSongs(Queue::Part::Picked);
+        addSongs(Queue::Part::Picked, kMostRows);
     }
 }
 

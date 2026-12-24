@@ -26,12 +26,13 @@ void Queue::play(const Song& song)
     m_picked.clear();
 }
 
-void Queue::play(const QList<Song>& list, qsizetype from)
+void Queue::play(const QList<Song>& list, qsizetype from, const QString& name)
 {
     if (from < 0 || from >= list.size()) {
         return;
     }
     play(list.at(from));
+    m_listName = name;
     m_list = list.sliced(from + 1);
     if (m_shuffled) {
         // Mixed, the songs before it have their turn too.
@@ -69,7 +70,12 @@ void Queue::mix()
 
 Queue::Songs Queue::songs() const
 {
-    return {.current = m_current, .chosen = m_chosen, .queued = m_queued, .list = m_list, .picked = m_picked};
+    return {.current = m_current,
+            .chosen = m_chosen,
+            .queued = m_queued,
+            .list = m_list,
+            .picked = m_picked,
+            .listName = m_listName};
 }
 
 void Queue::restore(const Songs& songs)
@@ -79,6 +85,7 @@ void Queue::restore(const Songs& songs)
     m_queued = songs.queued;
     m_list = songs.list;
     m_picked = songs.picked;
+    m_listName = songs.listName;
     m_ordered = m_list;
     m_played.clear();
 }
@@ -96,9 +103,19 @@ const QList<Song>& Queue::part(Part part) const
     return m_picked;
 }
 
+QList<Song>& Queue::songsIn(Part part)
+{
+    return part == Part::Queued ? m_queued : (part == Part::List ? m_list : m_picked);
+}
+
+void Queue::clear(Part part)
+{
+    songsIn(part).clear();
+}
+
 void Queue::removeAt(Part part, qsizetype index)
 {
-    QList<Song>& songs = part == Part::Queued ? m_queued : (part == Part::List ? m_list : m_picked);
+    QList<Song>& songs = songsIn(part);
     if (index >= 0 && index < songs.size()) {
         songs.removeAt(index);
     }

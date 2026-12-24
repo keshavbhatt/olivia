@@ -36,6 +36,7 @@ const QList<QStringList>& versions()
 }
 
 const QString kPosition = u"position"_s;
+const QString kListName = u"listName"_s;
 
 QString written(const QList<core::Credit>& artists)
 {
@@ -269,6 +270,21 @@ QList<Song> Library::playedSince(const QDateTime& since) const
     return songsOf(query);
 }
 
+void Library::keepState(const QString& name, const QString& value)
+{
+    QSqlQuery query = prepared(u"INSERT OR REPLACE INTO state VALUES (?, ?)"_s);
+    query.addBindValue(name);
+    query.addBindValue(value.isNull() ? u""_s : value);
+    run(query);
+}
+
+QString Library::state(const QString& name) const
+{
+    QSqlQuery query = prepared(u"SELECT value FROM state WHERE name = ?"_s);
+    query.addBindValue(name);
+    return run(query) && query.next() ? query.value(0).toString() : QString();
+}
+
 void Library::keepSession(const Session& session)
 {
     m_store.transaction();
@@ -291,10 +307,8 @@ void Library::keepSession(const Session& session)
     keep(u"queued"_s, session.songs.queued);
     keep(u"list"_s, session.songs.list);
     keep(u"picked"_s, session.songs.picked);
-    QSqlQuery query = prepared(u"INSERT OR REPLACE INTO state VALUES (?, ?)"_s);
-    query.addBindValue(kPosition);
-    query.addBindValue(QString::number(session.position.count()));
-    run(query);
+    keepState(kPosition, QString::number(session.position.count()));
+    keepState(kListName, session.songs.listName);
     if (!m_store.commit()) {
         m_store.rollback();
     }
@@ -317,12 +331,9 @@ Library::Session Library::session() const
                      .chosen = one(u"chosen"_s),
                      .queued = part(u"queued"_s),
                      .list = part(u"list"_s),
-                     .picked = part(u"picked"_s)};
-    QSqlQuery query = prepared(u"SELECT value FROM state WHERE name = ?"_s);
-    query.addBindValue(kPosition);
-    if (run(query) && query.next()) {
-        session.position = std::chrono::milliseconds(qMax(0LL, query.value(0).toLongLong()));
-    }
+                     .picked = part(u"picked"_s),
+                     .listName = state(kListName)};
+    session.position = std::chrono::milliseconds(qMax(0LL, state(kPosition).toLongLong()));
     return session;
 }
 

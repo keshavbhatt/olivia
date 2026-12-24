@@ -24,6 +24,22 @@ using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
 
+namespace {
+
+/// "148 songs, 9 hours".
+QString inWords(int songs, std::chrono::seconds length)
+{
+    const auto number = [](int count, const QString& one, const QString& many) {
+        return count == 1 ? one : many.arg(count);
+    };
+    const int minutes = static_cast<int>(length.count() / 60);
+    return number(songs, LikedPage::tr("1 song"), LikedPage::tr("%1 songs")) + u", "_s +
+           (minutes >= 60 ? number(minutes / 60, LikedPage::tr("1 hour"), LikedPage::tr("%1 hours"))
+                          : number(minutes, LikedPage::tr("1 minute"), LikedPage::tr("%1 minutes")));
+}
+
+} // namespace
+
 LikedPage::LikedPage(const Music& music, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
@@ -41,7 +57,8 @@ LikedPage::LikedPage(const Music& music, QWidget* parent)
     connect(m_play, &QPushButton::clicked, this, &LikedPage::onPlay);
     connect(m_shuffle, &QPushButton::clicked, this, [this] {
         m_music.playback.setShuffled(true);
-        m_music.playback.play(m_songs, QRandomGenerator::global()->bounded(m_songs.size()));
+        m_music.playback.play(m_songs, QRandomGenerator::global()->bounded(m_songs.size()),
+                              tr("Liked songs"));
     });
 
     m_body->addWidget(makeNone());
@@ -95,9 +112,10 @@ QWidget* LikedPage::makeRow(int index)
     const core::Song song = m_songs.at(index);
     auto* row = new SongRow(m_music.covers, song, SongRow::Look::Wide);
     row->addAction(likeButton(m_music, song));
-    row->addAction(moreButton(m_music, song));
+    row->addMenu(moreButton(m_music, song));
     row->setCurrent(m_music.playback.player().song().id == song.id);
-    connect(row, &SongRow::clicked, this, [this, index] { m_music.playback.play(m_songs, index); });
+    connect(row, &SongRow::clicked, this,
+            [this, index] { m_music.playback.play(m_songs, index, tr("Liked songs")); });
     connect(row, &SongRow::hinted, this, [this, song] { m_music.playback.hint(song); });
     return row;
 }
@@ -114,17 +132,12 @@ void LikedPage::refresh()
 {
     m_stale = false;
     m_songs = m_music.library.liked();
-    std::chrono::minutes all{0};
     std::chrono::seconds length{0};
     for (const core::Song& song : std::as_const(m_songs)) {
         length += song.length;
     }
-    all = std::chrono::duration_cast<std::chrono::minutes>(length);
     const int count = static_cast<int>(m_songs.size());
-    const int hours = static_cast<int>(all.count() / 60);
-    const QString time = hours > 0 ? tr("%n hour(s)", nullptr, hours)
-                                   : tr("%n minute(s)", nullptr, static_cast<int>(all.count()));
-    m_head->setSubtitle(count > 0 ? tr("%n song(s)", nullptr, count) + u", "_s + time : QString());
+    m_head->setSubtitle(count > 0 ? inWords(count, length) : QString());
     m_play->setVisible(count > 0);
     m_shuffle->setVisible(count > 1);
     m_body->setCurrentIndex(count > 0 ? 1 : 0);
@@ -151,7 +164,7 @@ void LikedPage::onPlay()
     if (m_music.library.isLiked(player.song().id)) {
         player.toggle();
     } else {
-        m_music.playback.play(m_songs, 0);
+        m_music.playback.play(m_songs, 0, tr("Liked songs"));
     }
 }
 

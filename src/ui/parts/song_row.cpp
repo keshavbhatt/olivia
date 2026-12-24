@@ -12,12 +12,15 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace olivia::ui {
 
 namespace {
 
+constexpr int kHeight = 56;
 constexpr int kCover = 44;
 constexpr int kAlbum = 170;
 constexpr int kLength = 40;
@@ -80,9 +83,14 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, QW
 
 SongRow::~SongRow() = default;
 
+QSize SongRow::sizeHint() const
+{
+    return {QWidget::sizeHint().width(), minimumSizeHint().height()};
+}
+
 QSize SongRow::minimumSizeHint() const
 {
-    return {0, QWidget::minimumSizeHint().height()};
+    return {0, std::max(tk::ui::scaled(kHeight), QWidget::minimumSizeHint().height())};
 }
 
 void SongRow::setCurrent(bool current)
@@ -98,6 +106,12 @@ void SongRow::addAction(QWidget* action)
 {
     action->setCursor(Qt::ArrowCursor);
     m_actions->addWidget(action);
+}
+
+void SongRow::addMenu(QWidget* opener)
+{
+    opener->setCursor(Qt::ArrowCursor);
+    layout()->addWidget(opener);
 }
 
 void SongRow::resizeEvent(QResizeEvent* event)

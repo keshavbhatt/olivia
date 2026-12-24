@@ -63,6 +63,8 @@ private:
     bool open(const QString& file);
     bool run(const QString& statement) const;
     static bool run(QSqlQuery& query);
+    void keepState(const QString& name, const QString& value);
+    [[nodiscard]] QString state(const QString& name) const;
     [[nodiscard]] QSqlQuery prepared(const QString& statement) const;
     void keepSong(const core::Song& song);
     [[nodiscard]] QList<core::Song> songsOf(QSqlQuery& query) const;

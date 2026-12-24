@@ -37,6 +37,8 @@ constexpr int kLeastMiddle = 180;
 constexpr int kMostMiddle = 440;
 constexpr double kMiddleShare = 0.34;
 constexpr int kTime = 34;
+/// The least room the title gets before a part beside it gives way.
+constexpr int kLeastWords = 88;
 
 } // namespace
 
@@ -79,6 +81,7 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     connect(&player, &Player::lengthChanged, this, &PlayerBar::onPosition);
     connect(&playback, &services::Playback::queueChanged, this, &PlayerBar::onState);
     connect(&playback, &services::Playback::secondsToNextChanged, this, &PlayerBar::onState);
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &PlayerBar::arrange);
     onState();
 }
 
@@ -90,7 +93,9 @@ QWidget* PlayerBar::makeWho()
     setRole(m_title, Role::BodyStrong);
     setRole(m_line, Role::Small);
     m_line->setObjectName(u"playerLine"_s);
-    auto* words = new QVBoxLayout;
+    m_words = new QWidget;
+    auto* words = new QVBoxLayout(m_words);
+    words->setContentsMargins(0, 0, 0, 0);
     words->setSpacing(gap::tight());
     words->addStretch();
     words->addWidget(m_title);
@@ -104,14 +109,14 @@ QWidget* PlayerBar::makeWho()
     row->setSpacing(gap::items());
     row->addWidget(m_cover);
     row->addWidget(m_tile);
-    row->addLayout(words);
+    row->addWidget(m_words, 1);
     row->addWidget(m_skip);
     auto* actions = new QHBoxLayout;
     actions->setSpacing(0);
     actions->addWidget(m_heart);
     actions->addWidget(m_more);
     row->addLayout(actions);
-    row->addStretch(1);
+    row->addStretch();
     connect(m_more, &QToolButton::clicked, this,
             [this] { openSongMenu(m_music, m_music.playback.player().song(), m_more); });
     connect(m_skip, &QPushButton::clicked, &m_music.playback, &services::Playback::next);
@@ -218,8 +223,31 @@ QSize PlayerBar::sizeHint() const
 void PlayerBar::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    m_middle->setFixedWidth(std::clamp(static_cast<int>(width() * kMiddleShare), tk::ui::scaled(kLeastMiddle),
-                                       tk::ui::scaled(kMostMiddle)));
+    arrange();
+}
+
+void PlayerBar::arrange()
+{
+    using namespace tk::ui;
+    const int middle =
+        std::max(m_middle->minimumSizeHint().width(), std::clamp(static_cast<int>(width() * kMiddleShare),
+                                                                 scaled(kLeastMiddle), scaled(kMostMiddle)));
+    m_middle->setFixedWidth(middle);
+    fitWords();
+
+    // In a narrow bar the heart gives way first, as the song's menu has it too, then the cover.
+    const bool some = !m_music.playback.player().song().id.isEmpty();
+    const bool fails = m_music.playback.secondsToNext() > 0;
+    int room = (width() - middle) / 2 - pad::card() - gap::groups() - scaled(kLeastWords);
+    if (some) {
+        room -= m_more->sizeHint().width() + gap::items();
+    }
+    if (fails) {
+        room -= m_skip->sizeHint().width() + gap::items();
+    }
+    const int cover = scaled(kArt) + gap::items();
+    m_heart->setVisible(some && !fails && room >= cover + m_heart->sizeHint().width());
+    m_cover->setVisible(some && room >= cover);
 }
 
 void PlayerBar::setEngineReady(bool ready)
@@ -239,7 +267,6 @@ void PlayerBar::onState()
     const Player& player = playback.player();
     const core::Song& song = player.song();
     const bool some = !song.id.isEmpty();
-    m_cover->setVisible(some);
     m_tile->setVisible(!some);
     m_middle->setVisible(some);
     m_queue->setVisible(some);
@@ -254,14 +281,20 @@ void PlayerBar::onState()
     m_next->setEnabled(!playback.queue().coming().isEmpty());
     const bool fails = playback.secondsToNext() > 0;
     m_skip->setVisible(fails);
-    m_heart->setVisible(some && !fails);
     m_more->setVisible(some);
     m_like->setSong(song);
     const auto tone = [](bool on) { return on ? tk::ui::Tone::Accent : tk::ui::Tone::Muted; };
     tk::ui::setButtonIcon(m_shuffle, u"shuffle"_s, tone(playback.queue().isShuffled()));
     tk::ui::setButtonIcon(m_repeat, u"repeat"_s, tone(playback.isRepeating()));
     showLine();
+    arrange();
     onPosition();
+}
+
+void PlayerBar::fitWords()
+{
+    // As wide as they are, so that the buttons follow them; the rest of the room stays empty.
+    m_words->setMaximumWidth(std::max(m_title->sizeHint().width(), m_line->sizeHint().width()));
 }
 
 void PlayerBar::showLine()
@@ -292,6 +325,7 @@ void PlayerBar::showLine()
     }
     m_line->setText(words);
     tk::ui::setTone(m_line, tone);
+    fitWords();
 }
 
 void PlayerBar::onPosition()
