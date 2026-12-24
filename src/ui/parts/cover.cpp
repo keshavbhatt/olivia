@@ -194,7 +194,8 @@ void Cover::draw(QPainter& p)
     QPainterPath shape;
     shape.addRoundedRect(QRectF(rect()), corner, corner);
     if (m_image.isNull()) {
-        const int side = width() >= scaled(48) ? size::iconLarge() : size::icon();
+        constexpr int kShare = 5;
+        const int side = width() >= scaled(48) ? std::max(size::iconLarge(), width() / kShare) : size::icon();
         p.fillPath(shape, tokens().fill);
         p.drawPixmap(QPointF((width() - side) / 2.0, (height() - side) / 2.0),
                      icons::pixmap(m_standIn, tokens().muted, side, devicePixelRatioF()));
