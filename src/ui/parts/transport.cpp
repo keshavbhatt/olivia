@@ -56,6 +56,21 @@ Transport::Transport(Playback& playback, QWidget* parent)
 
 Transport::~Transport() = default;
 
+void Transport::setLook(Look look)
+{
+    constexpr int kSmallDisc = 44;
+    constexpr int kSmallGap = 14;
+    constexpr int kSlimDisc = 36;
+    if (look == Look::Bar) {
+        return;
+    }
+    const bool slim = look == Look::Slim;
+    m_shuffle->setVisible(!slim);
+    m_repeat->setVisible(!slim);
+    m_play->setDisc(slim ? kSlimDisc : kSmallDisc);
+    layout()->setSpacing(slim ? 0 : tk::ui::scaled(kSmallGap));
+}
+
 void Transport::toggleShuffle()
 {
     m_playback.setShuffled(!m_playback.queue().isShuffled());

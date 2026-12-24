@@ -3,8 +3,8 @@
 #include "core/music/page.h"
 
 #include <QObject>
-
-class QWidget;
+#include <QPointer>
+#include <QWidget>
 
 namespace olivia::ui {
 
@@ -27,6 +27,18 @@ public:
     void showOffline() { Q_EMIT offlineAsked(); }
     void showFiles() { Q_EMIT filesAsked(); }
     void showMoods() { Q_EMIT moodsAsked(); }
+    /// The window that has room for sheets; it comes in front when fullWindowAsked() is emitted.
+    void setFullWindow(QWidget* window) { m_full = window; }
+    /// Where a sheet asked for by `part` opens: its own window, or the full one when `part` is in
+    /// a window too small for sheets.
+    [[nodiscard]] QWidget* windowFor(const QWidget* part)
+    {
+        if (m_full == nullptr || part->window() == m_full) {
+            return part->window();
+        }
+        Q_EMIT fullWindowAsked();
+        return m_full;
+    }
     /// `page` shows something that is no more.
     void leave(QWidget* page) { Q_EMIT left(page); }
 
@@ -38,6 +50,10 @@ Q_SIGNALS:
     void offlineAsked();
     void moodsAsked();
     void left(QWidget* page);
+    void fullWindowAsked();
+
+private:
+    QPointer<QWidget> m_full;
 };
 
 } // namespace olivia::ui

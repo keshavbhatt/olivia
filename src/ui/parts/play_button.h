@@ -18,6 +18,8 @@ public:
 
     void setPlaying(bool playing);
     void setBusy(bool busy);
+    /// `side` px across at the base text size; 40 by default.
+    void setDisc(int side);
     [[nodiscard]] bool isPlaying() const { return m_playing; }
     [[nodiscard]] bool isBusy() const { return m_busy; }
 
@@ -31,6 +33,7 @@ private:
     bool m_playing = false;
     bool m_busy = false;
     int m_angle = 0;
+    int m_disc;
     QTimer m_turning;
 };
 

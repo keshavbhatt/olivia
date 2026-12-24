@@ -24,6 +24,9 @@ Olivia, written anew for music.
   when they are wrong.
 - **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
 - **No gap between songs**, or let them fade into each other.
+- **Small player** (Ctrl+M): a window of its own over the others, with every control, the visualizer,
+  the line that is sung and what comes next. Its controls leave with the pointer, it can be slim, and
+  the desktop may show through it.
 - **Equalizer** with ten bands and ready-made sounds, and the same loudness for every song.
 - **Sleep timer**: the music stops after the time you choose, going quieter over the last minute, or
   at the end of the song.

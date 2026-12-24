@@ -105,9 +105,9 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
         QObject::connect(addMenuItem(menu, u"x"_s, words("Remove from this playlist")), &QAction::triggered,
                          button->window(), remove);
     }
-    QObject::connect(addMenuItem(menu, u"list-music"_s, words("Add to a playlist...")), &QAction::triggered,
-                     button->window(),
-                     [music, song, window = button->window()] { openAddToPlaylist(music, {song}, window); });
+    QObject::connect(
+        addMenuItem(menu, u"list-music"_s, words("Add to a playlist...")), &QAction::triggered, button,
+        [music, song, button] { openAddToPlaylist(music, {song}, music.places.windowFor(button)); });
     QObject::connect(addMenuItem(menu, u"radio"_s, words("Start radio from this song")), &QAction::triggered,
                      &playback, [&playback, song] { playback.goOnFrom(song); });
     menu->addSeparator();

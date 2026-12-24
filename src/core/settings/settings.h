@@ -5,9 +5,12 @@
 #include <QByteArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QPoint>
 #include <QSettings>
 #include <QString>
 #include <QStringList>
+
+#include <optional>
 
 namespace olivia::core {
 
@@ -34,6 +37,24 @@ public:
         Wave,
         Off,
     };
+
+    /// How the small player looks and behaves.
+    struct SmallPlayer
+    {
+        Visualizer look = Visualizer::Mirror;
+        /// One row instead of the whole.
+        bool slim = false;
+        bool upNext = false;
+        /// The line of the lyrics that is sung.
+        bool lyrics = false;
+        bool onTop = true;
+        /// Its controls leave when the pointer does.
+        bool rests = true;
+        /// How much shows through while the pointer is elsewhere, in percent: 0 to kMostClear.
+        int clear = 0;
+        friend bool operator==(const SmallPlayer&, const SmallPlayer&) = default;
+    };
+    static constexpr int kMostClear = 80;
 
     explicit Settings(QObject* parent = nullptr);
     /// The settings in `file`, for tests.
@@ -72,6 +93,11 @@ public:
     /// Where the sound comes out; empty for what the desktop says.
     [[nodiscard]] QString output() const;
     void setOutput(const QString& id);
+    [[nodiscard]] SmallPlayer smallPlayer() const;
+    void setSmallPlayer(const SmallPlayer& small);
+    /// Where its corner was last.
+    [[nodiscard]] std::optional<QPoint> smallPlace() const;
+    void setSmallPlace(QPoint place);
     /// How many songs the listener knows are among those that follow; a mix by default.
     [[nodiscard]] Share share() const;
     void setShare(Share share);
@@ -114,6 +140,7 @@ Q_SIGNALS:
     void visualizerChanged();
     /// The equalizer, the loudness, the fades or the output.
     void soundChanged();
+    void smallPlayerChanged();
 
 private:
     [[nodiscard]] bool store(QStringView key, const QVariant& value);

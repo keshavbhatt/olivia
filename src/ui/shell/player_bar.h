@@ -12,7 +12,6 @@ class QToolButton;
 namespace tk::ui {
 class ElidedLabel;
 class IconTile;
-class NumberLabel;
 } // namespace tk::ui
 
 namespace olivia::ui {
@@ -20,9 +19,7 @@ namespace olivia::ui {
 class Cover;
 class EqualizerMenu;
 class LikeButton;
-class SeekLine;
 class SleepButton;
-class Transport;
 class VolumeMenu;
 
 /// The bar under the window: what plays and its controls. With nothing playing it says how to
@@ -44,8 +41,6 @@ public:
     /// shows the words.
     void setNowPlaying(bool open, bool lyrics);
     void toggleLike();
-    void toggleShuffle();
-    void toggleRepeat();
     void openEqualizer();
     [[nodiscard]] Cover& cover() const { return *m_cover; }
 
@@ -55,6 +50,7 @@ Q_SIGNALS:
     void queueClicked();
     void lyricsClicked();
     void nowPlayingClicked();
+    void smallPlayerClicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -65,7 +61,6 @@ private:
     QWidget* makeMiddle();
     QWidget* makeEnd();
     void onState();
-    void onPosition();
     void showLine();
     void fitWords();
     /// Shares the width out between the parts.
@@ -84,16 +79,13 @@ private:
     QToolButton* m_heart;
     LikeButton* m_like;
     QToolButton* m_more;
-    Transport* m_controls;
     QWidget* m_middle;
-    SeekLine* m_seek;
-    tk::ui::NumberLabel* m_at;
-    tk::ui::NumberLabel* m_length;
     SleepButton* m_sleep;
     QToolButton* m_lyrics;
     QToolButton* m_queue;
     EqualizerMenu* m_equalizer;
     VolumeMenu* m_volume;
+    QToolButton* m_small;
     QToolButton* m_now;
     bool m_nowOpen = false;
     bool m_engineReady = true;

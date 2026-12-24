@@ -6,6 +6,7 @@
 #include <QWidget>
 
 class QScrollArea;
+class QToolButton;
 class QVBoxLayout;
 
 namespace olivia::ui {
@@ -26,6 +27,8 @@ public:
         Window,
         /// Without a cover and a ground of its own, as wide as there is room.
         NowPlaying,
+        /// In the small player: the same, with the choice of how familiar the picks are in it.
+        Small,
     };
 
     explicit QueueColumn(const Music& music, Place place = Place::Window, QWidget* parent = nullptr);
@@ -70,6 +73,8 @@ private:
     void addChosen(core::Queue::Part part, const QString& title, qsizetype& most);
     void addRepeats();
     void addPicks(const Shown& shown);
+    void addShare();
+    [[nodiscard]] QToolButton* tuneButton();
 
     Music m_music;
     Place m_place;

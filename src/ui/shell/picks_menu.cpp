@@ -21,9 +21,7 @@ constexpr int kWidth = 326;
 PicksMenu::PicksMenu(core::Settings& settings, QWidget* parent)
     : QMenu(parent)
     , m_settings(settings)
-    // In the order of core::Share.
-    , m_share(new tk::ui::SegmentBox({tr("Familiar"), tr("Mix"), tr("New to me")}, 1, nullptr, nullptr,
-                                     tk::ui::SegmentFit::Equal))
+    , m_share(shareChoice(settings))
     , m_words(new tk::ui::Paragraph)
     , m_body(makeBody())
 {
@@ -37,6 +35,19 @@ PicksMenu::PicksMenu(core::Settings& settings, QWidget* parent)
 }
 
 PicksMenu::~PicksMenu() = default;
+
+tk::ui::SegmentBox* PicksMenu::shareChoice(core::Settings& settings)
+{
+    // In the order of core::Share.
+    auto* choice = new tk::ui::SegmentBox({tr("Familiar"), tr("Mix"), tr("New to me")},
+                                          static_cast<int>(settings.share()), nullptr, nullptr,
+                                          tk::ui::SegmentFit::Equal);
+    connect(choice, &tk::ui::SegmentBox::currentChanged, choice,
+            [&settings](int share) { settings.setShare(static_cast<core::Share>(share)); });
+    connect(&settings, &core::Settings::picksChanged, choice,
+            [choice, &settings] { choice->setCurrent(static_cast<int>(settings.share())); });
+    return choice;
+}
 
 QWidget* PicksMenu::makeBody()
 {
@@ -55,8 +66,6 @@ QWidget* PicksMenu::makeBody()
     follow();
     connect(goesOn, &Switch::toggled, body, [this](bool on) { m_settings.setGoesOn(on); });
     connect(today, &Switch::toggled, body, [this](bool on) { m_settings.setLeavesOutToday(on); });
-    connect(m_share, &SegmentBox::currentChanged, body,
-            [this](int share) { m_settings.setShare(static_cast<core::Share>(share)); });
 
     auto* column = new QVBoxLayout(body);
     column->setContentsMargins(gap::groups(), gap::items(), gap::groups(), gap::items());
@@ -98,7 +107,6 @@ void PicksMenu::fit()
 
 void PicksMenu::showShare()
 {
-    m_share->setCurrent(static_cast<int>(m_settings.share()));
     m_words->setParagraph(wordsOf(m_settings.share()));
 }
 

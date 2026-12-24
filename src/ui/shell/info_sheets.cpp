@@ -213,6 +213,7 @@ void InfoSheets::openShortcuts()
                  {.id = u"back"_s, .text = tr("Back"), .keys = u"Alt+Left"_s},
                  {.id = u"now"_s, .text = tr("Now playing"), .keys = u"Ctrl+L"_s},
                  {.id = u"queue"_s, .text = tr("Queue"), .keys = u"Ctrl+U"_s},
+                 {.id = u"small"_s, .text = tr("Small player"), .keys = u"Ctrl+M"_s},
                  {.id = u"full"_s, .text = tr("Visualizer in full screen"), .keys = u"F11"_s},
                  {.id = u"menu"_s, .text = tr("Main menu"), .keys = keys(mainMenuKey())},
                  {.id = u"shortcuts"_s, .text = tr("Keyboard shortcuts"), .keys = keys(kShortcutsKey)},

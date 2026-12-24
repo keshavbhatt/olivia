@@ -32,9 +32,11 @@
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/now_playing.h"
 #include "ui/shell/player_bar.h"
+#include "ui/shell/player_keys.h"
 #include "ui/shell/queue_column.h"
 #include "ui/shell/search_box.h"
 #include "ui/shell/top_bar.h"
+#include "ui/small/small_player.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -111,7 +113,12 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     m_rail->addStretch();
     connect(m_rail, &tk::ui::Rail::currentChanged, this, &MainWindow::openPlace);
     connect(m_pages, &QStackedWidget::currentChanged, this, &MainWindow::onPageChanged);
-    connect(&music.places, &Places::asked, this, &MainWindow::openPage);
+    connect(&music.places, &Places::asked, this, [this](const core::Card& card) {
+        if (m_small != nullptr && m_small->isVisible()) {
+            bringForward();
+        }
+        openPage(card);
+    });
     connect(&music.places, &Places::shelfAsked, this,
             [this](const core::Shelf& shelf) { addVisit(new ShelfPage(m_music, shelf)); });
     connect(&music.places, &Places::recentAsked, this, [this] { addVisit(new RecentPage(m_music)); });
@@ -149,16 +156,15 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(m_now, &NowPlaying::sideChanged, this, &MainWindow::showParts);
     connect(m_full, &FullVisualizer::leaveAsked, this, [this] { setFullScreen(false); });
     connect(&music.playback, &services::Playback::queueChanged, this, &MainWindow::placeQueue);
-    const Cover* cover = &m_bar->cover();
-    connect(cover, &Cover::imageChanged, this, [this, cover] {
-        m_backdrop.setCover(m_look.showsBackdrop() ? cover->image() : QImage());
-        m_look.setRecord(cover->image().isNull() ? std::nullopt : std::optional(coloursOf(cover->image())));
-        update();
+    connect(m_bar, &PlayerBar::smallPlayerClicked, this, &MainWindow::openSmallPlayer);
+    music.places.setFullWindow(this);
+    connect(&music.places, &Places::fullWindowAsked, this, &MainWindow::bringForward);
+    connect(&m_bar->cover(), &Cover::imageChanged, this, [this] {
+        const QImage& image = m_bar->cover().image();
+        m_look.setRecord(image.isNull() ? std::nullopt : std::optional(coloursOf(image)));
+        takeCover();
     });
-    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::changed, this, [this, cover] {
-        m_backdrop.setCover(m_look.showsBackdrop() ? cover->image() : QImage());
-        update();
-    });
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::changed, this, &MainWindow::takeCover);
 
     auto* place = new QVBoxLayout;
     place->setSpacing(0);
@@ -346,7 +352,37 @@ void MainWindow::onPageChanged()
 void MainWindow::setEngine(const services::Engine::Status& engine)
 {
     m_home->setEngine(engine);
-    m_bar->setEngineReady(engine.state == services::Engine::State::Ready);
+    m_engineReady = engine.state == services::Engine::State::Ready;
+    m_bar->setEngineReady(m_engineReady);
+    if (m_small != nullptr) {
+        m_small->setEngineReady(m_engineReady);
+    }
+}
+
+void MainWindow::takeCover()
+{
+    const QImage cover = m_look.showsBackdrop() ? m_bar->cover().image() : QImage();
+    m_backdrop.setCover(cover);
+    if (m_small != nullptr) {
+        m_small->setCover(cover);
+    }
+    update();
+}
+
+void MainWindow::openSmallPlayer()
+{
+    if (m_small == nullptr) {
+        m_small = std::make_unique<SmallPlayer>(m_music);
+        m_small->setEngineReady(m_engineReady);
+        connect(m_small.get(), &SmallPlayer::fullWindowAsked, this, &MainWindow::bringForward);
+        // Out of the way, but where it can be opened again.
+        connect(m_small.get(), &SmallPlayer::closed, this, &QWidget::showMinimized);
+        takeCover();
+    }
+    m_small->show();
+    m_small->raise();
+    m_small->activateWindow();
+    hide();
 }
 
 void MainWindow::placeQueue()
@@ -452,39 +488,16 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 void MainWindow::keyPressEvent(QKeyEvent* event)
 {
-    services::Player& player = m_music.playback.player();
-    constexpr int kLouder = 5;
-    constexpr std::chrono::seconds kStep(5);
+    if (pressPlayerKey(m_music, *event)) {
+        return;
+    }
     if ((event->modifiers() & ~Qt::KeypadModifier) != Qt::NoModifier) {
         QWidget::keyPressEvent(event);
         return;
     }
     switch (event->key()) {
-    case Qt::Key_Space:
-        player.toggle();
-        break;
     case Qt::Key_L:
         m_bar->toggleLike();
-        break;
-    case Qt::Key_S:
-        m_bar->toggleShuffle();
-        break;
-    case Qt::Key_R:
-        m_bar->toggleRepeat();
-        break;
-    case Qt::Key_M:
-        player.setMuted(!player.isMuted());
-        break;
-    case Qt::Key_Right:
-        player.seek(player.position() + kStep);
-        break;
-    case Qt::Key_Left:
-        player.seek(player.position() - kStep);
-        break;
-    case Qt::Key_Up:
-    case Qt::Key_Down:
-        player.setVolume(player.volume() + (event->key() == Qt::Key_Up ? kLouder : -kLouder));
-        m_music.settings.setVolume(player.volume());
         break;
     case Qt::Key_Escape:
         if (!m_full->isHidden()) {
@@ -511,6 +524,9 @@ void MainWindow::bringForward()
     show();
     raise();
     activateWindow();
+    if (m_small != nullptr) {
+        m_small->hide();
+    }
 }
 
 } // namespace olivia::ui

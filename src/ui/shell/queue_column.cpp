@@ -4,6 +4,7 @@
 #include "services/offline/connection.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
+#include "tk/ui/choices.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
@@ -11,6 +12,7 @@
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
@@ -72,7 +74,7 @@ QueueColumn::QueueColumn(const Music& music, Place place, QWidget* parent)
     }
     fitWidth();
     connect(notifier(), &StyleNotifier::scaleChanged, this, &QueueColumn::fitWidth);
-    m_column->setContentsMargins(0, gap::groups(), 0, 0);
+    m_column->setContentsMargins(0, place == Place::Small ? 0 : gap::groups(), 0, 0);
     m_column->setSpacing(gap::items());
     m_column->addWidget(m_cover, 0, Qt::AlignHCenter);
     connect(&music.playback, &Playback::queueChanged, this, &QueueColumn::refresh);
@@ -150,7 +152,7 @@ void QueueColumn::refresh()
 
     auto* page = new QWidget;
     m_bodyColumn = new QVBoxLayout(page);
-    m_bodyColumn->setContentsMargins(gap::related(), 0, 0, gap::groups());
+    m_bodyColumn->setContentsMargins(m_place == Place::Small ? 0 : gap::related(), 0, 0, gap::groups());
     m_bodyColumn->setSpacing(gap::tight());
     if (!shown.queued.isEmpty()) {
         addChosen(Queue::Part::Queued, tr("Your queue"), m_queuedRows);
@@ -222,7 +224,7 @@ void QueueColumn::addChosen(Queue::Part part, const QString& title, qsizetype& m
             if (queue.current()) {
                 songs.prepend(*queue.current());
             }
-            openNewPlaylist(m_music, songs, window());
+            openNewPlaylist(m_music, songs, m_music.places.windowFor(this));
         });
         actions.prepend(save);
     }
@@ -279,6 +281,24 @@ void QueueColumn::addRepeats()
     addWords(off, Qt::AlignLeading);
 }
 
+QToolButton* QueueColumn::tuneButton()
+{
+    using namespace tk::ui;
+    QToolButton* tune =
+        iconButton(u"sliders-horizontal"_s, tr("How Olivia picks"), {}, Kind::Flat, Size::Small);
+    tune->setObjectName(u"tunePicks"_s);
+    connect(tune, &QToolButton::clicked, m_menu, [this, tune] { popUnder(m_menu, tune); });
+    return tune;
+}
+
+void QueueColumn::addShare()
+{
+    core::Settings& settings = m_music.settings;
+    auto* share = PicksMenu::shareChoice(settings);
+    share->setSmall(true);
+    addWords(share);
+}
+
 void QueueColumn::addPicks(const Shown& shown)
 {
     using namespace tk::ui;
@@ -296,11 +316,12 @@ void QueueColumn::addPicks(const Shown& shown)
     QToolButton* other = iconButton(u"refresh-cw"_s, tr("Other picks"), {}, Kind::Flat, Size::Small);
     other->setEnabled(!shown.picking);
     connect(other, &QToolButton::clicked, &playback, &Playback::pickAgain);
-    QToolButton* tune =
-        iconButton(u"sliders-horizontal"_s, tr("How Olivia picks"), {}, Kind::Flat, Size::Small);
-    tune->setObjectName(u"tunePicks"_s);
-    connect(tune, &QToolButton::clicked, m_menu, [this, tune] { popUnder(m_menu, tune); });
-    addHead(tr("Goes on with"), {other, tune});
+    if (m_place == Place::Small) {
+        addHead(tr("Goes on with"), {other});
+        addShare();
+    } else {
+        addHead(tr("Goes on with"), {other, tuneButton()});
+    }
     if (shown.picked.isEmpty() && shown.picking) {
         addWords(busyLine(tr("Finding songs like %1...").arg(shown.chosen)));
         return;
@@ -327,6 +348,10 @@ void QueueColumn::addPicks(const Shown& shown)
         return;
     }
     if (!shown.picked.isEmpty()) {
+        if (m_place == Place::Small && !shown.fillsIn && !shown.files) {
+            addSongs(Queue::Part::Picked, kMostRows);
+            return;
+        }
         auto* why =
             new ElidedLabel(shown.fillsIn                  ? tr("Until then: songs you liked")
                             : shown.files && shown.offline ? tr("Offline: from the songs you keep here")

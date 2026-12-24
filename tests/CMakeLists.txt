@@ -52,6 +52,7 @@ target_compile_definitions(tst_dye PRIVATE OLIVIA_TEST_DATA="${CMAKE_CURRENT_SOU
 olivia_add_test(tst_smoke olivia_ui ktechpit::style_testing)
 olivia_add_test(tst_listening olivia_ui ktechpit::style_testing)
 olivia_add_test(tst_now_playing olivia_ui ktechpit::style_testing)
+olivia_add_test(tst_small_player olivia_ui ktechpit::style_testing)
 olivia_add_test(tst_own_playlists olivia_ui ktechpit::style_testing taglib::taglib)
 
 olivia_add_test(tst_changelog Qt6::Core)

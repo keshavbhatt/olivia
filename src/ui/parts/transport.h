@@ -22,10 +22,17 @@ public:
     explicit Transport(services::Playback& playback, QWidget* parent = nullptr);
     ~Transport() override;
 
-    void toggleShuffle();
-    void toggleRepeat();
+    enum class Look
+    {
+        Bar,
+        Small, ///< spread over the width of the small player
+        Slim,  ///< previous, play and next only
+    };
+    void setLook(Look look);
 
 private:
+    void toggleShuffle();
+    void toggleRepeat();
     void refresh();
 
     services::Playback& m_playback;

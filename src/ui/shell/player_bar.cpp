@@ -8,9 +8,9 @@
 #include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/parts/cover.h"
-#include "ui/parts/seek_line.h"
+#include "ui/parts/seek_row.h"
 #include "ui/parts/song_actions.h"
-#include "ui/parts/time_text.h"
+#include "ui/parts/song_state.h"
 #include "ui/parts/transport.h"
 #include "ui/shell/equalizer_menu.h"
 #include "ui/shell/sleep_menu.h"
@@ -27,12 +27,10 @@
 #include <algorithm>
 
 using namespace Qt::StringLiterals;
-using namespace std::chrono_literals;
 
 namespace olivia::ui {
 
 using services::Player;
-using services::SoundError;
 
 namespace {
 
@@ -41,7 +39,6 @@ constexpr int kArt = 56;
 constexpr int kLeastMiddle = 180;
 constexpr int kMostMiddle = 440;
 constexpr double kMiddleShare = 0.34;
-constexpr int kTime = 34;
 /// The least room the title gets before a part beside it gives way.
 constexpr int kLeastWords = 88;
 
@@ -58,16 +55,14 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     , m_heart(tk::ui::iconButton(u"heart"_s, tr("Like")))
     , m_like(new LikeButton(music, {}, m_heart))
     , m_more(tk::ui::iconButton(u"ellipsis"_s, tr("More for this song")))
-    , m_controls(new Transport(music.playback))
     , m_middle(nullptr)
-    , m_seek(new SeekLine(tr("Move in the song")))
-    , m_at(new tk::ui::NumberLabel(QString(), tk::ui::Role::Small))
-    , m_length(new tk::ui::NumberLabel(QString(), tk::ui::Role::Small))
     , m_sleep(new SleepButton(music.playback.sleepTimer()))
     , m_lyrics(tk::ui::iconButton(u"mic-vocal"_s, tr("Lyrics")))
     , m_queue(tk::ui::iconButton(u"list-music"_s, tr("Queue"), QKeySequence(Qt::CTRL | Qt::Key_U)))
     , m_equalizer(new EqualizerMenu(music.playback.player(), music.settings, this))
     , m_volume(new VolumeMenu(music.playback.player(), music.settings, this))
+    , m_small(tk::ui::iconButton(u"picture-in-picture-2"_s, tr("Small player"),
+                                 QKeySequence(Qt::CTRL | Qt::Key_M)))
     , m_now(tk::ui::iconButton(u"chevron-up"_s, tr("Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L)))
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -83,8 +78,6 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     Player& player = playback.player();
     connect(&player, &Player::stateChanged, this, &PlayerBar::onState);
     connect(&player, &Player::songChanged, this, &PlayerBar::onState);
-    connect(&player, &Player::positionChanged, this, &PlayerBar::onPosition);
-    connect(&player, &Player::lengthChanged, this, &PlayerBar::onPosition);
     connect(&playback, &services::Playback::queueChanged, this, &PlayerBar::onState);
     connect(&playback, &services::Playback::secondsToNextChanged, this, &PlayerBar::onState);
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &PlayerBar::arrange);
@@ -138,36 +131,13 @@ QWidget* PlayerBar::makeWho()
 QWidget* PlayerBar::makeMiddle()
 {
     using namespace tk::ui;
-    for (NumberLabel* time : {m_at, m_length}) {
-        setTone(time, Tone::Muted);
-        time->setMinimumWidth(scaled(kTime));
-    }
-    m_length->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_seek->setObjectName(u"seekLine"_s);
-    m_seek->setSingleStep(5000);
-    m_seek->setPageStep(30000);
-    connect(m_seek, &QSlider::sliderReleased, this,
-            [this] { m_music.playback.player().seek(std::chrono::milliseconds(m_seek->value())); });
-    connect(m_seek, &QSlider::valueChanged, this, [this](int value) {
-        if (m_seek->isSliderDown()) {
-            m_at->setText(timeText(std::chrono::seconds(value / 1000)));
-        } else {
-            m_music.playback.player().seek(std::chrono::milliseconds(value));
-        }
-    });
-    auto* times = new QHBoxLayout;
-    times->setSpacing(gap::related());
-    times->addWidget(m_at);
-    times->addWidget(m_seek, 1);
-    times->addWidget(m_length);
-
     auto* middle = new QWidget;
     auto* column = new QVBoxLayout(middle);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(gap::tight());
     column->addStretch();
-    column->addWidget(m_controls);
-    column->addLayout(times);
+    column->addWidget(new Transport(m_music.playback));
+    column->addWidget(new SeekRow(m_music.playback.player()));
     column->addStretch();
     return middle;
 }
@@ -180,6 +150,8 @@ QWidget* PlayerBar::makeEnd()
     connect(m_queue, &QToolButton::clicked, this, &PlayerBar::queueClicked);
     m_lyrics->setObjectName(u"lyricsButton"_s);
     connect(m_lyrics, &QToolButton::clicked, this, &PlayerBar::lyricsClicked);
+    m_small->setObjectName(u"smallPlayerButton"_s);
+    connect(m_small, &QToolButton::clicked, this, &PlayerBar::smallPlayerClicked);
     m_now->setObjectName(u"nowPlayingButton"_s);
     connect(m_now, &QToolButton::clicked, this, &PlayerBar::nowPlayingClicked);
     m_cover->setClickable(tr("Open Now playing"));
@@ -195,6 +167,7 @@ QWidget* PlayerBar::makeEnd()
     row->addWidget(m_queue);
     row->addWidget(m_equalizer->opener());
     row->addWidget(m_volume->opener());
+    row->addWidget(m_small);
     row->addWidget(m_now);
     return end;
 }
@@ -216,16 +189,6 @@ void PlayerBar::toggleLike()
     if (!m_music.playback.player().song().id.isEmpty()) {
         m_like->toggleLike();
     }
-}
-
-void PlayerBar::toggleShuffle()
-{
-    m_controls->toggleShuffle();
-}
-
-void PlayerBar::toggleRepeat()
-{
-    m_controls->toggleRepeat();
 }
 
 QSize PlayerBar::sizeHint() const
@@ -268,9 +231,10 @@ void PlayerBar::arrangeEnd(int room)
 {
     const bool some = !m_music.playback.player().song().id.isEmpty();
     const int one = m_queue->sizeHint().width() + tk::ui::gap::tight();
-    // The queue, the volume and Now playing are always there; what is at work stays in sight.
+    // The queue, the volume, the small player and Now playing are always there; what is at work
+    // stays in sight.
     const bool sleeps = m_sleep->isRunning();
-    room -= 3 * one;
+    room -= 4 * one;
     if (sleeps) {
         room -= m_sleep->sizeHint().width() + tk::ui::gap::tight();
     }
@@ -343,15 +307,12 @@ void PlayerBar::onState()
     m_cover->setCover(song.cover);
     m_title->setText(some ? song.title : tr("Nothing is playing"));
 
-    m_seek->setEnabled(some && player.state() != Player::State::Starting &&
-                       player.state() != Player::State::Failed);
     const bool fails = playback.secondsToNext() > 0;
     m_skip->setVisible(fails);
     m_more->setVisible(some);
     m_like->setSong(song);
     showLine();
     arrange();
-    onPosition();
 }
 
 void PlayerBar::fitWords()
@@ -362,53 +323,13 @@ void PlayerBar::fitWords()
 
 void PlayerBar::showLine()
 {
-    using tk::ui::Tone;
-    const services::Playback& playback = m_music.playback;
-    const Player& player = playback.player();
-    QString words = player.song().artistNames();
-    Tone tone = Tone::Muted;
-    if (player.song().id.isEmpty()) {
-        words = tr("Click a song. Olivia goes on from there.");
-    } else if (player.state() == Player::State::Starting) {
-        words = m_engineReady ? tr("Getting the song...") : tr("Starts when Olivia is ready");
-    } else if (player.state() == Player::State::Waiting) {
-        words = tr("The internet is slow. Loading more...");
-        tone = Tone::Warning;
-    } else if (player.state() == Player::State::Failed) {
-        tone = Tone::Danger;
-        const bool onlyThis = player.error() == SoundError::Unavailable ||
-                              player.error() == SoundError::Unknown || player.error() == SoundError::NotThere;
-        const bool lost = player.error() == SoundError::NotThere;
-        if (playback.secondsToNext() > 0) {
-            words = (lost ? tr("The file is not there. Next in %1 s") : tr("Cannot be played. Next in %1 s"))
-                        .arg(playback.secondsToNext());
-        } else if (lost) {
-            words = tr("The file is not there");
-        } else if (onlyThis && playback.queue().coming().isEmpty()) {
-            words = tr("Cannot be played");
-        } else {
-            words = tr("Songs cannot be played right now");
-        }
-    }
-    m_line->setText(words);
-    tk::ui::setTone(m_line, tone);
+    const bool some = !m_music.playback.player().song().id.isEmpty();
+    const SongState state = some ? songState(m_music.playback, m_engineReady)
+                                 : SongState{.words = tr("Click a song. Olivia goes on from there."),
+                                             .tone = tk::ui::Tone::Muted};
+    m_line->setText(state.words);
+    tk::ui::setTone(m_line, state.tone);
     fitWords();
-}
-
-void PlayerBar::onPosition()
-{
-    const Player& player = m_music.playback.player();
-    const auto seconds = [](std::chrono::milliseconds time) {
-        return timeText(std::chrono::duration_cast<std::chrono::seconds>(time));
-    };
-    m_length->setText(player.length() > 0ms ? seconds(player.length()) : QString());
-    if (m_seek->isSliderDown()) {
-        return;
-    }
-    const QSignalBlocker quiet(m_seek);
-    m_seek->setRange(0, std::max(1, static_cast<int>(player.length().count())));
-    m_seek->setValue(static_cast<int>(player.position().count()));
-    m_at->setText(seconds(player.position()));
 }
 
 void PlayerBar::paintEvent(QPaintEvent* /*event*/)

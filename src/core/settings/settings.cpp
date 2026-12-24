@@ -15,7 +15,9 @@ namespace {
 constexpr std::array kInBackup{
     keys::kVisualizer,     keys::kLyrics,        keys::kEqualizer,    keys::kSameLoudness, keys::kFades,
     keys::kTheme,          keys::kTextSize,      keys::kCoverColours, keys::kShare,        keys::kGoesOn,
-    keys::kLeavesOutToday, keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches};
+    keys::kLeavesOutToday, keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches, keys::kSmallLook,
+    keys::kSmallSlim,      keys::kSmallUpNext,   keys::kSmallLyrics,  keys::kSmallOnTop,   keys::kSmallRests,
+    keys::kSmallClear};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -36,6 +38,19 @@ constexpr std::array kThemes{
 
 /// In the order of Settings::Visualizer.
 constexpr std::array<QStringView, 4> kVisualizers{u"mirror", u"bars", u"wave", u"off"};
+
+Settings::Visualizer visualizerFrom(const QString& name)
+{
+    const auto found = std::ranges::find(kVisualizers, name);
+    return found == kVisualizers.end()
+               ? Settings::Visualizer::Mirror
+               : static_cast<Settings::Visualizer>(std::distance(kVisualizers.begin(), found));
+}
+
+QString nameOf(Settings::Visualizer look)
+{
+    return kVisualizers.at(static_cast<size_t>(look)).toString();
+}
 
 } // namespace
 
@@ -102,15 +117,12 @@ void Settings::setCoverColours(bool on)
 
 Settings::Visualizer Settings::visualizer() const
 {
-    const QString name = m_store.value(keys::kVisualizer).toString();
-    const auto found = std::ranges::find(kVisualizers, name);
-    return found == kVisualizers.end() ? Visualizer::Mirror
-                                       : static_cast<Visualizer>(std::distance(kVisualizers.begin(), found));
+    return visualizerFrom(m_store.value(keys::kVisualizer).toString());
 }
 
 void Settings::setVisualizer(Visualizer look)
 {
-    if (store(keys::kVisualizer, kVisualizers.at(static_cast<size_t>(look)).toString())) {
+    if (store(keys::kVisualizer, nameOf(look))) {
         Q_EMIT visualizerChanged();
     }
 }
@@ -123,6 +135,47 @@ bool Settings::showsLyrics() const
 void Settings::setShowsLyrics(bool shows)
 {
     std::ignore = store(keys::kLyrics, shows);
+}
+
+Settings::SmallPlayer Settings::smallPlayer() const
+{
+    const SmallPlayer usual;
+    const auto flag = [this](QStringView key, bool otherwise) {
+        return m_store.value(key, otherwise).toBool();
+    };
+    return {.look = visualizerFrom(m_store.value(keys::kSmallLook).toString()),
+            .slim = flag(keys::kSmallSlim, usual.slim),
+            .upNext = flag(keys::kSmallUpNext, usual.upNext),
+            .lyrics = flag(keys::kSmallLyrics, usual.lyrics),
+            .onTop = flag(keys::kSmallOnTop, usual.onTop),
+            .rests = flag(keys::kSmallRests, usual.rests),
+            .clear = std::clamp(m_store.value(keys::kSmallClear, usual.clear).toInt(), 0, kMostClear)};
+}
+
+void Settings::setSmallPlayer(const SmallPlayer& small)
+{
+    if (small == smallPlayer()) {
+        return;
+    }
+    m_store.setValue(keys::kSmallLook, nameOf(small.look));
+    m_store.setValue(keys::kSmallSlim, small.slim);
+    m_store.setValue(keys::kSmallUpNext, small.upNext);
+    m_store.setValue(keys::kSmallLyrics, small.lyrics);
+    m_store.setValue(keys::kSmallOnTop, small.onTop);
+    m_store.setValue(keys::kSmallRests, small.rests);
+    m_store.setValue(keys::kSmallClear, small.clear);
+    Q_EMIT smallPlayerChanged();
+}
+
+std::optional<QPoint> Settings::smallPlace() const
+{
+    const QVariant place = m_store.value(keys::kSmallPlace);
+    return place.canConvert<QPoint>() ? std::optional(place.toPoint()) : std::nullopt;
+}
+
+void Settings::setSmallPlace(QPoint place)
+{
+    m_store.setValue(keys::kSmallPlace, place);
 }
 
 QString Settings::equalizer() const
@@ -312,6 +365,7 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT picksChanged();
     Q_EMIT visualizerChanged();
     Q_EMIT soundChanged();
+    Q_EMIT smallPlayerChanged();
 }
 
 } // namespace olivia::core

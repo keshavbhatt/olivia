@@ -8,6 +8,7 @@
 
 #include <QWidget>
 
+#include <memory>
 #include <optional>
 
 class QStackedWidget;
@@ -25,6 +26,7 @@ class Look;
 class NowPlaying;
 class PlayerBar;
 class QueueColumn;
+class SmallPlayer;
 class TopBar;
 
 /// The window: the rail of places at the left, the open place beside it, and the player bar
@@ -60,6 +62,9 @@ public:
     void openBrowse(BrowsePage::Tab tab);
     /// To the page before this one; does nothing on a place of the rail.
     void goBack();
+    /// The small player in place of this window.
+    void openSmallPlayer();
+    [[nodiscard]] SmallPlayer* smallPlayer() const { return m_small.get(); }
     [[nodiscard]] bool isNowPlayingOpen() const;
     void setNowPlayingOpen(bool open);
     /// The visualizer over the whole screen, or back to the window as it was.
@@ -91,6 +96,8 @@ private:
     void onQueueButton();
     void onLyricsButton();
     void showParts();
+    /// The cover of what plays, for the grounds and the colours.
+    void takeCover();
 
     Music m_music;
     Look& m_look;
@@ -111,6 +118,8 @@ private:
     InfoSheets* m_info;
     TopBar* m_top;
     QueueColumn* m_queue;
+    std::unique_ptr<SmallPlayer> m_small;
+    bool m_engineReady = false;
     /// What the listener last chose; unset, a wide window shows it and a narrow one does not.
     std::optional<bool> m_queueWanted;
 };

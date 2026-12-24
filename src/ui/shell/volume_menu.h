@@ -13,10 +13,6 @@ namespace olivia::services {
 class Player;
 }
 
-namespace tk::ui {
-class LineSlider;
-}
-
 namespace olivia::ui {
 
 /// The volume over its button: a line to set it, Mute, and where the sound
@@ -41,8 +37,6 @@ private:
     core::Settings& m_settings;
     QComboBox* m_output;
     QToolButton* m_opener;
-    QToolButton* m_mute;
-    tk::ui::LineSlider* m_line;
 };
 
 } // namespace olivia::ui

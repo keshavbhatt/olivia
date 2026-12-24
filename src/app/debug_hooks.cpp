@@ -13,6 +13,7 @@
 #include "ui/parts/import_sheet.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
+#include "ui/small/small_player.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -34,8 +35,16 @@ namespace {
 
 constexpr int kSettleMs = 700;
 
-void grab(ui::MainWindow& window, const QString& file)
+/// The one in sight.
+QWidget& shownWindow(ui::MainWindow& window)
 {
+    ui::SmallPlayer* small = window.smallPlayer();
+    return small != nullptr && small->isVisible() ? static_cast<QWidget&>(*small) : window;
+}
+
+void grab(ui::MainWindow& main, const QString& file)
+{
+    QWidget& window = shownWindow(main);
     for (const QString& fault : tk::ui::testing::allFaults(&window)) {
         qWarning("fault: %s", qPrintable(fault));
     }
@@ -78,8 +87,9 @@ void openPage(ui::MainWindow& window, const QString& what, const QString& which)
 }
 
 /// A button by its name, or "field=words" for a field.
-void press(ui::MainWindow& window, const QString& what)
+void press(ui::MainWindow& main, const QString& what)
 {
+    QWidget& window = shownWindow(main);
     const QString name = what.section(u'=', 0, 0);
     if (name == u"visualizerChoice"_s) {
         for (auto* choice : window.findChildren<tk::ui::SegmentBox*>(name)) {

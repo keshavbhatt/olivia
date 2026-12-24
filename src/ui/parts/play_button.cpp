@@ -14,7 +14,8 @@ namespace olivia::ui {
 namespace {
 
 constexpr int kDisc = 40;
-constexpr int kRing = 52;
+/// Room at the sides of the disc.
+constexpr int kAside = 12;
 constexpr qreal kRingWidth = 2.5;
 constexpr int kTurnMs = 900;
 constexpr int kFrameMs = 33;
@@ -27,6 +28,7 @@ constexpr int kSixteenths = 16;
 
 PlayButton::PlayButton(QWidget* parent)
     : QAbstractButton(parent)
+    , m_disc(kDisc)
 {
     setFocusPolicy(Qt::TabFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -45,7 +47,14 @@ PlayButton::~PlayButton() = default;
 
 QSize PlayButton::sizeHint() const
 {
-    return {tk::ui::scaled(kRing), tk::ui::scaled(kDisc)};
+    return {tk::ui::scaled(m_disc + kAside), tk::ui::scaled(m_disc)};
+}
+
+void PlayButton::setDisc(int side)
+{
+    m_disc = side;
+    updateGeometry();
+    update();
 }
 
 void PlayButton::setPlaying(bool playing)
@@ -82,7 +91,7 @@ void PlayButton::paintEvent(QPaintEvent* /*event*/)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QPointF middle = QRectF(rect()).center();
-    qreal disc = scaled(kDisc);
+    qreal disc = scaled(m_disc);
     if (m_busy) {
         // The ring fits inside the button's height, so the disc steps back a little.
         const qreal line = kRingWidth * textScale();

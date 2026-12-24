@@ -22,6 +22,14 @@ inline constexpr QStringView kWorksOffline = u"offline/works";
 inline constexpr QStringView kLooksForFiles = u"files/look";
 inline constexpr QStringView kChartCountry = u"browse/country";
 inline constexpr QStringView kPastSearches = u"search/past";
+inline constexpr QStringView kSmallLook = u"small/look";
+inline constexpr QStringView kSmallSlim = u"small/slim";
+inline constexpr QStringView kSmallUpNext = u"small/upNext";
+inline constexpr QStringView kSmallLyrics = u"small/lyrics";
+inline constexpr QStringView kSmallOnTop = u"small/onTop";
+inline constexpr QStringView kSmallRests = u"small/rests";
+inline constexpr QStringView kSmallClear = u"small/clear";
+inline constexpr QStringView kSmallPlace = u"small/place";
 inline constexpr QStringView kWindowGeometry = u"window/geometry";
 
 } // namespace olivia::core::keys

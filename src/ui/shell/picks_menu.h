@@ -25,6 +25,9 @@ public:
     explicit PicksMenu(core::Settings& settings, QWidget* parent = nullptr);
     ~PicksMenu() override;
 
+    /// How familiar the picks are, as a control that sets it and follows it.
+    [[nodiscard]] static tk::ui::SegmentBox* shareChoice(core::Settings& settings);
+
 private:
     [[nodiscard]] QWidget* makeBody();
     [[nodiscard]] static QString wordsOf(core::Share share);

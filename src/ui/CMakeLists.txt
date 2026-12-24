@@ -41,6 +41,8 @@ qt_add_library(olivia_ui STATIC
     parts/cover.h
     parts/failed.cpp
     parts/failed.h
+    parts/lyrics_line.cpp
+    parts/lyrics_line.h
     parts/lyrics_sheet.cpp
     parts/lyrics_sheet.h
     parts/lyrics_view.cpp
@@ -80,6 +82,12 @@ qt_add_library(olivia_ui STATIC
     parts/scrolled.h
     parts/seek_line.cpp
     parts/seek_line.h
+    parts/seek_row.cpp
+    parts/seek_row.h
+    parts/song_state.cpp
+    parts/song_state.h
+    parts/volume_line.cpp
+    parts/volume_line.h
     parts/shelf.cpp
     parts/shelf.h
     parts/song_actions.cpp
@@ -114,12 +122,24 @@ qt_add_library(olivia_ui STATIC
     shell/main_window.h
     shell/picks_menu.cpp
     shell/picks_menu.h
+    shell/player_keys.cpp
+    shell/player_keys.h
     shell/player_bar.cpp
     shell/player_bar.h
     shell/queue_column.cpp
     shell/queue_column.h
     shell/search_box.cpp
     shell/search_box.h
+    small/slim_body.cpp
+    small/slim_body.h
+    small/small_body.cpp
+    small/small_body.h
+    small/small_menu.cpp
+    small/small_menu.h
+    small/small_player.cpp
+    small/small_player.h
+    small/veil.cpp
+    small/veil.h
     shell/sleep_menu.cpp
     shell/sleep_menu.h
     shell/suggestion_list.cpp
