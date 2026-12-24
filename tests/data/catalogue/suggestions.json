@@ -1,0 +1,40 @@
+{
+ "contents": [
+  {
+   "searchSuggestionsSectionRenderer": {
+    "contents": [
+     {
+      "searchSuggestionRenderer": {
+       "suggestion": {
+        "runs": [
+         {
+          "text": "lan",
+          "bold": true
+         },
+         {
+          "text": "tern season"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "searchSuggestionRenderer": {
+       "suggestion": {
+        "runs": [
+         {
+          "text": "lan",
+          "bold": true
+         },
+         {
+          "text": "d of rain"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,283 @@
+{
+ "contents": {
+  "x": {
+   "playlistPanelRenderer": {
+    "contents": [
+     {
+      "playlistPanelVideoRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Lantern Season"
+         }
+        ]
+       },
+       "longBylineText": {
+        "runs": [
+         {
+          "text": "Mira Vale",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCmira",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "Harbour Lights",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_harbour",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "2024"
+         }
+        ]
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://example.com/song0000001=w120-h120-l90-rj",
+          "width": 120,
+          "height": 120
+         },
+         {
+          "url": "https://example.com/song0000001=w60-h60-l90-rj",
+          "width": 60,
+          "height": 60
+         }
+        ]
+       },
+       "lengthText": {
+        "runs": [
+         {
+          "text": "4:09"
+         }
+        ]
+       },
+       "videoId": "song0000001"
+      }
+     },
+     {
+      "playlistPanelVideoWrapperRenderer": {
+       "primaryRenderer": {
+        "playlistPanelVideoRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "Half Past Violet"
+           }
+          ]
+         },
+         "longBylineText": {
+          "runs": [
+           {
+            "text": "Juno Harrow"
+           },
+           {
+            "text": " \u2022 "
+           },
+           {
+            "text": "104M views"
+           },
+           {
+            "text": " \u2022 "
+           },
+           {
+            "text": "1.2M likes"
+           }
+          ]
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://example.com/song0000003=w120-h120-l90-rj",
+            "width": 120,
+            "height": 120
+           },
+           {
+            "url": "https://example.com/song0000003=w60-h60-l90-rj",
+            "width": 60,
+            "height": 60
+           }
+          ]
+         },
+         "lengthText": {
+          "runs": [
+           {
+            "text": "3:54"
+           }
+          ]
+         },
+         "videoId": "song0000003"
+        }
+       }
+      }
+     },
+     {
+      "playlistPanelVideoRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Gone"
+         }
+        ]
+       },
+       "longBylineText": {
+        "runs": [
+         {
+          "text": "Mira Vale",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCmira",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         }
+        ]
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://example.com/song0000004=w120-h120-l90-rj",
+          "width": 120,
+          "height": 120
+         },
+         {
+          "url": "https://example.com/song0000004=w60-h60-l90-rj",
+          "width": 60,
+          "height": 60
+         }
+        ]
+       },
+       "lengthText": {
+        "runs": [
+         {
+          "text": "3:00"
+         }
+        ]
+       },
+       "videoId": "song0000004",
+       "unplayableText": {
+        "runs": [
+         {
+          "text": "Not available"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "playlistPanelVideoRenderer": {
+       "title": {
+        "runs": [
+         {
+          "text": "Monsoon Radio"
+         }
+        ]
+       },
+       "longBylineText": {
+        "runs": [
+         {
+          "text": "Kavi Anand",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCkavi",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "Harbour Lights",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_harbour",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " \u2022 "
+         },
+         {
+          "text": "2021"
+         }
+        ]
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://example.com/song0000005=w120-h120-l90-rj",
+          "width": 120,
+          "height": 120
+         },
+         {
+          "url": "https://example.com/song0000005=w60-h60-l90-rj",
+          "width": 60,
+          "height": 60
+         }
+        ]
+       },
+       "lengthText": {
+        "runs": [
+         {
+          "text": "2:41"
+         }
+        ]
+       },
+       "videoId": "song0000005",
+       "badges": [
+        {
+         "musicInlineBadgeRenderer": {
+          "icon": {
+           "iconType": "MUSIC_EXPLICIT_BADGE"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "continuations": [
+     {
+      "nextRadioContinuationData": {
+       "continuation": "page-two"
+      }
+     }
+    ]
+   }
+  }
+ }
+}
