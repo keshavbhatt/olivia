@@ -481,7 +481,10 @@ void SettingsSheet::fitInto(int wanted, int room)
         names = std::max(names, chosen.horizontalAdvance(entry.row->title()));
     }
     const int around = 2 * (pad::list() + pad::row()) + size::icon() + gap::items() + gap::small();
-    m_side->setFixedWidth(narrow ? std::min(side, names + around) : side);
+    // The scroll bar of a list too long for the window stands beside the longest name.
+    const int needs = names + around + style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    const int most = side * 5 / 4;
+    m_side->setFixedWidth(narrow ? std::min(most, needs) : std::clamp(needs, side, most));
     const int full = scaled(m_pagesPx);
     const int rest = wanted - m_panesBox->minimumHeight();
     // The page list scrolls, so in a short window the panes give way down to a few rows.
