@@ -13,6 +13,7 @@
 #include "ui/pages/recap_page.h"
 #include "ui/parts/backup_sheet.h"
 #include "ui/parts/import_sheet.h"
+#include "ui/parts/reach.h"
 #include "ui/settings/settings_sheet.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
@@ -74,6 +75,9 @@ void grab(ui::MainWindow& main, const QString& file)
 {
     QWidget& window = shownWindow(main);
     for (const QString& fault : tk::ui::testing::allFaults(&window)) {
+        qWarning("fault: %s", qPrintable(fault));
+    }
+    for (const QString& fault : ui::outOfReach(&window)) {
         qWarning("fault: %s", qPrintable(fault));
     }
     QPixmap picture = window.grab();

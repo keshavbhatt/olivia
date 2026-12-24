@@ -19,6 +19,7 @@
 #include "ui/parts/head_fold.h"
 #include "ui/parts/motion.h"
 #include "ui/parts/places.h"
+#include "ui/parts/reach.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
 #include "ui/support/support_sheets.h"
@@ -308,7 +309,7 @@ private:
         QStringList faults;
         const bool clean = QTest::qWaitFor(
             [this, &faults] {
-                faults = tk::ui::testing::allFaults(m_window.get());
+                faults = (tk::ui::testing::allFaults(m_window.get()) + ui::outOfReach(m_window.get()));
                 return faults.isEmpty();
             },
             500);

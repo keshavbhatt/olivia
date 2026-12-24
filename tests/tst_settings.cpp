@@ -20,6 +20,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/lyrics_line.h"
 #include "ui/parts/places.h"
+#include "ui/parts/reach.h"
 #include "ui/parts/seek_line.h"
 #include "ui/parts/song_row.h"
 #include "ui/parts/visualizer_view.h"
@@ -235,7 +236,7 @@ private Q_SLOTS:
             sheet->setCurrentPage(page);
             QStringList faults;
             const bool fits = QTest::qWaitFor([this, &faults] {
-                faults = tk::ui::testing::allFaults(m_window.get());
+                faults = (tk::ui::testing::allFaults(m_window.get()) + ui::outOfReach(m_window.get()));
                 return faults.isEmpty();
             });
             QVERIFY2(fits, qPrintable(faults.join(u'\n')));

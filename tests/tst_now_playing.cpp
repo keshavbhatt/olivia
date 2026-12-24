@@ -31,6 +31,7 @@
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_button.h"
+#include "ui/parts/reach.h"
 #include "ui/parts/seek_line.h"
 #include "ui/parts/song_row.h"
 #include "ui/shell/backdrop.h"
@@ -432,8 +433,10 @@ private:
         }
         // A grid of cards learns its height from its width, so the page settles in a second step.
         QStringList faults;
-        QTRY_VERIFY2_WITH_TIMEOUT((faults = tk::ui::testing::allFaults(m_window.get())).isEmpty(),
-                                  qPrintable(faults.join(u'\n')), 500);
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            (faults = (tk::ui::testing::allFaults(m_window.get()) + ui::outOfReach(m_window.get())))
+                .isEmpty(),
+            qPrintable(faults.join(u'\n')), 500);
     }
 
     std::unique_ptr<QTemporaryDir> m_dir;

@@ -17,6 +17,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/lyrics_line.h"
 #include "ui/parts/places.h"
+#include "ui/parts/reach.h"
 #include "ui/parts/seek_line.h"
 #include "ui/parts/song_row.h"
 #include "ui/parts/visualizer_view.h"
@@ -348,8 +349,9 @@ private:
     {
         QCoreApplication::processEvents();
         QStringList faults;
-        QTRY_VERIFY2_WITH_TIMEOUT((faults = tk::ui::testing::allFaults(small())).isEmpty(),
-                                  qPrintable(faults.join(u'\n')), 500);
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            (faults = (tk::ui::testing::allFaults(small()) + ui::outOfReach(small()))).isEmpty(),
+            qPrintable(faults.join(u'\n')), 500);
     }
 
     std::unique_ptr<QTemporaryDir> m_dir;

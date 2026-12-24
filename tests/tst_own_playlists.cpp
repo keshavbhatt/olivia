@@ -30,6 +30,7 @@
 #include "ui/parts/music_folders.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
+#include "ui/parts/reach.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_list.h"
 #include "ui/parts/song_row.h"
@@ -569,7 +570,12 @@ private:
     {
         QStringList faults;
         const bool clear = QTest::qWaitFor(
-            [this, &faults] { return (faults = tk::ui::testing::allFaults(m_window.get())).isEmpty(); }, 500);
+            [this, &faults] {
+                return (faults =
+                            (tk::ui::testing::allFaults(m_window.get()) + ui::outOfReach(m_window.get())))
+                    .isEmpty();
+            },
+            500);
         QVERIFY2(clear, qPrintable(faults.join(u'\n')));
     }
 
