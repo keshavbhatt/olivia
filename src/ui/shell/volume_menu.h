@@ -2,6 +2,7 @@
 
 #include <QMenu>
 
+class QComboBox;
 class QToolButton;
 
 namespace olivia::core {
@@ -18,7 +19,8 @@ class LineSlider;
 
 namespace olivia::ui {
 
-/// The volume over its button: a line to set it, and Mute.
+/// The volume over its button: a line to set it, Mute, and where the sound
+/// comes out.
 class VolumeMenu : public QMenu
 {
     Q_OBJECT
@@ -33,8 +35,11 @@ public:
 
 private:
     void onVolume();
+    void onOutputs();
 
     services::Player& m_player;
+    core::Settings& m_settings;
+    QComboBox* m_output;
     QToolButton* m_opener;
     QToolButton* m_mute;
     tk::ui::LineSlider* m_line;

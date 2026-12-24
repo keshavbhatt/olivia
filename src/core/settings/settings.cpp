@@ -12,10 +12,10 @@ namespace olivia::core {
 
 namespace {
 
-constexpr std::array kInBackup{keys::kVisualizer,   keys::kLyrics,         keys::kTheme,
-                               keys::kTextSize,     keys::kCoverColours,   keys::kShare,
-                               keys::kGoesOn,       keys::kLeavesOutToday, keys::kLooksForFiles,
-                               keys::kChartCountry, keys::kPastSearches};
+constexpr std::array kInBackup{
+    keys::kVisualizer,     keys::kLyrics,        keys::kEqualizer,    keys::kSameLoudness, keys::kFades,
+    keys::kTheme,          keys::kTextSize,      keys::kCoverColours, keys::kShare,        keys::kGoesOn,
+    keys::kLeavesOutToday, keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -123,6 +123,54 @@ bool Settings::showsLyrics() const
 void Settings::setShowsLyrics(bool shows)
 {
     std::ignore = store(keys::kLyrics, shows);
+}
+
+QString Settings::equalizer() const
+{
+    return m_store.value(keys::kEqualizer).toString();
+}
+
+void Settings::setEqualizer(const QString& text)
+{
+    if (store(keys::kEqualizer, text)) {
+        Q_EMIT soundChanged();
+    }
+}
+
+bool Settings::sameLoudness() const
+{
+    return m_store.value(keys::kSameLoudness, true).toBool();
+}
+
+void Settings::setSameLoudness(bool same)
+{
+    if (store(keys::kSameLoudness, same)) {
+        Q_EMIT soundChanged();
+    }
+}
+
+bool Settings::fades() const
+{
+    return m_store.value(keys::kFades, false).toBool();
+}
+
+void Settings::setFades(bool fades)
+{
+    if (store(keys::kFades, fades)) {
+        Q_EMIT soundChanged();
+    }
+}
+
+QString Settings::output() const
+{
+    return m_store.value(keys::kOutput).toString();
+}
+
+void Settings::setOutput(const QString& id)
+{
+    if (store(keys::kOutput, id)) {
+        Q_EMIT soundChanged();
+    }
 }
 
 int Settings::volume() const
@@ -263,6 +311,7 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT coverColoursChanged();
     Q_EMIT picksChanged();
     Q_EMIT visualizerChanged();
+    Q_EMIT soundChanged();
 }
 
 } // namespace olivia::core

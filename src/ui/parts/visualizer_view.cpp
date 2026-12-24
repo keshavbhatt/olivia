@@ -1,6 +1,6 @@
 #include "ui/parts/visualizer_view.h"
 
-#include "services/player/visualizer.h"
+#include "services/player/visualizer_feed.h"
 #include "ui/parts/visualizer_looks.h"
 
 #include <QEvent>
@@ -41,7 +41,7 @@ std::unique_ptr<VisualizerLook> lookFor(Look look)
 
 } // namespace
 
-VisualizerView::VisualizerView(services::Visualizer& levels, const core::Settings& settings, int bars,
+VisualizerView::VisualizerView(services::VisualizerFeed& levels, const core::Settings& settings, int bars,
                                QWidget* parent)
     : QWidget(parent)
     , m_source(levels)
@@ -54,7 +54,7 @@ VisualizerView::VisualizerView(services::Visualizer& levels, const core::Setting
     m_clock.start();
     m_tick.setTimerType(Qt::PreciseTimer);
     connect(&m_tick, &QTimer::timeout, this, &VisualizerView::tick);
-    connect(&levels, &services::Visualizer::levelsChanged, this,
+    connect(&levels, &services::VisualizerFeed::levelsChanged, this,
             [this](const QList<float>& now, const QList<uint>& colours) {
                 if (isInSight()) {
                     showLevels(now, colours);

@@ -2,6 +2,7 @@
 #include "fake_server.h"
 #include "fake_sounds.h"
 #include "services/playback/playback.h"
+#include "services/playback/sleep_timer.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -288,6 +289,48 @@ private Q_SLOTS:
         QCOMPARE(ids(m_playback->queue().coming()), left);
         m_playback->turnAway(song(u"a"_s));
         QCOMPARE(m_player->song().id, u"c"_s);
+    }
+
+    void theMusicCanEndWithTheSong()
+    {
+        SleepTimer timer(*m_playback);
+        m_playback->play({song(u"a"_s), song(u"b"_s)}, 0);
+        QTRY_VERIFY(m_player->position() > 100ms);
+        timer.stopAfterSong();
+        QCOMPARE(timer.mode(), SleepTimer::Mode::EndOfSong);
+        QVERIFY(timer.left() > 25s);
+        m_player->seek(29500ms);
+        QTRY_COMPARE(timer.mode(), SleepTimer::Mode::Off);
+        // The next one waits, and the music goes on from there by itself.
+        QCOMPARE(m_player->song().id, u"b"_s);
+        QCOMPARE(m_player->state(), Player::State::Stopped);
+        QCOMPARE(m_playback->queue().current()->id, u"b"_s);
+        m_player->resume();
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void theMusicStopsAfterATime()
+    {
+        QDateTime now = QDateTime::currentDateTime();
+        SleepTimer timer(*m_playback, nullptr, [&now] { return now; });
+        m_playback->play(song(u"a"_s));
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        timer.start(30min);
+        QCOMPARE(timer.left(), 1800s);
+        timer.addTime(15min);
+        QCOMPARE(timer.endsAt(), now.addSecs(45 * 60));
+        now = now.addSecs((45 * 60) - 20);
+        timer.look();
+        QCOMPARE(timer.left(), 20s);
+        QCOMPARE(m_player->volume(), 100);
+        QCOMPARE(m_player->state(), Player::State::Playing);
+        now = now.addSecs(3600); // the computer slept
+        timer.look();
+        QCOMPARE(m_player->state(), Player::State::Paused);
+        QCOMPARE(timer.mode(), SleepTimer::Mode::Off);
+        timer.start(15min);
+        timer.turnOff();
+        QCOMPARE(timer.left(), 0s);
     }
 
     void theHintedSongIsPreparedAfterTheNextOne()

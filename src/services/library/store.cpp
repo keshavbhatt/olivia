@@ -61,6 +61,9 @@ const QList<QStringList>& versions()
         {
             u"CREATE TABLE lyrics (song TEXT PRIMARY KEY REFERENCES songs(id), kind INTEGER NOT NULL,"
             " words TEXT NOT NULL, at INTEGER NOT NULL, chosen INTEGER NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE loudness (song TEXT PRIMARY KEY, lufs REAL NOT NULL)"_s,
         }};
     return kVersions;
 }

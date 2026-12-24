@@ -23,6 +23,11 @@ Olivia, written anew for music.
   line to hear it from there. Lyrics stay on this computer once found, and you can search for others
   when they are wrong.
 - **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
+- **No gap between songs**, or let them fade into each other.
+- **Equalizer** with ten bands and ready-made sounds, and the same loudness for every song.
+- **Sleep timer**: the music stops after the time you choose, going quieter over the last minute, or
+  at the end of the song.
+- **Play through** the speakers or headphones you choose.
 - **Shuffle and Repeat**, and a menu on every song: play it next, queue it, start a radio from it or
   copy its link.
 - **It goes on where you left off**: the queue and the place in the song are there at the next start.

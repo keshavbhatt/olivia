@@ -7,6 +7,7 @@
 
 #include <functional>
 
+class QMenu;
 class QToolButton;
 class QWidget;
 
@@ -37,9 +38,11 @@ private:
 /// A small heart for a row.
 [[nodiscard]] QToolButton* likeButton(const Music& music, const core::Song& song);
 /// Opens the song's menu under `button`.
-/// `remove` takes the song out of the listener's playlist it stands in.
+/// `remove` takes the song out of the listener's playlist it stands in. `addMore` puts further
+/// items at its end: for the song that plays, whose button is at the foot of the window, so that
+/// the menu opens above it.
 void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
-                  const std::function<void()>& remove = {});
+                  const std::function<void()>& remove = {}, const std::function<void(QMenu*)>& addMore = {});
 /// "More for this song", as small as a row needs.
 [[nodiscard]] QToolButton* moreButton(const Music& music, const core::Song& song,
                                       const std::function<void()>& remove = {});

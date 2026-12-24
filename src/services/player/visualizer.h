@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QHash>
 #include <QList>
 #include <QObject>
 
@@ -61,8 +60,8 @@ public:
     /// FFmpeg refused the graph; the next load goes without it.
     [[nodiscard]] bool isRefused() const { return m_refused; }
     [[nodiscard]] Mode mode() const { return m_mode; }
-    /// Which numbers `asker` wants from now on; Off when it wants none. Never touches the sound.
-    void want(const QObject* asker, Mode mode);
+    /// Which numbers are sent from now on. Never touches the sound.
+    void setMode(Mode mode) { m_mode = mode; }
 
     /// The latest frame. Spectrum: the height of each column of the spectrum, low to high frequency,
     /// 0 to 1 (a loud one can pass 1). Wave: the height of the wave in each column, 0 to 1 with
@@ -92,7 +91,6 @@ private:
     mpv_render_context* m_context = nullptr;
     std::atomic_bool m_wakePending{false};
     Mode m_mode = Mode::Off;
-    QHash<const QObject*, Mode> m_wanted;
     bool m_refused = false;
     std::vector<uint32_t> m_pixels;
     QList<float> m_levels;

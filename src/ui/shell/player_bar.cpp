@@ -2,6 +2,7 @@
 
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
@@ -11,11 +12,15 @@
 #include "ui/parts/song_actions.h"
 #include "ui/parts/time_text.h"
 #include "ui/parts/transport.h"
+#include "ui/shell/equalizer_menu.h"
+#include "ui/shell/sleep_menu.h"
 #include "ui/shell/volume_menu.h"
 
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QPainter>
 #include <QPushButton>
+#include <QShortcut>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -58,8 +63,10 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     , m_seek(new SeekLine(tr("Move in the song")))
     , m_at(new tk::ui::NumberLabel(QString(), tk::ui::Role::Small))
     , m_length(new tk::ui::NumberLabel(QString(), tk::ui::Role::Small))
+    , m_sleep(new SleepButton(music.playback.sleepTimer()))
     , m_lyrics(tk::ui::iconButton(u"mic-vocal"_s, tr("Lyrics")))
     , m_queue(tk::ui::iconButton(u"list-music"_s, tr("Queue"), QKeySequence(Qt::CTRL | Qt::Key_U)))
+    , m_equalizer(new EqualizerMenu(music.playback.player(), music.settings, this))
     , m_volume(new VolumeMenu(music.playback.player(), music.settings, this))
     , m_now(tk::ui::iconButton(u"chevron-up"_s, tr("Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L)))
 {
@@ -81,6 +88,10 @@ PlayerBar::PlayerBar(const Music& music, QWidget* parent)
     connect(&playback, &services::Playback::queueChanged, this, &PlayerBar::onState);
     connect(&playback, &services::Playback::secondsToNextChanged, this, &PlayerBar::onState);
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &PlayerBar::arrange);
+    connect(m_sleep, &SleepButton::turned, this, &PlayerBar::arrange);
+    connect(m_equalizer, &EqualizerMenu::turned, this, &PlayerBar::arrange);
+    auto* key = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_E), this);
+    connect(key, &QShortcut::activated, this, &PlayerBar::openEqualizer);
     onState();
 }
 
@@ -116,8 +127,10 @@ QWidget* PlayerBar::makeWho()
     actions->addWidget(m_more);
     row->addLayout(actions);
     row->addStretch();
-    connect(m_more, &QToolButton::clicked, this,
-            [this] { openSongMenu(m_music, m_music.playback.player().song(), m_more); });
+    connect(m_more, &QToolButton::clicked, this, [this] {
+        openSongMenu(m_music, m_music.playback.player().song(), m_more, {},
+                     [this](QMenu* menu) { addHidden(menu); });
+    });
     connect(m_skip, &QPushButton::clicked, &m_music.playback, &services::Playback::next);
     return who;
 }
@@ -161,6 +174,8 @@ QWidget* PlayerBar::makeMiddle()
 
 QWidget* PlayerBar::makeEnd()
 {
+    connect(m_equalizer->opener(), &QToolButton::clicked, this, &PlayerBar::openEqualizer);
+    m_more->setObjectName(u"moreForSong"_s);
     m_queue->setObjectName(u"queueButton"_s);
     connect(m_queue, &QToolButton::clicked, this, &PlayerBar::queueClicked);
     m_lyrics->setObjectName(u"lyricsButton"_s);
@@ -175,8 +190,10 @@ QWidget* PlayerBar::makeEnd()
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(tk::ui::gap::tight());
     row->addStretch();
+    row->addWidget(m_sleep);
     row->addWidget(m_lyrics);
     row->addWidget(m_queue);
+    row->addWidget(m_equalizer->opener());
     row->addWidget(m_volume->opener());
     row->addWidget(m_now);
     return end;
@@ -244,8 +261,62 @@ void PlayerBar::arrange()
     const int cover = m_nowOpen ? 0 : scaled(kArt) + gap::items();
     m_heart->setVisible(some && !fails && room >= cover + m_heart->sizeHint().width());
     m_cover->setVisible(some && !m_nowOpen && room >= cover);
-    const int buttons = (width() - middle) / 2 - pad::card() - gap::groups();
-    m_lyrics->setVisible(some && buttons >= 4 * (m_queue->sizeHint().width() + gap::tight()));
+    arrangeEnd((width() - middle) / 2 - pad::card() - gap::groups());
+}
+
+void PlayerBar::arrangeEnd(int room)
+{
+    const bool some = !m_music.playback.player().song().id.isEmpty();
+    const int one = m_queue->sizeHint().width() + tk::ui::gap::tight();
+    // The queue, the volume and Now playing are always there; what is at work stays in sight.
+    const bool sleeps = m_sleep->isRunning();
+    room -= 3 * one;
+    if (sleeps) {
+        room -= m_sleep->sizeHint().width() + tk::ui::gap::tight();
+    }
+    if (m_equalizer->isOn()) {
+        room -= one;
+    }
+    const auto fits = [&room, one] {
+        room -= one;
+        return room >= 0;
+    };
+    m_lyrics->setVisible(some && fits());
+    m_sleep->setVisible(some && (sleeps || fits()));
+    m_equalizer->opener()->setVisible(some && (m_equalizer->isOn() || fits()));
+}
+
+void PlayerBar::addHidden(QMenu* menu)
+{
+    using tk::ui::addMenuItem;
+    if (!m_lyrics->isHidden() && !m_sleep->isHidden() && !m_equalizer->opener()->isHidden()) {
+        return;
+    }
+    menu->addSeparator();
+    if (m_lyrics->isHidden()) {
+        connect(addMenuItem(menu, u"mic-vocal"_s, tr("Lyrics")), &QAction::triggered, this,
+                &PlayerBar::lyricsClicked);
+    }
+    if (m_sleep->isHidden()) {
+        connect(addMenuItem(menu, u"timer"_s, tr("Sleep timer...")), &QAction::triggered, this,
+                [this] { m_sleep->openMenu(m_more); });
+    }
+    if (m_equalizer->opener()->isHidden()) {
+        connect(addMenuItem(menu, u"sliders-vertical"_s, tr("Equalizer"), QKeySequence(Qt::CTRL | Qt::Key_E)),
+                &QAction::triggered, this, &PlayerBar::openEqualizer);
+    }
+}
+
+void PlayerBar::openEqualizer()
+{
+    if (m_music.playback.player().song().id.isEmpty()) {
+        return;
+    }
+    if (m_equalizer->opener()->isHidden()) {
+        tk::ui::popOver(m_equalizer, m_more, Qt::AlignLeft);
+    } else {
+        tk::ui::popOver(m_equalizer, m_equalizer->opener());
+    }
 }
 
 void PlayerBar::setEngineReady(bool ready)

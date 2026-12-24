@@ -88,7 +88,7 @@ void turnAway(const Music& music, const core::Song& song, QWidget* window)
 }
 
 void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
-                  const std::function<void()>& remove)
+                  const std::function<void()>& remove, const std::function<void(QMenu*)>& addMore)
 {
     using tk::ui::addMenuItem;
     auto* menu = new QMenu(button);
@@ -155,15 +155,18 @@ void openSongMenu(const Music& music, const core::Song& song, QWidget* button,
         QObject::connect(addMenuItem(menu, u"user"_s, words("Go to the artist")), &QAction::triggered,
                          &places, [&places, card] { places.open(card); });
     }
-    if (core::isFile(song.id)) {
-        tk::ui::popUnder(menu, button);
+    if (!core::isFile(song.id)) {
+        QObject::connect(addMenuItem(menu, u"copy"_s, words("Copy link")), &QAction::triggered, window,
+                         [song, window] {
+                             QGuiApplication::clipboard()->setText(linkTo(song));
+                             tk::ui::showToast(window, words("Link copied"));
+                         });
+    }
+    if (addMore) {
+        addMore(menu);
+        tk::ui::popOver(menu, button, Qt::AlignLeft);
         return;
     }
-    QObject::connect(addMenuItem(menu, u"copy"_s, words("Copy link")), &QAction::triggered, window,
-                     [song, window] {
-                         QGuiApplication::clipboard()->setText(linkTo(song));
-                         tk::ui::showToast(window, words("Link copied"));
-                     });
     tk::ui::popUnder(menu, button);
 }
 

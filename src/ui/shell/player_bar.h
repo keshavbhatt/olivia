@@ -5,6 +5,7 @@
 #include <QWidget>
 
 class QLabel;
+class QMenu;
 class QPushButton;
 class QToolButton;
 
@@ -17,8 +18,10 @@ class NumberLabel;
 namespace olivia::ui {
 
 class Cover;
+class EqualizerMenu;
 class LikeButton;
 class SeekLine;
+class SleepButton;
 class Transport;
 class VolumeMenu;
 
@@ -43,6 +46,7 @@ public:
     void toggleLike();
     void toggleShuffle();
     void toggleRepeat();
+    void openEqualizer();
     [[nodiscard]] Cover& cover() const { return *m_cover; }
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -66,6 +70,9 @@ private:
     void fitWords();
     /// Shares the width out between the parts.
     void arrange();
+    /// Those that find no room are in the menu of the song.
+    void arrangeEnd(int room);
+    void addHidden(QMenu* menu);
 
     Music m_music;
     Cover* m_cover;
@@ -82,8 +89,10 @@ private:
     SeekLine* m_seek;
     tk::ui::NumberLabel* m_at;
     tk::ui::NumberLabel* m_length;
+    SleepButton* m_sleep;
     QToolButton* m_lyrics;
     QToolButton* m_queue;
+    EqualizerMenu* m_equalizer;
     VolumeMenu* m_volume;
     QToolButton* m_now;
     bool m_nowOpen = false;

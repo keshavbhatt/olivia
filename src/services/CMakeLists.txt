@@ -34,6 +34,8 @@ qt_add_library(olivia_services STATIC
     library/library.h
     library/listening_log.cpp
     library/listening_log.h
+    library/loudness.cpp
+    library/loudness.h
     library/playlist_import.cpp
     library/playlist_import.h
     library/playlists.cpp
@@ -52,16 +54,28 @@ qt_add_library(olivia_services STATIC
     offline/offline_songs.h
     playback/playback.cpp
     playback/playback.h
+    playback/sleep_timer.cpp
+    playback/sleep_timer.h
+    player/deck.cpp
+    player/deck.h
+    player/equalizer.cpp
+    player/equalizer.h
     player/mpv_handle.cpp
     player/mpv_handle.h
     player/mpv_library.cpp
     player/mpv_library.h
+    player/outputs.cpp
+    player/outputs.h
     player/player.cpp
     player/player.h
+    player/sound_chain.cpp
+    player/sound_chain.h
     player/sound_source.cpp
     player/sound_source.h
     player/visualizer.cpp
     player/visualizer.h
+    player/visualizer_feed.cpp
+    player/visualizer_feed.h
 )
 olivia_set_warnings(olivia_services)
 target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql

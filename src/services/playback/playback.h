@@ -10,8 +10,11 @@
 #include <QTimer>
 
 #include <functional>
+#include <memory>
 
 namespace olivia::services {
+
+class SleepTimer;
 
 /// Plays the queue: a song the listener starts, and after it songs like it, found and prepared
 /// before they are needed.
@@ -44,6 +47,10 @@ public:
     /// The song that plays starts again when it ends.
     void setRepeating(bool repeating);
     [[nodiscard]] bool isRepeating() const { return m_repeating; }
+    /// The music ends with the song that plays; the one after it waits, silent. Only once.
+    void setStopsAfterSong(bool stops);
+    /// Stops the music for the night.
+    [[nodiscard]] SleepTimer& sleepTimer() { return *m_sleepTimer; }
     /// Songs like this one follow it, whatever was to come.
     void goOnFrom(const core::Song& song);
     /// Takes the song, and what is by the same artist, out of the picks; if it plays, the next
@@ -111,6 +118,7 @@ Q_SIGNALS:
     /// The current song, what comes, or how it stands with finding more.
     void queueChanged();
     void secondsToNextChanged();
+    void stoppedAfterSong();
 
 private:
     void start();
@@ -131,9 +139,11 @@ private:
     Player& m_player;
     Catalogue& m_catalogue;
     std::function<void(const QStringList&)> m_prepare;
+    std::unique_ptr<SleepTimer> m_sleepTimer;
     core::Queue m_queue;
     Taste m_taste;
     bool m_repeating = false;
+    bool m_stopsAfterSong = false;
     bool m_goesOn = true;
     bool m_picking = false;
     /// The listener is waiting for the picks: nothing else is left to play.

@@ -2,6 +2,7 @@
 
 #include "core/music/picks.h"
 #include "services/catalogue/match.h"
+#include "services/playback/sleep_timer.h"
 
 #include <utility>
 
@@ -25,6 +26,7 @@ Playback::Playback(Player& player, Catalogue& catalogue, std::function<void(cons
     , m_player(player)
     , m_catalogue(catalogue)
     , m_prepare(std::move(prepare))
+    , m_sleepTimer(std::make_unique<SleepTimer>(*this))
 {
     connect(&m_player, &Player::nextStarted, this, &Playback::onNextStarted);
     connect(&m_player, &Player::ended, this, &Playback::onEnded);
@@ -132,6 +134,14 @@ void Playback::setRepeating(bool repeating)
     refresh();
 }
 
+void Playback::setStopsAfterSong(bool stops)
+{
+    if (stops != m_stopsAfterSong) {
+        m_stopsAfterSong = stops;
+        refresh();
+    }
+}
+
 void Playback::goOnFrom(const Song& song)
 {
     if (!m_queue.current() || m_queue.current()->id != song.id) {
@@ -234,6 +244,14 @@ void Playback::onNextStarted()
 
 void Playback::onEnded()
 {
+    if (std::exchange(m_stopsAfterSong, false)) {
+        if (m_repeating || m_queue.next()) {
+            m_player.await(*m_queue.current(), 0ms);
+        }
+        refresh();
+        Q_EMIT stoppedAfterSong();
+        return;
+    }
     if (m_queue.next()) {
         start();
     } else {
@@ -303,7 +321,7 @@ void Playback::refresh()
 {
     const QList<Song> coming = m_queue.coming();
     const std::optional<Song> follows = coming.isEmpty() ? std::nullopt : std::optional(coming.first());
-    m_player.setNext(m_repeating ? m_queue.current() : follows);
+    m_player.setNext(m_stopsAfterSong ? std::nullopt : m_repeating ? m_queue.current() : follows);
     QStringList ahead;
     if (m_queue.current() && m_player.state() == Player::State::Stopped) {
         ahead.append(m_queue.current()->id);

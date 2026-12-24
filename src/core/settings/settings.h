@@ -60,6 +60,18 @@ public:
     /// Whether Now playing shows the words of the song.
     [[nodiscard]] bool showsLyrics() const;
     void setShowsLyrics(bool shows);
+    /// The equalizer in its own words; empty until it was used.
+    [[nodiscard]] QString equalizer() const;
+    void setEqualizer(const QString& text);
+    /// Whether every song is made as loud as the others; on by default.
+    [[nodiscard]] bool sameLoudness() const;
+    void setSameLoudness(bool same);
+    /// Whether songs fade into each other.
+    [[nodiscard]] bool fades() const;
+    void setFades(bool fades);
+    /// Where the sound comes out; empty for what the desktop says.
+    [[nodiscard]] QString output() const;
+    void setOutput(const QString& id);
     /// How many songs the listener knows are among those that follow; a mix by default.
     [[nodiscard]] Share share() const;
     void setShare(Share share);
@@ -100,6 +112,8 @@ Q_SIGNALS:
     void coverColoursChanged();
     void picksChanged();
     void visualizerChanged();
+    /// The equalizer, the loudness, the fades or the output.
+    void soundChanged();
 
 private:
     [[nodiscard]] bool store(QStringView key, const QVariant& value);

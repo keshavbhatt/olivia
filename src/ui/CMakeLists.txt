@@ -49,6 +49,8 @@ qt_add_library(olivia_ui STATIC
     parts/mood_grid.h
     parts/play_button.cpp
     parts/play_button.h
+    parts/band_slider.cpp
+    parts/band_slider.h
     parts/card_grid.cpp
     parts/card_grid.h
     parts/picture_button.cpp
@@ -96,6 +98,8 @@ qt_add_library(olivia_ui STATIC
     parts/visualizer_motion.h
     parts/visualizer_view.cpp
     parts/visualizer_view.h
+    shell/equalizer_menu.cpp
+    shell/equalizer_menu.h
     shell/file_drop.cpp
     shell/file_drop.h
     shell/backdrop.cpp
@@ -116,6 +120,8 @@ qt_add_library(olivia_ui STATIC
     shell/queue_column.h
     shell/search_box.cpp
     shell/search_box.h
+    shell/sleep_menu.cpp
+    shell/sleep_menu.h
     shell/suggestion_list.cpp
     shell/suggestion_list.h
     shell/top_bar.cpp

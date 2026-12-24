@@ -2,8 +2,6 @@
 
 #include "services/logging.h"
 
-#include <QCoreApplication>
-
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -21,51 +19,15 @@ constexpr auto kEarly = 2s;
 constexpr auto kCutOff = 8s;
 /// The position is told in steps, not for every piece of sound.
 constexpr auto kStep = 200ms;
-
-MpvHandle::Options options(const QByteArray& audioOutput)
-{
-    MpvHandle::Options options{
-        {"config", "no"},
-        {"terminal", "no"},
-        {"idle", "yes"},
-        {"?ytdl", "no"},
-        {"?load-scripts", "no"},
-        {"?load-stats-overlay", "no"},
-        {"?load-console", "no"},
-        {"?load-select", "no"},
-        {"?load-positioning", "no"},
-        {"?load-commands", "no"},
-        {"?load-context-menu", "no"},
-        {"?load-auto-profiles", "no"},
-        {"input-default-bindings", "no"},
-        {"audio-display", "no"},
-        {"vid", "no"},
-        {"sid", "no"},
-        {"vo", "libmpv"},
-        {"gapless-audio", "weak"},
-        {"prefetch-playlist", "yes"},
-        {"volume-max", "100"},
-        {"network-timeout", "15"},
-        {"stream-lavf-o", "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=5"},
-        {"cache", "yes"},
-        {"demuxer-max-bytes", "32MiB"},
-        {"demuxer-max-back-bytes", "32MiB"},
-        {"audio-client-name", QCoreApplication::applicationName().toUtf8()},
-    };
-    if (!audioOutput.isEmpty()) {
-        options.append({"ao", audioOutput});
-    }
-    return options;
-}
+/// The next song is opened this long before it is needed.
+constexpr auto kOpenBefore = 40s;
+/// A song that goes out is stopped this long after its end was due.
+constexpr auto kGrace = 500ms;
+constexpr auto kLongestLead = 300ms;
 
 std::chrono::milliseconds fromSeconds(double seconds)
 {
     return std::chrono::milliseconds(std::llround(seconds * 1000));
-}
-
-qint64 entryIn(const QVariant& result)
-{
-    return result.toMap().value(u"playlist_entry_id"_s).toLongLong();
 }
 
 } // namespace
@@ -73,16 +35,21 @@ qint64 entryIn(const QVariant& result)
 Player::Player(SoundSource& sounds, const QByteArray& audioOutput, QObject* parent)
     : QObject(parent)
     , m_sounds(sounds)
-    , m_visualizer(&m_mpv)
+    , m_decks{new Deck(m_equalizer, audioOutput, this), new Deck(m_equalizer, audioOutput, this)}
 {
     m_untilReady.setSingleShot(true);
     connect(&m_untilReady, &QTimer::timeout, this, &Player::load);
     m_untilNextReady.setSingleShot(true);
-    connect(&m_untilNextReady, &QTimer::timeout, this, &Player::queueNext);
+    connect(&m_untilNextReady, &QTimer::timeout, this, &Player::openNext);
+    m_untilChange.setSingleShot(true);
+    m_untilChange.setTimerType(Qt::PreciseTimer);
+    connect(&m_untilChange, &QTimer::timeout, this, &Player::change);
+    m_outgoing.setSingleShot(true);
+    connect(&m_outgoing, &QTimer::timeout, this, &Player::endOutgoing);
     connect(&m_sounds, &SoundSource::found, this, &Player::onFound);
     connect(&m_sounds, &SoundSource::prepared, this, [this](const QString& songId) {
         if (m_next && m_next->id == songId) {
-            queueNext();
+            openNext();
         }
     });
     connect(&m_sounds, &SoundSource::failed, this, [this](const QString& songId, SoundError error) {
@@ -90,39 +57,65 @@ Player::Player(SoundSource& sounds, const QByteArray& audioOutput, QObject* pare
             fail(error);
         }
     });
-
-    connect(&m_mpv, &MpvHandle::propertyChanged, this, &Player::onProperty);
-    connect(&m_mpv, &MpvHandle::commandFinished, this,
-            [this](quint64 id, int /*error*/, const QVariant& result) { onCommandFinished(id, result); });
-    connect(&m_mpv, &MpvHandle::fileLoaded, this, &Player::onFileLoaded);
-    connect(&m_mpv, &MpvHandle::fileEnded, this, &Player::onFileEnded);
-    if (!m_mpv.create(options(audioOutput))) {
-        qCWarning(lcPlayer) << "no player:" << m_mpv.errorText();
-        return;
+    for (Deck* deck : m_decks) {
+        connectDeck(deck);
     }
-    m_mpv.requestLog("warn");
-    m_visualizer.prepare();
-    m_mpv.observe("time-pos");
-    m_mpv.observe("duration");
-    m_mpv.observe("paused-for-cache");
+    m_feed.setSource(&deck().visualizer());
+    MpvHandle& mpv = deck().mpv();
+    connect(&mpv, &MpvHandle::propertyChanged, this, [this](const QString& name, const QVariant& value) {
+        if (name == u"audio-device-list") {
+            onOutputs(value);
+        }
+    });
+    mpv.observe("audio-device-list");
 }
 
-Player::~Player() = default;
+Player::~Player()
+{
+    m_feed.setSource(nullptr);
+}
+
+void Player::connectDeck(Deck* deck)
+{
+    connect(deck, &Deck::loaded, this, [this, deck] { onLoaded(deck); });
+    connect(deck, &Deck::ended, this, [this, deck](bool broken) { onEnded(deck, broken); });
+    connect(deck, &Deck::positionChanged, this, [this, deck](double seconds) {
+        if (deck == &this->deck()) {
+            onPosition(seconds);
+        }
+    });
+    connect(deck, &Deck::lengthChanged, this, [this, deck] {
+        if (deck == &this->deck()) {
+            Q_EMIT lengthChanged();
+        }
+    });
+    connect(deck, &Deck::waitingChanged, this, [this, deck](bool waiting) {
+        if (deck == &this->deck()) {
+            onWaiting(waiting);
+        }
+    });
+}
 
 std::chrono::milliseconds Player::length() const
 {
-    return m_length > 0ms ? m_length : std::chrono::milliseconds(m_song.length);
+    const std::chrono::milliseconds said = deck().length();
+    return said > 0ms ? said : std::chrono::milliseconds(m_song.length);
+}
+
+bool Player::isSounding() const
+{
+    return m_state == State::Playing || m_state == State::Paused || m_state == State::Waiting;
 }
 
 void Player::play(const core::Song& song)
 {
-    dropQueued();
+    endOutgoing();
+    dropNext();
     m_next.reset();
     m_wantsPause = false;
     m_untilReady.stop();
-    m_entry = 0;
-    m_loading = 0;
-    m_mpv.command({u"stop"_s});
+    learn(deck(), m_song.id);
+    deck().stop();
     begin(song);
     look();
 }
@@ -144,7 +137,6 @@ void Player::begin(const core::Song& song)
     m_attempt = Attempt::First;
     m_resumeAt = 0ms;
     m_position = 0ms;
-    m_length = 0ms;
     Q_EMIT songChanged();
     Q_EMIT positionChanged();
     Q_EMIT lengthChanged();
@@ -174,14 +166,12 @@ void Player::onFound(const Sound& sound)
     }
 }
 
-QVariantList Player::loadCommand(const Sound& sound, bool after) const
+Deck::Track Player::trackOf(const Sound& sound)
 {
-    QVariantMap forThis{{u"user-agent"_s, sound.userAgent}};
-    if (!after && m_resumeAt > 0ms) {
-        forThis.insert(u"start"_s, QString::number(static_cast<double>(m_resumeAt.count()) / 1000));
-    }
-    return {u"loadfile"_s, QString::fromUtf8(sound.url.toEncoded()), after ? u"append"_s : u"replace"_s, -1,
-            forThis};
+    return {.sound = sound,
+            .measured = m_measures,
+            .loudness = m_loudness.known ? m_loudness.known(sound.songId) : std::nullopt,
+            .guessedGainDb = deck().chain().gainDb()};
 }
 
 void Player::load()
@@ -189,61 +179,51 @@ void Player::load()
     if (!m_sound) {
         return;
     }
-    m_entry = 0;
-    // Only here: a change while a song plays would interrupt it.
-    const bool measures = m_measures && m_visualizer.prepare();
-    if (measures != m_measuring) {
-        m_measuring = measures;
-        m_mpv.setProperty("lavfi-complex", measures ? Visualizer::graph() : QString());
-    }
-    m_mpv.setProperty("pause", m_wantsPause);
-    m_loading = m_mpv.command(loadCommand(*m_sound, false));
+    Deck::Track track = trackOf(*m_sound);
+    track.from = m_resumeAt;
+    track.paused = m_wantsPause;
+    deck().chain().setFull();
+    deck().load(track);
 }
 
-void Player::onCommandFinished(quint64 id, const QVariant& result)
+void Player::onLoaded(const Deck* deck)
 {
-    if (id == m_loading) {
-        m_loading = 0;
-        m_entry = entryIn(result);
-    } else if (id == m_queueing) {
-        m_queueing = 0;
-        m_queuedEntry = entryIn(result);
-    }
-}
-
-void Player::onFileLoaded()
-{
-    if (m_state == State::Starting) {
-        setState(m_wantsPause ? State::Paused : State::Playing);
-        queueNext();
-    }
-}
-
-void Player::onProperty(const QString& name, const QVariant& value)
-{
-    if (name == u"time-pos"_s && value.isValid()) {
-        onPosition(value.toDouble());
-    } else if (name == u"duration"_s && value.isValid()) {
-        m_length = fromSeconds(value.toDouble());
-        Q_EMIT lengthChanged();
-    } else if (name == u"paused-for-cache"_s) {
-        if (value.toBool() && m_state == State::Playing) {
-            setState(State::Waiting);
-        } else if (!value.toBool() && m_state == State::Waiting) {
-            setState(State::Playing);
+    if (deck != &this->deck()) {
+        if (m_nextIs == Next::Opening) {
+            m_nextIs = Next::Open;
         }
+    } else if (m_state == State::Starting) {
+        setState(m_wantsPause ? State::Paused : State::Playing);
+        openNext();
+    }
+}
+
+void Player::onWaiting(bool waiting)
+{
+    if (waiting && m_state == State::Playing) {
+        setState(State::Waiting);
+    } else if (!waiting && m_state == State::Waiting) {
+        setState(State::Playing);
     }
 }
 
 void Player::onPosition(double seconds)
 {
-    if (m_state == State::Starting || m_state == State::Stopped || m_state == State::Failed) {
+    // In a pause it stays where it was put; the sound tells it a little short there.
+    if (m_state != State::Playing && m_state != State::Waiting) {
         return;
     }
     const std::chrono::milliseconds position = std::max(0ms, fromSeconds(seconds));
+    if (m_sinceChange.isValid() && position > 100ms) {
+        const auto late = std::chrono::milliseconds(m_sinceChange.elapsed()) - position;
+        m_lead = std::clamp<std::chrono::milliseconds>(late, 0ms, kLongestLead);
+        m_sinceChange.invalidate();
+    }
+    aim(position);
     if (std::chrono::abs(position - m_position) >= kStep) {
         m_position = position;
         Q_EMIT positionChanged();
+        openNext();
     }
 }
 
@@ -251,32 +231,28 @@ bool Player::endedEarly() const
 {
     // The length of a file is a guess when it does not say; nothing cuts it off.
     const bool isFile = m_sound && m_sound->url.isLocalFile();
-    return !isFile && m_length > 0ms && m_length - m_position > kCutOff;
+    return !isFile && deck().length() > 0ms && deck().length() - m_position > kCutOff;
 }
 
-void Player::onFileEnded(const MpvHandle::EndFile& end)
+void Player::onEnded(const Deck* deck, bool broken)
 {
-    if (end.entryId != m_entry || m_entry == 0) {
+    if (deck != &this->deck()) {
+        if (m_outgoing.isActive()) {
+            endOutgoing();
+        } else if (m_nextIs != Next::None) {
+            m_nextIs = Next::Broken;
+        }
         return;
     }
-    if (end.reason == MPV_END_FILE_REASON_ERROR || (end.reason == MPV_END_FILE_REASON_EOF && endedEarly())) {
+    if (broken || endedEarly()) {
         onBroken();
         return;
     }
-    if (end.reason != MPV_END_FILE_REASON_EOF) {
-        return;
-    }
-    m_entry = 0;
-    if (m_queuedEntry != 0 && m_next) {
-        // The library has gone on to it by itself.
-        const core::Song next = *std::exchange(m_next, std::nullopt);
-        const std::optional<Sound> sound = m_sounds.known(next.id);
-        m_entry = std::exchange(m_queuedEntry, 0);
-        begin(next);
-        m_sound = sound;
-        setState(State::Starting);
-        Q_EMIT nextStarted();
+    learn(*deck, m_song.id);
+    if (m_nextIs == Next::Opening || m_nextIs == Next::Open) {
+        change();
     } else if (m_next) {
+        dropNext();
         const core::Song next = *std::exchange(m_next, std::nullopt);
         begin(next);
         look();
@@ -290,8 +266,8 @@ void Player::onFileEnded(const MpvHandle::EndFile& end)
 
 void Player::onBroken()
 {
-    dropQueued();
-    m_entry = 0;
+    endOutgoing();
+    dropNext();
     if (m_state != State::Starting) {
         // It played: go on from there, with every remedy open again.
         qCInfo(lcPlayer) << m_song.id << "broke off at" << m_position.count() << "ms";
@@ -318,43 +294,167 @@ void Player::setNext(const std::optional<core::Song>& next)
     if (next == m_next) {
         return;
     }
-    dropQueued();
+    dropNext();
     m_next = next;
-    queueNext();
+    openNext();
 }
 
-void Player::queueNext()
+void Player::openNext()
 {
-    const bool plays = m_state == State::Playing || m_state == State::Paused || m_state == State::Waiting;
-    if (!plays || !m_next || m_queuedEntry != 0 || m_queueing != 0) {
+    if (!isSounding() || !m_next || m_nextIs != Next::None || m_outgoing.isActive() ||
+        (deck().length() > 0ms && deck().length() - m_position > kOpenBefore)) {
         return;
     }
     const std::optional<Sound> sound = m_sounds.known(m_next->id);
     if (!sound) {
         return;
     }
-    // The library may open it at once, so it gets the address only when that works.
+    // It is opened at once, so the deck gets the address only when that works.
     const qint64 wait = sound->readyAt.isValid() ? QDateTime::currentDateTime().msecsTo(sound->readyAt) : 0;
     if (wait > 0) {
         m_untilNextReady.start(std::chrono::milliseconds(wait));
-    } else {
-        m_queueing = m_mpv.command(loadCommand(*sound, true));
+        return;
+    }
+    Deck::Track track = trackOf(*sound);
+    track.paused = true;
+    m_nextIs = Next::Opening;
+    other().load(track);
+}
+
+void Player::dropNext()
+{
+    m_untilNextReady.stop();
+    m_untilChange.stop();
+    if (std::exchange(m_nextIs, Next::None) != Next::None) {
+        other().stop();
     }
 }
 
-void Player::dropQueued()
+bool Player::fadesNow() const
 {
-    // Keeps the entry that plays.
-    m_mpv.command({u"playlist-clear"_s});
-    m_untilNextReady.stop();
-    m_queueing = 0;
-    m_queuedEntry = 0;
+    return m_fades && m_next && length() >= kLeastToFade &&
+           (m_next->length == 0s || m_next->length >= kLeastToFade);
+}
+
+void Player::aim(std::chrono::milliseconds position)
+{
+    if (m_nextIs != Next::Open || m_state != State::Playing || deck().length() == 0ms) {
+        return;
+    }
+    const std::chrono::milliseconds left = deck().length() - position;
+    m_untilChange.start(std::max<std::chrono::milliseconds>(left - (fadesNow() ? kFade : m_lead), 0ms));
+}
+
+void Player::change()
+{
+    if (!m_next || (m_nextIs != Next::Open && m_nextIs != Next::Opening)) {
+        return;
+    }
+    m_untilChange.stop();
+    const bool fades = fadesNow() && deck().isLoaded();
+    const std::chrono::milliseconds left =
+        fades ? std::clamp<std::chrono::milliseconds>(length() - m_position, 1ms, kFade) : 0ms;
+    const bool isOpen = m_nextIs == Next::Open;
+    if (deck().isLoaded()) {
+        m_outgoingId = m_song.id;
+        m_outgoing.start(left + kGrace);
+        if (fades) {
+            deck().chain().fade(1, 0, left);
+        }
+    }
+    m_current = 1 - m_current;
+    m_nextIs = Next::None;
+    if (fades) {
+        deck().chain().fade(0, 1, left);
+    } else {
+        deck().chain().setFull();
+    }
+    deck().setPaused(m_wantsPause);
+    m_sinceChange.start();
+    m_feed.setSource(&deck().visualizer());
+
+    const core::Song next = *std::exchange(m_next, std::nullopt);
+    begin(next);
+    m_sound = m_sounds.known(next.id);
+    if (isOpen) {
+        setState(m_wantsPause ? State::Paused : State::Playing);
+    } else {
+        setState(State::Starting);
+    }
+    Q_EMIT nextStarted();
+}
+
+void Player::endOutgoing()
+{
+    if (!m_outgoing.isActive() && m_outgoingId.isEmpty()) {
+        return;
+    }
+    m_outgoing.stop();
+    learn(other(), std::exchange(m_outgoingId, {}));
+    other().stop();
+    deck().chain().setFull();
+    openNext();
+}
+
+void Player::learn(const Deck& deck, const QString& songId)
+{
+    const std::optional<double> loudness = deck.chain().learned();
+    if (loudness && !songId.isEmpty() && m_loudness.learned) {
+        m_loudness.learned(songId, *loudness);
+    }
+}
+
+void Player::setFades(bool fades)
+{
+    m_fades = fades;
+}
+
+void Player::setSameLoudness(bool same)
+{
+    for (Deck* deck : m_decks) {
+        deck->chain().setLevelling(same);
+    }
+}
+
+void Player::setDimmed(double share)
+{
+    for (Deck* deck : m_decks) {
+        deck->chain().setDimmed(share);
+    }
+}
+
+void Player::onOutputs(const QVariant& devices)
+{
+    m_outputs = outputsFrom(devices);
+    applyOutput();
+    Q_EMIT outputsChanged();
+}
+
+void Player::setOutput(const QString& id)
+{
+    m_output = id;
+    applyOutput();
+}
+
+void Player::applyOutput()
+{
+    const bool isThere =
+        std::ranges::any_of(m_outputs, [this](const Output& one) { return one.id == m_output; });
+    const QString use = isThere ? m_output : u"auto"_s;
+    if (use != m_outputInUse) {
+        m_outputInUse = use;
+        for (Deck* deck : m_decks) {
+            deck->mpv().setProperty("audio-device", use);
+        }
+    }
 }
 
 void Player::pause()
 {
     m_wantsPause = true;
-    m_mpv.setProperty("pause", true);
+    m_untilChange.stop();
+    endOutgoing();
+    deck().setPaused(true);
     if (m_state == State::Playing || m_state == State::Waiting) {
         setState(State::Paused);
     } else if (m_state == State::Starting) {
@@ -366,10 +466,10 @@ void Player::resume()
 {
     m_wantsPause = false;
     if (m_state == State::Paused) {
-        m_mpv.setProperty("pause", false);
+        deck().setPaused(false);
         setState(State::Playing);
     } else if (m_state == State::Starting) {
-        m_mpv.setProperty("pause", false);
+        deck().setPaused(false);
         Q_EMIT stateChanged();
     } else if (m_state == State::Failed || (m_state == State::Stopped && !m_song.id.isEmpty())) {
         m_attempt = Attempt::First;
@@ -395,13 +495,13 @@ void Player::toggle()
 
 void Player::stop()
 {
-    dropQueued();
+    endOutgoing();
+    dropNext();
     m_next.reset();
     m_untilReady.stop();
-    m_entry = 0;
-    m_loading = 0;
     m_sounds.stopFinding();
-    m_mpv.command({u"stop"_s});
+    learn(deck(), m_song.id);
+    deck().stop();
     begin({});
     setState(State::Stopped);
 }
@@ -409,7 +509,7 @@ void Player::stop()
 void Player::seek(std::chrono::milliseconds position)
 {
     const bool waits = m_state == State::Stopped && !m_song.id.isEmpty();
-    if (!waits && m_state != State::Playing && m_state != State::Paused && m_state != State::Waiting) {
+    if (!waits && !isSounding()) {
         return;
     }
     m_position = std::max(0ms, length() > 0ms ? std::min(position, length()) : position);
@@ -418,8 +518,10 @@ void Player::seek(std::chrono::milliseconds position)
         Q_EMIT positionChanged();
         return;
     }
-    m_mpv.command({u"seek"_s, static_cast<double>(m_position.count()) / 1000, u"absolute"_s});
+    m_untilChange.stop();
+    deck().seek(m_position);
     Q_EMIT positionChanged();
+    openNext();
 }
 
 void Player::setVolume(int volume)
@@ -427,7 +529,9 @@ void Player::setVolume(int volume)
     const int wanted = std::clamp(volume, 0, 100);
     if (wanted != m_volume) {
         m_volume = wanted;
-        m_mpv.setProperty("volume", wanted);
+        for (Deck* deck : m_decks) {
+            deck->chain().setVolume(wanted);
+        }
         Q_EMIT volumeChanged();
     }
 }
@@ -436,7 +540,9 @@ void Player::setMuted(bool muted)
 {
     if (muted != m_muted) {
         m_muted = muted;
-        m_mpv.setProperty("mute", muted);
+        for (Deck* deck : m_decks) {
+            deck->chain().setMuted(muted);
+        }
         Q_EMIT volumeChanged();
     }
 }

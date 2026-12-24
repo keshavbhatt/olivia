@@ -101,17 +101,6 @@ QString Visualizer::graph()
            u":format=rgb:eof_action=endall[vo]"_s;
 }
 
-void Visualizer::want(const QObject* asker, Mode mode)
-{
-    if (mode == Mode::Off) {
-        m_wanted.remove(asker);
-    } else {
-        m_wanted.insert(asker, mode);
-    }
-    const QList<Mode> wanted = m_wanted.values();
-    m_mode = wanted.isEmpty() ? Mode::Off : wanted.constFirst();
-}
-
 bool Visualizer::prepare()
 {
     return !m_refused && ensureContext();

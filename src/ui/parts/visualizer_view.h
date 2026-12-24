@@ -11,7 +11,7 @@
 #include <memory>
 
 namespace olivia::services {
-class Visualizer;
+class VisualizerFeed;
 }
 
 namespace olivia::ui {
@@ -27,7 +27,7 @@ class VisualizerView : public QWidget
 
 public:
     /// `bars` across the width, for the look that has them.
-    VisualizerView(services::Visualizer& levels, const core::Settings& settings, int bars,
+    VisualizerView(services::VisualizerFeed& levels, const core::Settings& settings, int bars,
                    QWidget* parent = nullptr);
     ~VisualizerView() override;
 
@@ -52,7 +52,7 @@ private:
     void tick();
     void watchWindow();
 
-    services::Visualizer& m_source;
+    services::VisualizerFeed& m_source;
     const core::Settings& m_settings;
     int m_bars;
     std::optional<core::Settings::Visualizer> m_fixed;

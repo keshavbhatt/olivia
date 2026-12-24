@@ -9,6 +9,7 @@
 #include "services/offline/connection.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
+#include "services/playback/sleep_timer.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/lists.h"
 #include "tk/ui/progress.h"
@@ -21,6 +22,7 @@
 #include "ui/pages/browse_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/search_page.h"
+#include "ui/parts/band_slider.h"
 #include "ui/parts/card_grid.h"
 #include "ui/parts/cover.h"
 #include "ui/parts/lyrics_sheet.h"
@@ -48,6 +50,7 @@
 #include <QJsonObject>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QNetworkAccessManager>
 #include <QPainter>
 #include <QPushButton>
@@ -233,7 +236,7 @@ private Q_SLOTS:
     void theSoundIsMeasuredOnlyInSight()
     {
         using Mode = services::Visualizer::Mode;
-        const services::Visualizer& levels = m_player->visualizer();
+        const services::VisualizerFeed& levels = m_player->visualizer();
         play();
         QCOMPARE(levels.mode(), Mode::Off);
         m_window->setNowPlayingOpen(true);
@@ -249,6 +252,83 @@ private Q_SLOTS:
         QCOMPARE(levels.mode(), Mode::Spectrum);
         m_window->setNowPlayingOpen(false);
         QCOMPARE(levels.mode(), Mode::Off);
+    }
+
+    void theEqualizerIsHeardAndKept()
+    {
+        play();
+        press(Qt::Key_E, Qt::ControlModifier);
+        auto* menu = m_window->findChild<QMenu*>(u"equalizerMenu"_s);
+        QTRY_VERIFY(menu->isVisible());
+        const services::Equalizer& equalizer = m_player->equalizer();
+        auto* presets = menu->findChild<QComboBox*>(u"equalizerPresets"_s);
+        QCOMPARE(presets->currentIndex(), 0);
+        // Moving a band turns it on, and it is no preset any more.
+        const QList<ui::BandSlider*> bands = menu->findChildren<ui::BandSlider*>();
+        QCOMPARE(bands.size(), services::Equalizer::kBandCount);
+        QTest::keyClick(bands.first(), Qt::Key_Up);
+        QCOMPARE(equalizer.gain(0), 0.5);
+        QVERIFY(equalizer.isEnabled());
+        QCOMPARE(presets->currentIndex(), -1);
+        QCOMPARE(m_settings->equalizer(), equalizer.toText());
+        menu->findChild<QPushButton*>(u"bandsToMiddle"_s)->click();
+        QCOMPARE(equalizer.gain(0), 0.0);
+        QVERIFY(m_settings->sameLoudness());
+        menu->findChild<tk::ui::Switch*>(u"fadeSongs"_s)->click();
+        QVERIFY(m_settings->fades());
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->isVisible());
+        noFaults();
+    }
+
+    void theMusicStopsForTheNight()
+    {
+        play();
+        services::SleepTimer& timer = m_playback->sleepTimer();
+        const auto choose = [this](const QString& item) {
+            QTRY_VERIFY(m_window->findChild<QMenu*>(u"sleepMenu"_s) != nullptr);
+            auto* menu = m_window->findChild<QMenu*>(u"sleepMenu"_s);
+            menu->findChild<QAction*>(item)->trigger();
+            menu->close();
+            QTRY_VERIFY(m_window->findChild<QMenu*>(u"sleepMenu"_s) == nullptr);
+        };
+        part<QToolButton>(u"sleepButton"_s)->click();
+        choose(u"sleep30"_s);
+        QCOMPARE(timer.mode(), services::SleepTimer::Mode::Time);
+        QVERIFY(part<QToolButton>(u"sleepButton"_s) == nullptr);
+        QVERIFY(part<QPushButton>(u"sleepRunning"_s)->text().startsWith(u"30:00"_s) ||
+                part<QPushButton>(u"sleepRunning"_s)->text().startsWith(u"29:5"_s));
+        part<QPushButton>(u"sleepRunning"_s)->click();
+        choose(u"sleepOff"_s);
+        QCOMPARE(timer.mode(), services::SleepTimer::Mode::Off);
+        part<QToolButton>(u"sleepButton"_s)->click();
+        choose(u"sleepOther"_s);
+        QTRY_VERIFY(part<QWidget>(u"sleepSheet"_s) != nullptr);
+        part<QPushButton>(u"startSleep"_s)->click();
+        QCOMPARE(timer.mode(), services::SleepTimer::Mode::Time);
+        QVERIFY(timer.left() > 44min);
+        noFaults();
+    }
+
+    void whatFindsNoRoomInTheBarIsInTheMenuOfTheSong()
+    {
+        play();
+        QVERIFY(part<QToolButton>(u"equalizerButton"_s) != nullptr);
+        m_settings->setTextSize(1.5);
+        m_window->resize(760, 520);
+        QTRY_VERIFY(part<QToolButton>(u"equalizerButton"_s) == nullptr);
+        QVERIFY(part<QToolButton>(u"queueButton"_s) != nullptr);
+        part<QToolButton>(u"moreForSong"_s)->click();
+        QWidget* menu = QApplication::activePopupWidget();
+        QVERIFY(menu != nullptr);
+        QStringList items;
+        for (const QAction* item : menu->actions()) {
+            items.append(item->text());
+        }
+        QVERIFY(items.contains(u"Equalizer"_s) || items.join(u'|').contains(u"Equalizer"_s));
+        menu->close();
+        m_settings->setTextSize(1);
+        noFaults();
     }
 
     void theWholeScreenAndBack()

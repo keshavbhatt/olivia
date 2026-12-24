@@ -225,6 +225,7 @@ void InfoSheets::openShortcuts()
                  {.id = u"seek"_s, .text = tr("Forward, back 5 seconds"), .keys = u"Right;Left"_s},
                  {.id = u"loud"_s, .text = tr("Louder, quieter"), .keys = u"Up;Down"_s},
                  {.id = u"mute"_s, .text = tr("Mute"), .keys = u"M"_s},
+                 {.id = u"equalizer"_s, .text = tr("Equalizer"), .keys = u"Ctrl+E"_s},
                  {.id = u"like"_s, .text = tr("Like"), .keys = u"L"_s},
                  {.id = u"order"_s, .text = tr("Shuffle, repeat"), .keys = u"S;R"_s}}};
     auto* sheet = new tk::ui::ShortcutSheet({playing, window}, {}, m_window);

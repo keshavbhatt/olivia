@@ -13,6 +13,7 @@
 #include "services/files/own_sounds.h"
 #include "services/library/library.h"
 #include "services/library/listening_log.h"
+#include "services/library/loudness.h"
 #include "services/lyrics/song_lyrics.h"
 #include "services/offline/connection.h"
 #include "services/offline/offline_songs.h"
@@ -159,6 +160,10 @@ int main(int argc, char* argv[])
                      });
     services::OwnSounds allSounds(files, offline, sounds);
     services::Player player(allSounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
+    services::SongLoudness loudness(library.store());
+    player.setLoudness(
+        {.known = [&loudness](const QString& song) { return loudness.of(song); },
+         .learned = [&loudness](const QString& song, double lufs) { loudness.keep(song, lufs); }});
     services::Playback playback(player, catalogue, [&sounds, &offline, &connection](QStringList songs) {
         songs.removeIf([&offline](const QString& id) { return core::isFile(id) || offline.isKept(id); });
         if (connection.isTurnedOff()) {
