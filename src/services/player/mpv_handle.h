@@ -44,6 +44,9 @@ public:
     /// optional: an mpv that does not know it is used without it.
     bool create(const Options& options);
     [[nodiscard]] bool isValid() const { return m_handle != nullptr; }
+    /// For the visualizer, which needs the player itself.
+    [[nodiscard]] mpv_handle* raw() const { return m_handle; }
+    [[nodiscard]] const MpvLibrary* library() const { return m_library; }
     [[nodiscard]] QString errorText() const { return m_error; }
 
     /// Writes a property; a failure is only logged.

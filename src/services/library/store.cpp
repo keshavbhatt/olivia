@@ -57,6 +57,10 @@ const QList<QStringList>& versions()
         {
             u"CREATE TABLE offline (song TEXT PRIMARY KEY REFERENCES songs(id), state INTEGER NOT NULL,"
             " name TEXT NOT NULL, place INTEGER NOT NULL, bytes INTEGER NOT NULL)"_s,
+        },
+        {
+            u"CREATE TABLE lyrics (song TEXT PRIMARY KEY REFERENCES songs(id), kind INTEGER NOT NULL,"
+            " words TEXT NOT NULL, at INTEGER NOT NULL, chosen INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }

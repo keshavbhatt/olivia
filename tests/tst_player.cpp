@@ -64,6 +64,42 @@ private Q_SLOTS:
         QVERIFY(m_player->song().id.isEmpty());
     }
 
+    void theSoundIsMeasuredOnlyWhileSomebodyLooks()
+    {
+        Visualizer& visualizer = m_player->visualizer();
+        if (!visualizer.isAvailable()) {
+            QSKIP("this libmpv cannot draw");
+        }
+        const QSignalSpy frames(&visualizer, &Visualizer::levelsChanged);
+        m_player->play(song(u"long"_s));
+        QTRY_VERIFY(m_player->position() > 400ms);
+        QCOMPARE(frames.count(), 0);
+        visualizer.want(this, Visualizer::Mode::Spectrum);
+        QTRY_VERIFY(frames.count() > 5);
+        QCOMPARE(visualizer.levels().size(), Visualizer::kColumns);
+        QCOMPARE(visualizer.colours().size(), Visualizer::kColumns);
+        visualizer.want(this, Visualizer::Mode::Wave);
+        QTRY_COMPARE(visualizer.levels().size(), Visualizer::kWaveColumns);
+        QVERIFY(visualizer.colours().isEmpty());
+        visualizer.want(this, Visualizer::Mode::Off);
+        const qsizetype before = frames.count();
+        QTest::qWait(200);
+        QCOMPARE(frames.count(), before);
+        QVERIFY(!visualizer.isRefused());
+        m_player->seek(20s);
+        QTRY_VERIFY(m_player->position() > 20100ms);
+    }
+
+    void aSongEndsByItselfMeasuredOrNot()
+    {
+        for (const bool measured : {true, false}) {
+            m_player->setMeasures(measured);
+            const QSignalSpy ended(m_player.get(), &Player::ended);
+            m_player->play(song(u"short"_s));
+            QTRY_COMPARE(ended.count(), 1);
+        }
+    }
+
     void theNextSongFollowsByItself()
     {
         const QSignalSpy next(m_player.get(), &Player::nextStarted);

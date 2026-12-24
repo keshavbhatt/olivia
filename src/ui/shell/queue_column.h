@@ -21,10 +21,20 @@ class QueueColumn : public QWidget
     Q_DISABLE_COPY_MOVE(QueueColumn)
 
 public:
-    explicit QueueColumn(const Music& music, QWidget* parent = nullptr);
+    enum class Place
+    {
+        Window,
+        /// Without a cover and a ground of its own, as wide as there is room.
+        NowPlaying,
+    };
+
+    explicit QueueColumn(const Music& music, Place place = Place::Window, QWidget* parent = nullptr);
     ~QueueColumn() override;
 
     [[nodiscard]] QSize sizeHint() const override;
+
+Q_SIGNALS:
+    void coverClicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -62,6 +72,7 @@ private:
     void addPicks(const Shown& shown);
 
     Music m_music;
+    Place m_place;
     Cover* m_cover;
     PicksMenu* m_menu;
     QScrollArea* m_body = nullptr;

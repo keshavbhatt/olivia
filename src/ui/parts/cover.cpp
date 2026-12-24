@@ -3,7 +3,9 @@
 #include "services/covers/covers.h"
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -50,6 +52,30 @@ void Cover::setStandIn(const QString& glyph)
 {
     m_standIn = glyph;
     update();
+}
+
+void Cover::setClickable(const QString& tip)
+{
+    m_clickable = true;
+    setToolTip(tk::ui::plainTip(tip));
+    setAccessibleName(tip);
+    setCursor(Qt::PointingHandCursor);
+}
+
+void Cover::mousePressEvent(QMouseEvent* event)
+{
+    if (!m_clickable || event->button() != Qt::LeftButton) {
+        QWidget::mousePressEvent(event);
+    }
+}
+
+void Cover::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (m_clickable && event->button() == Qt::LeftButton && rect().contains(event->position().toPoint())) {
+        Q_EMIT clicked();
+        return;
+    }
+    QWidget::mouseReleaseEvent(event);
 }
 
 void Cover::setSide(int px)

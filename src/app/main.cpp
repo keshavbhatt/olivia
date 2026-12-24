@@ -13,6 +13,7 @@
 #include "services/files/own_sounds.h"
 #include "services/library/library.h"
 #include "services/library/listening_log.h"
+#include "services/lyrics/song_lyrics.h"
 #include "services/offline/connection.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
@@ -149,7 +150,13 @@ int main(int argc, char* argv[])
     services::OfflineSongs offline(
         library.store(), sounds, [&sounds](const QString& song) { sounds.prepareLast(song); },
         core::paths::dataDir() + u"/offline"_s);
-    QObject::connect(&offline, &services::OfflineSongs::kept, &covers, &services::Covers::keep);
+    services::LyricsService lyricsService(network);
+    services::SongLyrics lyrics(library.store(), lyricsService);
+    QObject::connect(&offline, &services::OfflineSongs::kept, &covers,
+                     [&covers, &lyrics](const core::Song& song) {
+                         covers.keep(song.cover);
+                         lyrics.look(song);
+                     });
     services::OwnSounds allSounds(files, offline, sounds);
     services::Player player(allSounds, qgetenv("OLIVIA_DEBUG_AUDIO"));
     services::Playback playback(player, catalogue, [&sounds, &offline, &connection](QStringList songs) {
@@ -174,6 +181,7 @@ int main(int argc, char* argv[])
         allSounds.setOthersOff(off);
         covers.setOffline(off);
         engine.setOffline(off);
+        lyrics.setOffline(off);
         offline.setHeld(off);
         if (off || playback.pickError() == services::CatalogueError::Offline) {
             playback.pickAgain();
@@ -201,6 +209,7 @@ int main(int argc, char* argv[])
                            .files = files,
                            .offline = offline,
                            .connection = connection,
+                           .lyrics = lyrics,
                            .playback = playback,
                            .places = places},
                           look);

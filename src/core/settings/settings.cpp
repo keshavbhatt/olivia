@@ -12,9 +12,10 @@ namespace olivia::core {
 
 namespace {
 
-constexpr std::array kInBackup{keys::kTheme,         keys::kTextSize,     keys::kCoverColours,
-                               keys::kShare,         keys::kGoesOn,       keys::kLeavesOutToday,
-                               keys::kLooksForFiles, keys::kChartCountry, keys::kPastSearches};
+constexpr std::array kInBackup{keys::kVisualizer,   keys::kLyrics,         keys::kTheme,
+                               keys::kTextSize,     keys::kCoverColours,   keys::kShare,
+                               keys::kGoesOn,       keys::kLeavesOutToday, keys::kLooksForFiles,
+                               keys::kChartCountry, keys::kPastSearches};
 
 constexpr double kLeastTextSize = 1.0;
 constexpr double kMostTextSize = 1.5;
@@ -32,6 +33,9 @@ constexpr std::array kThemes{
     ThemeName{.theme = Settings::Theme::Black, .name = u"black"},
     ThemeName{.theme = Settings::Theme::System, .name = u"system"},
 };
+
+/// In the order of Settings::Visualizer.
+constexpr std::array<QStringView, 4> kVisualizers{u"mirror", u"bars", u"wave", u"off"};
 
 } // namespace
 
@@ -94,6 +98,31 @@ void Settings::setCoverColours(bool on)
     if (store(keys::kCoverColours, on)) {
         Q_EMIT coverColoursChanged();
     }
+}
+
+Settings::Visualizer Settings::visualizer() const
+{
+    const QString name = m_store.value(keys::kVisualizer).toString();
+    const auto found = std::ranges::find(kVisualizers, name);
+    return found == kVisualizers.end() ? Visualizer::Mirror
+                                       : static_cast<Visualizer>(std::distance(kVisualizers.begin(), found));
+}
+
+void Settings::setVisualizer(Visualizer look)
+{
+    if (store(keys::kVisualizer, kVisualizers.at(static_cast<size_t>(look)).toString())) {
+        Q_EMIT visualizerChanged();
+    }
+}
+
+bool Settings::showsLyrics() const
+{
+    return m_store.value(keys::kLyrics, true).toBool();
+}
+
+void Settings::setShowsLyrics(bool shows)
+{
+    std::ignore = store(keys::kLyrics, shows);
 }
 
 int Settings::volume() const
@@ -233,6 +262,7 @@ void Settings::fromBackup(const QJsonObject& backup)
     Q_EMIT textSizeChanged();
     Q_EMIT coverColoursChanged();
     Q_EMIT picksChanged();
+    Q_EMIT visualizerChanged();
 }
 
 } // namespace olivia::core

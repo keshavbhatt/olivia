@@ -4,6 +4,7 @@
 #include <QString>
 
 #include <mpv/client.h>
+#include <mpv/render.h>
 
 namespace olivia::services {
 
@@ -28,6 +29,18 @@ public:
         decltype(&mpv_wait_event) waitEvent = nullptr;
         decltype(&mpv_set_wakeup_callback) setWakeupCallback = nullptr;
         decltype(&mpv_request_log_messages) requestLogMessages = nullptr;
+        /// Only for the visualizer: null when the library lacks them.
+        decltype(&mpv_render_context_create) renderCreate = nullptr;
+        decltype(&mpv_render_context_free) renderFree = nullptr;
+        decltype(&mpv_render_context_render) renderRender = nullptr;
+        decltype(&mpv_render_context_set_update_callback) renderSetUpdateCallback = nullptr;
+        decltype(&mpv_render_context_update) renderUpdate = nullptr;
+
+        [[nodiscard]] bool hasRender() const
+        {
+            return renderCreate != nullptr && renderFree != nullptr && renderRender != nullptr &&
+                   renderSetUpdateCallback != nullptr && renderUpdate != nullptr;
+        }
     };
 
     /// Opened on the first call; null when there is no usable library (see lastError()).

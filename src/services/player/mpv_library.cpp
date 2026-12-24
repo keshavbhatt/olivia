@@ -83,6 +83,14 @@ QString MpvLibrary::open()
     resolve(m_api.waitEvent, "mpv_wait_event");
     resolve(m_api.setWakeupCallback, "mpv_set_wakeup_callback");
     resolve(m_api.requestLogMessages, "mpv_request_log_messages");
+    const auto resolveOptional = [this](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(m_library.resolve(name));
+    };
+    resolveOptional(m_api.renderCreate, "mpv_render_context_create");
+    resolveOptional(m_api.renderFree, "mpv_render_context_free");
+    resolveOptional(m_api.renderRender, "mpv_render_context_render");
+    resolveOptional(m_api.renderSetUpdateCallback, "mpv_render_context_set_update_callback");
+    resolveOptional(m_api.renderUpdate, "mpv_render_context_update");
     if (!missing.isEmpty()) {
         return m_library.fileName() + u" lacks "_s + missing.join(u", "_s);
     }

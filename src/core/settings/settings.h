@@ -27,6 +27,14 @@ public:
         Black, ///< dark, with a black page for OLED screens
     };
 
+    enum class Visualizer
+    {
+        Mirror,
+        Bars,
+        Wave,
+        Off,
+    };
+
     explicit Settings(QObject* parent = nullptr);
     /// The settings in `file`, for tests.
     explicit Settings(const QString& file, QObject* parent = nullptr);
@@ -46,6 +54,12 @@ public:
     /// 0 to 100.
     [[nodiscard]] int volume() const;
     void setVolume(int volume);
+    /// Mirror by default.
+    [[nodiscard]] Visualizer visualizer() const;
+    void setVisualizer(Visualizer look);
+    /// Whether Now playing shows the words of the song.
+    [[nodiscard]] bool showsLyrics() const;
+    void setShowsLyrics(bool shows);
     /// How many songs the listener knows are among those that follow; a mix by default.
     [[nodiscard]] Share share() const;
     void setShare(Share share);
@@ -85,6 +99,7 @@ Q_SIGNALS:
     void textSizeChanged();
     void coverColoursChanged();
     void picksChanged();
+    void visualizerChanged();
 
 private:
     [[nodiscard]] bool store(QStringView key, const QVariant& value);

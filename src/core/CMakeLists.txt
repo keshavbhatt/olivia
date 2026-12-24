@@ -5,6 +5,8 @@ qt_add_library(olivia_core STATIC
     app_paths.h
     logging.cpp
     logging.h
+    music/lyrics.cpp
+    music/lyrics.h
     music/page.h
     music/picks.cpp
     music/picks.h

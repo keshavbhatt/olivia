@@ -209,10 +209,25 @@ void InfoSheets::openShortcuts()
         .id = u"window"_s,
         .name = tr("Window"),
         .rows = {{.id = u"places"_s, .text = tr("First to last place"), .keys = u"Ctrl+1;Ctrl+8"_s},
+                 {.id = u"search"_s, .text = tr("Search"), .keys = u"Ctrl+K|/"_s},
+                 {.id = u"back"_s, .text = tr("Back"), .keys = u"Alt+Left"_s},
+                 {.id = u"now"_s, .text = tr("Now playing"), .keys = u"Ctrl+L"_s},
+                 {.id = u"queue"_s, .text = tr("Queue"), .keys = u"Ctrl+U"_s},
+                 {.id = u"full"_s, .text = tr("Visualizer in full screen"), .keys = u"F11"_s},
                  {.id = u"menu"_s, .text = tr("Main menu"), .keys = keys(mainMenuKey())},
                  {.id = u"shortcuts"_s, .text = tr("Keyboard shortcuts"), .keys = keys(kShortcutsKey)},
                  {.id = u"quit"_s, .text = tr("Quit"), .keys = keys(kQuitKey)}}};
-    auto* sheet = new tk::ui::ShortcutSheet({window}, {}, m_window);
+    const tk::ui::ShortcutGroup playing{
+        .id = u"playing"_s,
+        .name = tr("Playing"),
+        .rows = {{.id = u"play"_s, .text = tr("Play or pause"), .keys = u"Space"_s},
+                 {.id = u"next"_s, .text = tr("Next, previous"), .keys = u"Ctrl+Right;Ctrl+Left"_s},
+                 {.id = u"seek"_s, .text = tr("Forward, back 5 seconds"), .keys = u"Right;Left"_s},
+                 {.id = u"loud"_s, .text = tr("Louder, quieter"), .keys = u"Up;Down"_s},
+                 {.id = u"mute"_s, .text = tr("Mute"), .keys = u"M"_s},
+                 {.id = u"like"_s, .text = tr("Like"), .keys = u"L"_s},
+                 {.id = u"order"_s, .text = tr("Shuffle, repeat"), .keys = u"S;R"_s}}};
+    auto* sheet = new tk::ui::ShortcutSheet({playing, window}, {}, m_window);
     sheet->setObjectName(u"shortcutSheet"_s);
     sheet->open(m_window);
 }

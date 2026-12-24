@@ -3,6 +3,7 @@
 #include "services/catalogue/catalogue.h"
 #include "services/files/own_files.h"
 #include "services/playback/playback.h"
+#include "tk/ui/choices.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
@@ -80,7 +81,11 @@ void openPage(ui::MainWindow& window, const QString& what, const QString& which)
 void press(ui::MainWindow& window, const QString& what)
 {
     const QString name = what.section(u'=', 0, 0);
-    if (auto* field = window.findChild<QLineEdit*>(name)) {
+    if (name == u"visualizerChoice"_s) {
+        for (auto* choice : window.findChildren<tk::ui::SegmentBox*>(name)) {
+            choice->segment(what.section(u'=', 1).toInt())->click();
+        }
+    } else if (auto* field = window.findChild<QLineEdit*>(name)) {
         field->setText(what.section(u'=', 1));
     } else if (auto* sheet = window.findChild<ui::ImportSheet*>(); sheet != nullptr && name == u"file"_s) {
         sheet->takeFile(what.section(u'=', 1));

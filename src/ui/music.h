@@ -12,6 +12,7 @@ class Library;
 class OfflineSongs;
 class OwnFiles;
 class Playback;
+class SongLyrics;
 } // namespace olivia::services
 
 namespace olivia::ui {
@@ -28,6 +29,7 @@ struct Music
     services::OwnFiles& files;
     services::OfflineSongs& offline;
     services::Connection& connection;
+    services::SongLyrics& lyrics;
     services::Playback& playback;
     Places& places;
 };

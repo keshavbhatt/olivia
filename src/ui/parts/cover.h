@@ -32,6 +32,8 @@ public:
     void setRound(bool round);
     /// This many real px, instead of the side it was made with.
     void setSide(int px);
+    /// A press on it does something: `tip` says what.
+    void setClickable(const QString& tip);
     [[nodiscard]] const QImage& image() const { return m_image; }
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -40,15 +42,19 @@ public:
 Q_SIGNALS:
     /// The picture is there, or gone.
     void imageChanged();
+    void clicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     services::Covers& m_covers;
     int m_side;
     int m_fixed = 0;
     bool m_round = false;
+    bool m_clickable = false;
     QString m_standIn = QStringLiteral("music");
     QUrl m_cover;
     QList<QUrl> m_quarters;

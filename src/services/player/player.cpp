@@ -41,7 +41,7 @@ MpvHandle::Options options(const QByteArray& audioOutput)
         {"audio-display", "no"},
         {"vid", "no"},
         {"sid", "no"},
-        {"vo", "null"},
+        {"vo", "libmpv"},
         {"gapless-audio", "weak"},
         {"prefetch-playlist", "yes"},
         {"volume-max", "100"},
@@ -73,6 +73,7 @@ qint64 entryIn(const QVariant& result)
 Player::Player(SoundSource& sounds, const QByteArray& audioOutput, QObject* parent)
     : QObject(parent)
     , m_sounds(sounds)
+    , m_visualizer(&m_mpv)
 {
     m_untilReady.setSingleShot(true);
     connect(&m_untilReady, &QTimer::timeout, this, &Player::load);
@@ -99,6 +100,8 @@ Player::Player(SoundSource& sounds, const QByteArray& audioOutput, QObject* pare
         qCWarning(lcPlayer) << "no player:" << m_mpv.errorText();
         return;
     }
+    m_mpv.requestLog("warn");
+    m_visualizer.prepare();
     m_mpv.observe("time-pos");
     m_mpv.observe("duration");
     m_mpv.observe("paused-for-cache");
@@ -187,6 +190,12 @@ void Player::load()
         return;
     }
     m_entry = 0;
+    // Only here: a change while a song plays would interrupt it.
+    const bool measures = m_measures && m_visualizer.prepare();
+    if (measures != m_measuring) {
+        m_measuring = measures;
+        m_mpv.setProperty("lavfi-complex", measures ? Visualizer::graph() : QString());
+    }
     m_mpv.setProperty("pause", m_wantsPause);
     m_loading = m_mpv.command(loadCommand(*m_sound, false));
 }

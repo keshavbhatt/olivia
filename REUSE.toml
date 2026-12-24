@@ -24,7 +24,7 @@ SPDX-License-Identifier = "ISC"
 [[annotations]]
 path = "libs/mpv/**"
 precedence = "override"
-SPDX-FileCopyrightText = "2017 the mpv developers"
+SPDX-FileCopyrightText = ["2017 the mpv developers", "2018 the mpv developers"]
 SPDX-License-Identifier = "ISC"
 
 [[annotations]]

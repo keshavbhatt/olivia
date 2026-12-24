@@ -3,6 +3,7 @@
 #include "core/settings/settings.h"
 #include "services/offline/connection.h"
 #include "services/playback/playback.h"
+#include "services/player/player.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -27,12 +28,15 @@
 #include "ui/parts/offline_parts.h"
 #include "ui/parts/places.h"
 #include "ui/shell/file_drop.h"
+#include "ui/shell/full_visualizer.h"
 #include "ui/shell/info_sheets.h"
+#include "ui/shell/now_playing.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
 #include "ui/shell/search_box.h"
 #include "ui/shell/top_bar.h"
 
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -86,6 +90,9 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_pages(new QStackedWidget)
     , m_home(new HomePage(music))
     , m_browse(new BrowsePage(music))
+    , m_shell(new QWidget)
+    , m_now(new NowPlaying(music))
+    , m_full(new FullVisualizer(music))
     , m_bar(new PlayerBar(music))
     , m_info(new InfoSheets(this))
     , m_top(new TopBar(music))
@@ -133,10 +140,14 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     m_info->fillMenu(m_top->menu());
     connect(m_top, &TopBar::backClicked, this, &MainWindow::goBack);
     connect(&m_top->search(), &SearchBox::searched, this, &MainWindow::search);
-    connect(m_bar, &PlayerBar::queueClicked, this, [this] {
-        m_queueWanted = !m_queue->isVisible();
-        placeQueue();
-    });
+    connect(m_bar, &PlayerBar::queueClicked, this, &MainWindow::onQueueButton);
+    connect(m_bar, &PlayerBar::lyricsClicked, this, &MainWindow::onLyricsButton);
+    connect(m_bar, &PlayerBar::nowPlayingClicked, this, [this] { setNowPlayingOpen(!isNowPlayingOpen()); });
+    connect(m_queue, &QueueColumn::coverClicked, this, [this] { setNowPlayingOpen(true); });
+    connect(m_now, &NowPlaying::closeAsked, this, [this] { setNowPlayingOpen(false); });
+    connect(m_now, &NowPlaying::fullScreenAsked, this, [this] { setFullScreen(true); });
+    connect(m_now, &NowPlaying::sideChanged, this, &MainWindow::showParts);
+    connect(m_full, &FullVisualizer::leaveAsked, this, [this] { setFullScreen(false); });
     connect(&music.playback, &services::Playback::queueChanged, this, &MainWindow::placeQueue);
     const Cover* cover = &m_bar->cover();
     connect(cover, &Cover::imageChanged, this, [this, cover] {
@@ -153,7 +164,8 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     place->setSpacing(0);
     place->addWidget(m_top);
     place->addWidget(m_pages, 1);
-    auto* top = new QHBoxLayout;
+    auto* top = new QHBoxLayout(m_shell);
+    top->setContentsMargins(0, 0, 0, 0);
     top->setSpacing(0);
     top->addWidget(m_rail);
     top->addLayout(place, 1);
@@ -161,8 +173,12 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, 0, 0, 0);
     all->setSpacing(0);
-    all->addLayout(top, 1);
+    all->addWidget(m_shell, 1);
+    all->addWidget(m_now, 1);
     all->addWidget(m_bar);
+    all->addWidget(m_full, 1);
+    m_now->hide();
+    m_full->hide();
 
     const auto followPicks = [this] {
         m_music.playback.setGoesOn(m_music.settings.goesOn());
@@ -214,6 +230,7 @@ QWidget* MainWindow::makeLiked()
 
 void MainWindow::openPlace(int place)
 {
+    setNowPlayingOpen(false);
     m_lastPlace = place;
     m_pages->setCurrentIndex(place);
     m_rail->setCurrent(place);
@@ -291,6 +308,7 @@ void MainWindow::openBrowse(BrowsePage::Tab tab)
 
 void MainWindow::addVisit(QWidget* page)
 {
+    setNowPlayingOpen(false);
     if (m_trail.size() >= kLongestTrail) {
         QWidget* oldest = m_trail.takeFirst();
         m_pages->removeWidget(oldest);
@@ -336,14 +354,94 @@ void MainWindow::placeQueue()
     const bool some = m_music.playback.queue().current().has_value();
     const bool shown = some && m_queueWanted.value_or(width() >= tk::ui::scaled(kQueueFrom));
     m_queue->setVisible(shown);
-    m_bar->setQueueShown(shown);
+    showParts();
+}
+
+void MainWindow::showParts()
+{
+    const bool open = isNowPlayingOpen();
+    m_bar->setQueueShown(open ? m_now->side() == NowPlaying::Side::Queue : !m_queue->isHidden());
+    m_bar->setNowPlaying(open, m_now->side() == NowPlaying::Side::Lyrics);
+}
+
+bool MainWindow::isNowPlayingOpen() const
+{
+    return !m_now->isHidden() || !m_full->isHidden();
+}
+
+void MainWindow::setNowPlayingOpen(bool open)
+{
+    if (open == isNowPlayingOpen() || (open && m_music.playback.player().song().id.isEmpty())) {
+        return;
+    }
+    if (!open) {
+        setFullScreen(false);
+    }
+    m_shell->setVisible(!open);
+    m_now->setVisible(open);
+    if (open) {
+        m_now->setFocus();
+    } else {
+        m_pages->currentWidget()->setFocus();
+    }
+    showParts();
+    update();
+}
+
+void MainWindow::setFullScreen(bool full)
+{
+    if (full == !m_full->isHidden()) {
+        return;
+    }
+    m_now->setVisible(!full);
+    m_bar->setVisible(!full);
+    m_full->setVisible(full);
+    if (full) {
+        m_before = windowState();
+        setWindowState(m_before | Qt::WindowFullScreen);
+        m_full->setFocus();
+    } else {
+        setWindowState(m_before);
+        m_now->setFocus();
+    }
+    update();
+}
+
+void MainWindow::onQueueButton()
+{
+    if (isNowPlayingOpen()) {
+        const bool lyrics = m_music.settings.showsLyrics();
+        m_now->setSide(m_now->side() != NowPlaying::Side::Queue ? NowPlaying::Side::Queue
+                       : lyrics                                 ? NowPlaying::Side::Lyrics
+                                                                : NowPlaying::Side::Song);
+        return;
+    }
+    m_queueWanted = !m_queue->isVisible();
+    placeQueue();
+}
+
+void MainWindow::onLyricsButton()
+{
+    const bool shown = isNowPlayingOpen() && m_now->side() == NowPlaying::Side::Lyrics;
+    m_music.settings.setShowsLyrics(!shown);
+    m_now->setSide(shown ? NowPlaying::Side::Song : NowPlaying::Side::Lyrics);
+    setNowPlayingOpen(true);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event)
+{
+    // The place and size that are kept are those of the window.
+    setFullScreen(false);
+    QWidget::closeEvent(event);
 }
 
 void MainWindow::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter p(this);
     m_backdrop.paint(p, size());
-    p.fillRect(m_rail->geometry(), Look::barOverBackdrop(Look::kSideBar));
+    if (!m_shell->isHidden()) {
+        p.fillRect(m_rail->geometry(), Look::barOverBackdrop(Look::kSideBar));
+    }
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event)
@@ -388,7 +486,18 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
         player.setVolume(player.volume() + (event->key() == Qt::Key_Up ? kLouder : -kLouder));
         m_music.settings.setVolume(player.volume());
         break;
+    case Qt::Key_Escape:
+        if (!m_full->isHidden()) {
+            setFullScreen(false);
+        } else {
+            setNowPlayingOpen(false);
+        }
+        break;
+    case Qt::Key_F11:
+        setFullScreen(false);
+        break;
     case Qt::Key_Slash:
+        setNowPlayingOpen(false);
         m_top->search().field()->setFocus(Qt::ShortcutFocusReason);
         break;
     default:

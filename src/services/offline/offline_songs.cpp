@@ -355,7 +355,9 @@ void OfflineSongs::finish()
     entry.state = State::Kept;
     const QString id = std::exchange(m_current, {});
     write(id, entry);
-    Q_EMIT kept(coverOf(id));
+    if (const std::optional<Song> song = songOf(id)) {
+        Q_EMIT kept(*song);
+    }
     Q_EMIT changed();
     next();
 }
@@ -401,11 +403,12 @@ void OfflineSongs::drop()
     m_percent = 0;
 }
 
-QUrl OfflineSongs::coverOf(const QString& songId) const
+std::optional<Song> OfflineSongs::songOf(const QString& songId) const
 {
-    QSqlQuery query = m_store.prepared(u"SELECT cover FROM songs WHERE id = ?"_s);
+    QSqlQuery query = m_store.prepared(u"SELECT * FROM songs WHERE id = ?"_s);
     query.addBindValue(songId);
-    return Store::run(query) && query.next() ? QUrl(query.value(0).toString()) : QUrl();
+    const QList<Song> found = m_store.songsOf(query);
+    return found.isEmpty() ? std::nullopt : std::optional(found.constFirst());
 }
 
 QList<Song> OfflineSongs::songs() const

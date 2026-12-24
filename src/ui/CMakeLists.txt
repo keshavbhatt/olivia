@@ -41,6 +41,10 @@ qt_add_library(olivia_ui STATIC
     parts/cover.h
     parts/failed.cpp
     parts/failed.h
+    parts/lyrics_sheet.cpp
+    parts/lyrics_sheet.h
+    parts/lyrics_view.cpp
+    parts/lyrics_view.h
     parts/mood_grid.cpp
     parts/mood_grid.h
     parts/play_button.cpp
@@ -84,11 +88,23 @@ qt_add_library(olivia_ui STATIC
     parts/song_row.h
     parts/time_text.cpp
     parts/time_text.h
+    parts/transport.cpp
+    parts/transport.h
+    parts/visualizer_looks.cpp
+    parts/visualizer_looks.h
+    parts/visualizer_motion.cpp
+    parts/visualizer_motion.h
+    parts/visualizer_view.cpp
+    parts/visualizer_view.h
     shell/file_drop.cpp
     shell/file_drop.h
     shell/backdrop.cpp
     shell/backdrop.h
+    shell/full_visualizer.cpp
+    shell/full_visualizer.h
     shell/info_sheets.cpp
+    shell/now_playing.cpp
+    shell/now_playing.h
     shell/info_sheets.h
     shell/main_window.cpp
     shell/main_window.h

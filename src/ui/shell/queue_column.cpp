@@ -52,9 +52,10 @@ QStringList idsOf(const QList<core::Song>& songs, qsizetype most)
 
 } // namespace
 
-QueueColumn::QueueColumn(const Music& music, QWidget* parent)
+QueueColumn::QueueColumn(const Music& music, Place place, QWidget* parent)
     : QWidget(parent)
     , m_music(music)
+    , m_place(place)
     , m_cover(new Cover(music.covers, kCover))
     , m_menu(new PicksMenu(music.settings, this))
     , m_column(new QVBoxLayout(this))
@@ -62,7 +63,13 @@ QueueColumn::QueueColumn(const Music& music, QWidget* parent)
     , m_listRows(kListRows)
 {
     using namespace tk::ui;
-    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    setSizePolicy(place == Place::Window ? QSizePolicy::Fixed : QSizePolicy::Expanding,
+                  QSizePolicy::Preferred);
+    m_cover->setClickable(tr("Open Now playing"));
+    connect(m_cover, &Cover::clicked, this, &QueueColumn::coverClicked);
+    if (place != Place::Window) {
+        m_cover->hide();
+    }
     fitWidth();
     connect(notifier(), &StyleNotifier::scaleChanged, this, &QueueColumn::fitWidth);
     m_column->setContentsMargins(0, gap::groups(), 0, 0);
@@ -83,19 +90,23 @@ QSize QueueColumn::sizeHint() const
 
 void QueueColumn::fitWidth()
 {
-    setFixedWidth(tk::ui::scaled(kWidth));
+    if (m_place == Place::Window) {
+        setFixedWidth(tk::ui::scaled(kWidth));
+    }
 }
 
 void QueueColumn::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    m_cover->setVisible(height() >= tk::ui::scaled(kCoverFrom));
+    m_cover->setVisible(m_place == Place::Window && height() >= tk::ui::scaled(kCoverFrom));
 }
 
 void QueueColumn::paintEvent(QPaintEvent* /*event*/)
 {
-    QPainter p(this);
-    p.fillRect(rect(), Look::barOverBackdrop(Look::kSideBar));
+    if (m_place == Place::Window) {
+        QPainter p(this);
+        p.fillRect(rect(), Look::barOverBackdrop(Look::kSideBar));
+    }
 }
 
 void QueueColumn::refresh()

@@ -3,6 +3,7 @@
 #include "core/music/song.h"
 #include "services/player/mpv_handle.h"
 #include "services/player/sound_source.h"
+#include "services/player/visualizer.h"
 
 #include <QObject>
 #include <QTimer>
@@ -54,6 +55,9 @@ public:
     /// 0 to 100, by the ear.
     void setVolume(int volume);
     void setMuted(bool muted);
+    /// Whether the sound is measured for the visualizer, from the next song on.
+    void setMeasures(bool measures) { m_measures = measures; }
+    [[nodiscard]] Visualizer& visualizer() { return m_visualizer; }
 
     [[nodiscard]] State state() const { return m_state; }
     /// It plays, or will as soon as it can: what a press on Pause would end.
@@ -106,6 +110,10 @@ private:
 
     SoundSource& m_sounds;
     MpvHandle m_mpv;
+    /// Goes before the player library it draws with.
+    Visualizer m_visualizer;
+    bool m_measures = true;
+    bool m_measuring = false;
     State m_state = State::Stopped;
     SoundError m_error = SoundError::Unknown;
     core::Song m_song;

@@ -19,6 +19,10 @@ Olivia, written anew for music.
 - **Liked songs**: press the heart on any song and find it again under Liked.
 - **Not for me**: a song you turn away is not picked again, and songs you heard today are left out
   while there are others.
+- **Now playing**: the song on the whole window, with its lyrics that follow it line by line. Click a
+  line to hear it from there. Lyrics stay on this computer once found, and you can search for others
+  when they are wrong.
+- **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
 - **Shuffle and Repeat**, and a menu on every song: play it next, queue it, start a radio from it or
   copy its link.
 - **It goes on where you left off**: the queue and the place in the song are there at the next start.

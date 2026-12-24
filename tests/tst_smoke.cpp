@@ -4,6 +4,7 @@
 #include "services/covers/covers.h"
 #include "services/files/own_files.h"
 #include "services/library/library.h"
+#include "services/lyrics/song_lyrics.h"
 #include "services/offline/connection.h"
 #include "services/offline/offline_songs.h"
 #include "services/playback/playback.h"
@@ -20,6 +21,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QNetworkAccessManager>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -50,6 +52,9 @@ private Q_SLOTS:
         m_files = std::make_unique<services::OwnFiles>(m_library->store(), QString());
         m_offline = std::make_unique<services::OfflineSongs>(
             m_library->store(), m_sounds, [](const QString&) {}, m_dir.filePath(u"offline"_s));
+        m_lyricsService =
+            std::make_unique<services::LyricsService>(m_network, QUrl(u"http://127.0.0.1:1/"_s));
+        m_lyrics = std::make_unique<services::SongLyrics>(m_library->store(), *m_lyricsService);
         m_window = std::make_unique<ui::MainWindow>(ui::Music{.settings = *m_settings,
                                                               .catalogue = m_catalogue,
                                                               .covers = *m_covers,
@@ -57,6 +62,7 @@ private Q_SLOTS:
                                                               .files = *m_files,
                                                               .offline = *m_offline,
                                                               .connection = m_connection,
+                                                              .lyrics = *m_lyrics,
                                                               .playback = *m_playback,
                                                               .places = m_places},
                                                     *m_look);
@@ -213,6 +219,9 @@ private:
     std::unique_ptr<services::OwnFiles> m_files;
     services::Connection m_connection;
     std::unique_ptr<services::OfflineSongs> m_offline;
+    QNetworkAccessManager m_network;
+    std::unique_ptr<services::LyricsService> m_lyricsService;
+    std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
     std::unique_ptr<ui::MainWindow> m_window;
 };

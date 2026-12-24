@@ -94,7 +94,7 @@ Q_SIGNALS:
     /// Which songs are kept or wanted, or how one of them stands.
     void changed();
     void moved();
-    void kept(const QUrl& cover);
+    void kept(const olivia::core::Song& song);
 
 private:
     struct Entry
@@ -118,7 +118,7 @@ private:
     void write(const QString& songId, const Entry& entry);
     [[nodiscard]] QString fileOf(const QString& songId, bool whole = true) const;
     [[nodiscard]] QString firstWaiting() const;
-    [[nodiscard]] QUrl coverOf(const QString& songId) const;
+    [[nodiscard]] std::optional<core::Song> songOf(const QString& songId) const;
 
     Store& m_store;
     SoundSource& m_sounds;

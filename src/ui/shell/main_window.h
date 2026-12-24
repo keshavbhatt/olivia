@@ -19,8 +19,10 @@ class Rail;
 namespace olivia::ui {
 
 class HomePage;
+class FullVisualizer;
 class InfoSheets;
 class Look;
+class NowPlaying;
 class PlayerBar;
 class QueueColumn;
 class TopBar;
@@ -58,6 +60,10 @@ public:
     void openBrowse(BrowsePage::Tab tab);
     /// To the page before this one; does nothing on a place of the rail.
     void goBack();
+    [[nodiscard]] bool isNowPlayingOpen() const;
+    void setNowPlayingOpen(bool open);
+    /// The visualizer over the whole screen, or back to the window as it was.
+    void setFullScreen(bool full);
     void setEngine(const services::Engine::Status& engine);
     [[nodiscard]] InfoSheets& info() const { return *m_info; }
     /// In front of the other windows, out of the taskbar if it was there.
@@ -71,6 +77,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     [[nodiscard]] QWidget* makeLiked();
@@ -81,6 +88,9 @@ private:
     void drop(QWidget* page);
     void onPageChanged();
     void placeQueue();
+    void onQueueButton();
+    void onLyricsButton();
+    void showParts();
 
     Music m_music;
     Look& m_look;
@@ -92,6 +102,11 @@ private:
     QStackedWidget* m_pages;
     HomePage* m_home;
     BrowsePage* m_browse;
+    /// The rail, the open page and the queue.
+    QWidget* m_shell;
+    NowPlaying* m_now;
+    FullVisualizer* m_full;
+    Qt::WindowStates m_before;
     PlayerBar* m_bar;
     InfoSheets* m_info;
     TopBar* m_top;

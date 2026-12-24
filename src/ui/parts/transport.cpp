@@ -1,0 +1,81 @@
+#include "ui/parts/transport.h"
+
+#include "services/playback/playback.h"
+#include "services/player/player.h"
+#include "tk/ui/buttons.h"
+#include "tk/ui/style.h"
+#include "ui/parts/play_button.h"
+
+#include <QHBoxLayout>
+#include <QToolButton>
+
+using namespace Qt::StringLiterals;
+
+namespace olivia::ui {
+
+using services::Playback;
+using services::Player;
+
+Transport::Transport(Playback& playback, QWidget* parent)
+    : QWidget(parent)
+    , m_playback(playback)
+    , m_shuffle(tk::ui::iconButton(u"shuffle"_s, tr("Shuffle")))
+    , m_play(new PlayButton)
+    , m_next(tk::ui::iconButton(u"skip-forward"_s, tr("Next"), QKeySequence(Qt::CTRL | Qt::Key_Right)))
+    , m_repeat(tk::ui::iconButton(u"repeat"_s, tr("Repeat this song")))
+{
+    using namespace tk::ui;
+    QToolButton* previous = iconButton(u"skip-back"_s, tr("Previous"), QKeySequence(Qt::CTRL | Qt::Key_Left));
+    m_play->setObjectName(u"playButton"_s);
+    m_shuffle->setObjectName(u"shuffleButton"_s);
+    m_repeat->setObjectName(u"repeatButton"_s);
+    m_shuffle->setToolTip(tipWithKey(tr("Shuffle"), Qt::Key_S));
+    m_repeat->setToolTip(tipWithKey(tr("Repeat this song"), Qt::Key_R));
+    connect(previous, &QToolButton::clicked, &playback, &Playback::previous);
+    connect(m_play, &QAbstractButton::clicked, &playback.player(), &Player::toggle);
+    connect(m_next, &QToolButton::clicked, &playback, &Playback::next);
+    connect(m_shuffle, &QToolButton::clicked, this, &Transport::toggleShuffle);
+    connect(m_repeat, &QToolButton::clicked, this, &Transport::toggleRepeat);
+
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(gap::related());
+    row->addStretch();
+    row->addWidget(m_shuffle);
+    row->addWidget(previous);
+    row->addWidget(m_play);
+    row->addWidget(m_next);
+    row->addWidget(m_repeat);
+    row->addStretch();
+
+    connect(&playback.player(), &Player::stateChanged, this, &Transport::refresh);
+    connect(&playback.player(), &Player::songChanged, this, &Transport::refresh);
+    connect(&playback, &Playback::queueChanged, this, &Transport::refresh);
+    refresh();
+}
+
+Transport::~Transport() = default;
+
+void Transport::toggleShuffle()
+{
+    m_playback.setShuffled(!m_playback.queue().isShuffled());
+}
+
+void Transport::toggleRepeat()
+{
+    m_playback.setRepeating(!m_playback.isRepeating());
+}
+
+void Transport::refresh()
+{
+    const Player& player = m_playback.player();
+    const bool wantsSound = player.isGoing();
+    m_play->setPlaying(wantsSound);
+    m_play->setBusy(wantsSound && player.state() != Player::State::Playing);
+    m_next->setEnabled(!m_playback.queue().coming().isEmpty());
+    const auto tone = [](bool on) { return on ? tk::ui::Tone::Accent : tk::ui::Tone::Muted; };
+    tk::ui::setButtonIcon(m_shuffle, u"shuffle"_s, tone(m_playback.queue().isShuffled()));
+    tk::ui::setButtonIcon(m_repeat, u"repeat"_s, tone(m_playback.isRepeating()));
+}
+
+} // namespace olivia::ui

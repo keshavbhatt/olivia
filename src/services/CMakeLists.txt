@@ -42,6 +42,10 @@ qt_add_library(olivia_services STATIC
     library/store.h
     logging.cpp
     logging.h
+    lyrics/lyrics_service.cpp
+    lyrics/lyrics_service.h
+    lyrics/song_lyrics.cpp
+    lyrics/song_lyrics.h
     offline/connection.cpp
     offline/connection.h
     offline/offline_songs.cpp
@@ -56,6 +60,8 @@ qt_add_library(olivia_services STATIC
     player/player.h
     player/sound_source.cpp
     player/sound_source.h
+    player/visualizer.cpp
+    player/visualizer.h
 )
 olivia_set_warnings(olivia_services)
 target_link_libraries(olivia_services PUBLIC olivia_core Qt6::Gui Qt6::Network Qt6::Sql
