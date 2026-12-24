@@ -85,7 +85,7 @@ void fillAppearance(const Music& music, tk::ui::SettingsPage& page)
     tk::ui::SegmentBox* looks = visualizerChoice(settings, true);
     looks->setSmall(false);
     section->addRow(new SettingRow(words("Visualizer"), {}, looks), words("Visualizer Mirror Bars Wave Off"));
-    Switch* moves = section->addSwitch(words("Moving background and fades"));
+    Switch* moves = section->addSwitch(words("Animations and fades"));
     moves->setObjectName(u"moves"_s);
     moves->setChecked(settings.moves());
     QObject::connect(moves, &QAbstractButton::toggled, &settings, &Settings::setMoves);

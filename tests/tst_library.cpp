@@ -145,6 +145,22 @@ private Q_SLOTS:
         check(four);
     }
 
+    void aVeryLongQueueIsKeptAtOnce()
+    {
+        Library library(m_file);
+        QList<Song> songs;
+        for (int i = 0; i < 20000; ++i) {
+            songs.append(song(u"long"_s + QString::number(i)));
+        }
+        QElapsedTimer spent;
+        spent.start();
+        library.keepSession({.songs = {.list = songs}, .position = 1s});
+        qInfo("the whole queue: %lld ms", spent.restart());
+        library.keepSession({.songs = {.current = songs.first(), .list = songs.sliced(1)}, .position = 1s});
+        qInfo("the next song: %lld ms", spent.elapsed());
+        QVERIFY(spent.elapsed() < 500);
+    }
+
     void aFileThatCannotBeWrittenIsTold()
     {
         {
