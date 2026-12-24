@@ -136,6 +136,23 @@ private Q_SLOTS:
         QTRY_COMPARE(m_player->state(), Player::State::Playing);
     }
 
+    void theNextSongIsNotOpenedBeforeItsAddressWorks()
+    {
+        Sound late = sound(u"other"_s);
+        late.readyAt = QDateTime::currentDateTime().addMSecs(900);
+        m_sounds->sounds.insert(u"other"_s, late);
+        m_sounds->ahead = {u"other"_s};
+        m_player->play(song(u"long"_s));
+        m_player->setNext(song(u"other"_s));
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTest::qWait(400);
+        QVERIFY(!m_server->asked().contains(u"/other"_s));
+        QTRY_VERIFY(QDateTime::currentDateTime() > late.readyAt);
+        m_player->seek(29500ms);
+        QTRY_COMPARE(m_player->song().id, u"other"_s);
+        QTRY_VERIFY(m_player->position() > 200ms);
+    }
+
     void aChangedNextSongIsTheOneThatPlays()
     {
         m_sounds->ahead = {u"other"_s, u"long"_s};

@@ -76,6 +76,8 @@ Player::Player(SoundSource& sounds, const QByteArray& audioOutput, QObject* pare
 {
     m_untilReady.setSingleShot(true);
     connect(&m_untilReady, &QTimer::timeout, this, &Player::load);
+    m_untilNextReady.setSingleShot(true);
+    connect(&m_untilNextReady, &QTimer::timeout, this, &Player::queueNext);
     connect(&m_sounds, &SoundSource::found, this, &Player::onFound);
     connect(&m_sounds, &SoundSource::prepared, this, [this](const QString& songId) {
         if (m_next && m_next->id == songId) {
@@ -306,7 +308,14 @@ void Player::queueNext()
         return;
     }
     const std::optional<Sound> sound = m_sounds.known(m_next->id);
-    if (sound) {
+    if (!sound) {
+        return;
+    }
+    // The library may open it at once, so it gets the address only when that works.
+    const qint64 wait = sound->readyAt.isValid() ? QDateTime::currentDateTime().msecsTo(sound->readyAt) : 0;
+    if (wait > 0) {
+        m_untilNextReady.start(std::chrono::milliseconds(wait));
+    } else {
         m_queueing = m_mpv.command(loadCommand(*sound, true));
     }
 }
@@ -315,6 +324,7 @@ void Player::dropQueued()
 {
     // Keeps the entry that plays.
     m_mpv.command({u"playlist-clear"_s});
+    m_untilNextReady.stop();
     m_queueing = 0;
     m_queuedEntry = 0;
 }

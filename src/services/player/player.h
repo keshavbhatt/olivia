@@ -109,6 +109,7 @@ private:
     std::optional<Sound> m_sound;
     Attempt m_attempt = Attempt::First;
     QTimer m_untilReady;
+    QTimer m_untilNextReady;
     /// The player library's numbers for the entries it was given: this song's and the next one's.
     quint64 m_loading = 0;
     quint64 m_queueing = 0;
