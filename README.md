@@ -8,6 +8,7 @@ songs like it follow.
 
 <p align="center">
   <a href="https://snapcraft.io/olivia"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
+  <a href="https://github.com/keshavbhatt/olivia/releases/latest"><img src="dist/screenshots/badges/appimage.png" alt="Download as an AppImage" height="56"></a>
 </p>
 
 <!-- screenshots:lead:begin -->
@@ -32,6 +33,19 @@ sudo snap refresh olivia --edge
 ```
 
 Start it from the applications menu, or run `olivia`. Updates arrive by themselves.
+
+### AppImage
+
+For a distribution without snap, download `olivia-<version>-x86_64.AppImage` from the
+[latest release](https://github.com/keshavbhatt/olivia/releases/latest), then:
+
+```sh
+chmod +x olivia-*-x86_64.AppImage
+./olivia-*-x86_64.AppImage
+```
+
+It needs nothing installed and runs on distributions from 2022 on (x86_64). It does not update
+itself: download the new file when a release appears.
 
 ## Features
 
