@@ -104,6 +104,8 @@ qt_add_library(olivia_ui STATIC
     parts/song_state.h
     parts/volume_line.cpp
     parts/volume_line.h
+    parts/volume_wheel.cpp
+    parts/volume_wheel.h
     parts/shelf.cpp
     parts/shelf.h
     parts/song_actions.cpp

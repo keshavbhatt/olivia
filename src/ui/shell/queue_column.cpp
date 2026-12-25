@@ -306,7 +306,12 @@ void QueueColumn::addSongs(Queue::Part part, qsizetype most)
                 m_music.playback.remove(part, i);
             }
         });
-        row->addAction(out);
+        out->setObjectName(picked ? u"turnAway"_s : u"takeOut"_s);
+        if (picked) {
+            row->addQuietAction(out);
+        } else {
+            row->addAction(out);
+        }
         row->addMenu(moreButton(m_music, song));
         if (mover != nullptr) {
             auto* grip = new Grip;

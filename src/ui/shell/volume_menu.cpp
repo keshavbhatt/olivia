@@ -8,6 +8,7 @@
 #include "tk/ui/style.h"
 #include "ui/parts/output_choice.h"
 #include "ui/parts/volume_line.h"
+#include "ui/parts/volume_wheel.h"
 
 #include <QComboBox>
 #include <QToolButton>
@@ -33,6 +34,7 @@ VolumeMenu::VolumeMenu(services::Player& player, core::Settings& settings, QWidg
     using namespace tk::ui;
     m_opener->setObjectName(u"volumeButton"_s);
     player.setVolume(settings.volume());
+    new VolumeWheel(player, settings, m_opener);
 
     auto* body = new QWidget;
     auto* column = new QVBoxLayout(body);

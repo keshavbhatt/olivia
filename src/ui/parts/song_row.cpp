@@ -5,6 +5,7 @@
 #include "ui/parts/cover.h"
 #include "ui/parts/time_text.h"
 
+#include <QApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -131,6 +132,25 @@ void SongRow::addAction(QWidget* action)
     m_actions->addWidget(action);
 }
 
+void SongRow::addQuietAction(QWidget* action)
+{
+    addAction(action);
+    m_quiet = action;
+    QSizePolicy policy = action->sizePolicy();
+    policy.setRetainSizeWhenHidden(true);
+    action->setSizePolicy(policy);
+    connect(qApp, &QApplication::focusChanged, this, &SongRow::showQuiet);
+    showQuiet();
+}
+
+void SongRow::showQuiet()
+{
+    if (m_quiet != nullptr) {
+        const QWidget* focus = QApplication::focusWidget();
+        m_quiet->setVisible(m_hover || (focus != nullptr && isAncestorOf(focus)));
+    }
+}
+
 void SongRow::addGrip(QWidget* grip)
 {
     static_cast<QHBoxLayout*>(layout())->insertWidget(0, grip);
@@ -177,6 +197,7 @@ void SongRow::enterEvent(QEnterEvent* event)
 {
     QWidget::enterEvent(event);
     m_hover = true;
+    showQuiet();
     update();
     QTimer::singleShot(kRestMs, this, [this] {
         if (m_hover) {
@@ -189,6 +210,7 @@ void SongRow::leaveEvent(QEvent* event)
 {
     QWidget::leaveEvent(event);
     m_hover = false;
+    showQuiet();
     update();
 }
 

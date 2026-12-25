@@ -43,6 +43,8 @@
 #include <QBuffer>
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include <QCursor>
+#include <QEnterEvent>
 #include <QImage>
 #include <QLineEdit>
 #include <QListWidget>
@@ -55,6 +57,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
+#include <QWheelEvent>
 
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
@@ -608,6 +611,58 @@ private Q_SLOTS:
         noFaults();
         m_window->resize(760, 520);
         noFaults();
+    }
+
+    void theWheelOverTheVolumeButtonSetsTheVolume()
+    {
+        auto* volume = m_window->findChild<QToolButton*>(u"volumeButton"_s);
+        QVERIFY(volume != nullptr);
+        const auto turn = [volume](int angle) {
+            const QPointF middle = QRectF(volume->rect()).center();
+            QWheelEvent wheel(middle, volume->mapToGlobal(middle), {}, {0, angle}, Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(volume, &wheel);
+        };
+        m_player->setVolume(50);
+        turn(120);
+        QCOMPARE(m_player->volume(), 55);
+        QCOMPARE(m_settings->volume(), 55);
+        turn(-60);
+        QCOMPARE(m_player->volume(), 55);
+        turn(-60);
+        QCOMPARE(m_player->volume(), 50);
+        m_player->setMuted(true);
+        turn(-120);
+        QVERIFY(m_player->isMuted());
+        turn(120);
+        QVERIFY(!m_player->isMuted());
+        QCOMPARE(m_player->volume(), 50);
+    }
+
+    void aRowShowsItsQuietButtonOnlyWhenItIsPointedAt()
+    {
+        auto* row = new ui::SongRow(*m_covers, song(u"a"_s, u"Lantern Season"_s), ui::SongRow::Look::Narrow,
+                                    0, m_window.get());
+        auto* quiet = new QToolButton;
+        row->addQuietAction(quiet);
+        auto* menu = new QToolButton;
+        row->addMenu(menu);
+        row->resize(300, row->sizeHint().height());
+        row->move(m_window->mapFromGlobal(QCursor::pos()) + QPoint(100, 100));
+        row->show();
+        QVERIFY(!quiet->isVisible());
+        const QPoint place = menu->pos();
+        QEnterEvent enter({5, 5}, {5, 5}, {5, 5});
+        QApplication::sendEvent(row, &enter);
+        QVERIFY(quiet->isVisible());
+        QCOMPARE(menu->pos(), place);
+        QEvent leave(QEvent::Leave);
+        QApplication::sendEvent(row, &leave);
+        QVERIFY(!quiet->isVisible());
+        m_window->activateWindow();
+        menu->setFocus();
+        QTRY_VERIFY(quiet->isVisible());
+        delete row;
     }
 
     void aSuggestionIsHiddenFromItsMenu()

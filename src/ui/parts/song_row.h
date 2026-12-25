@@ -42,6 +42,8 @@ public:
     void setCurrent(bool current);
     /// Adds a small button before the length, for the pointer and the keyboard.
     void addAction(QWidget* action);
+    /// The same, but seen only while the pointer or the keyboard is on the row.
+    void addQuietAction(QWidget* action);
     /// Something else than its artists under the title.
     void setLine(const QString& line);
     /// Why the song cannot be heard, in place of its artists.
@@ -70,12 +72,14 @@ protected:
 
 private:
     void placeAlbum();
+    void showQuiet();
 
     core::Song m_song;
     QHBoxLayout* m_actions;
     tk::ui::ElidedLabel* m_title;
     tk::ui::ElidedLabel* m_artists;
     tk::ui::ElidedLabel* m_album = nullptr;
+    QWidget* m_quiet = nullptr;
     bool m_current = false;
     bool m_hover = false;
     bool m_pressed = false;

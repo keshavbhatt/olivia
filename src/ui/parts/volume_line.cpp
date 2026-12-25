@@ -5,6 +5,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/sliders.h"
 #include "tk/ui/style.h"
+#include "ui/parts/volume_wheel.h"
 
 #include <QHBoxLayout>
 #include <QToolButton>
@@ -28,6 +29,8 @@ VolumeLine::VolumeLine(services::Player& player, core::Settings& settings, QWidg
     row->setSpacing(tk::ui::gap::small());
     row->addWidget(m_mute);
     row->addWidget(m_line, 1);
+    new VolumeWheel(player, settings, m_mute);
+    new VolumeWheel(player, settings, m_line);
     connect(m_mute, &QToolButton::clicked, this, [this] { m_player.setMuted(!m_player.isMuted()); });
     connect(m_line, &QSlider::valueChanged, this, [this, &settings](int volume) {
         m_player.setMuted(false);
