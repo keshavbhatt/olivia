@@ -1,15 +1,18 @@
+#include "core/app_paths.h"
 #include "core/profile.h"
 #include "core/release_notes.h"
 #include "core/settings/settings.h"
 #include "core/single_instance.h"
 
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
+using namespace olivia;
 using namespace olivia::core;
 
 class CoreTest : public QObject
@@ -84,6 +87,22 @@ private Q_SLOTS:
         QVERIFY(!isValidProfileName(QString()));
         QCOMPARE(applicationNameFor(u"olivia"_s, {}), u"olivia"_s);
         QCOMPARE(applicationNameFor(u"olivia"_s, u"scratch"_s), u"olivia-scratch"_s);
+    }
+
+    void aSnapSharesWhatIsLargeBetweenItsVersions()
+    {
+        const auto forget = qScopeGuard([] {
+            qunsetenv("SNAP_USER_COMMON");
+            qunsetenv("SNAP_NAME");
+        });
+        qunsetenv("SNAP_USER_COMMON");
+        QCOMPARE(core::paths::largeDataDir(), core::paths::dataDir());
+        qputenv("SNAP_USER_COMMON", "/somewhere/common");
+        qputenv("SNAP_NAME", "terminal");
+        QCOMPARE(core::paths::largeDataDir(), core::paths::dataDir());
+        qputenv("SNAP_NAME", "olivia");
+        QCOMPARE(core::paths::largeDataDir(),
+                 QString(u"/somewhere/common/"_s + QCoreApplication::applicationName()));
     }
 
     void aSecondStartSpeaksToTheFirst()
