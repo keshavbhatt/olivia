@@ -17,6 +17,7 @@ Olivia, written anew for music.
 - **How Olivia picks** is yours to choose: songs you know, songs that are new to you, or a mix. Without
   an answer from the internet, songs you liked go on.
 - **Liked songs**: press the heart on any song and find it again under Liked.
+- **Home your way**: hide a suggestion or a whole shelf, and bring them back in Settings.
 - **Not for me**: a song you turn away is not picked again, and songs you heard today are left out
   while there are others.
 - **Now playing**: the song on the whole window, with its lyrics that follow it line by line. Click a

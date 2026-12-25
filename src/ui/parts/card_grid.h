@@ -5,6 +5,10 @@
 
 #include <QWidget>
 
+#include <functional>
+
+class QMenu;
+
 namespace tk::ui {
 class ElidedLabel;
 }
@@ -12,7 +16,10 @@ class ElidedLabel;
 namespace olivia::ui {
 
 class Cover;
+class MoreDisc;
 class PlayButton;
+/// Puts what can be done with a card into its menu.
+using CardMenu = std::function<void(QMenu*, const core::Card&)>;
 
 /// How cards stand side by side in this width.
 struct CardColumns
@@ -33,6 +40,8 @@ class CardTile : public QWidget
 public:
     CardTile(const Music& music, const core::Card& card, QWidget* parent = nullptr);
     ~CardTile() override;
+    /// It gets a button for it, which a right click and the Menu key stand in for.
+    void setMenu(CardMenu fill);
 
     [[nodiscard]] const core::Card& card() const { return m_card; }
     [[nodiscard]] QSize sizeHint() const override;
@@ -47,16 +56,21 @@ protected:
     void leaveEvent(QEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
     void open();
-    void showPlay();
+    void openMenu();
+    void showButtons();
 
     Music m_music;
     core::Card m_card;
     Cover* m_cover;
     bool m_seen = false;
     PlayButton* m_play;
+    MoreDisc* m_more = nullptr;
+    CardMenu m_fill;
+    bool m_menuOpen = false;
     tk::ui::ElidedLabel* m_title;
     tk::ui::ElidedLabel* m_line;
 };
@@ -79,6 +93,8 @@ public:
 
     void setCards(const QList<core::Card>& cards);
     void setRows(Rows rows);
+    /// For every card there is and will be.
+    void setMenu(const CardMenu& fill);
     /// Whether one row leaves some out.
     [[nodiscard]] bool isCut() const;
 
@@ -95,9 +111,11 @@ protected:
 
 private:
     void arrange();
+    [[nodiscard]] CardTile* makeTile(const core::Card& card);
 
     Music m_music;
     Rows m_rows;
+    CardMenu m_fill;
     QList<CardTile*> m_tiles;
     int m_height = 0;
 };

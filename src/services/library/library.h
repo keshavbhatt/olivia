@@ -4,6 +4,7 @@
 #include "core/music/queue.h"
 #include "core/music/recap.h"
 #include "core/music/song.h"
+#include "services/home/hidden_suggestions.h"
 #include "services/library/kept_queue.h"
 #include "services/library/playlists.h"
 #include "services/library/store.h"
@@ -41,6 +42,8 @@ public:
 
     /// The listener's own.
     [[nodiscard]] Playlists& playlists() { return m_playlists; }
+    /// Suggestions and shelves the listener took off Home.
+    [[nodiscard]] HiddenSuggestions& hiddenOnHome() { return m_hiddenOnHome; }
     /// Where the listener's own files are kept account of.
     [[nodiscard]] Store& store() { return m_store; }
 
@@ -147,6 +150,7 @@ private:
 
     Store m_store;
     Playlists m_playlists;
+    HiddenSuggestions m_hiddenOnHome;
     KeptQueue m_queue;
     QSet<QString> m_liked;
     QSet<QString> m_gone;

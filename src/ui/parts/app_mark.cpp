@@ -113,4 +113,15 @@ QIcon appPicture(bool star)
     return star ? QIcon(new StarredEngine) : QIcon(u":/olivia/olivia.svg"_s);
 }
 
+QIcon windowPicture()
+{
+    // Drawn ahead: a desktop that is handed the icon takes only the sizes it is told of.
+    const QIcon picture = appPicture(false);
+    QIcon icon;
+    for (const int side : {16, 24, 32, 48, 64, 128, 256}) {
+        icon.addPixmap(picture.pixmap(QSize(side, side), 1.0));
+    }
+    return icon;
+}
+
 } // namespace olivia::ui

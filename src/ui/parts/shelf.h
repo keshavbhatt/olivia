@@ -7,6 +7,7 @@
 
 #include <functional>
 
+class QMenu;
 class QPushButton;
 class QVBoxLayout;
 
@@ -55,6 +56,9 @@ public:
     void setShelf(const core::Shelf& shelf, bool awaited = false);
     /// Somewhere else for "Show all" to lead.
     void setAll(std::function<void()> showAll) { m_showAll = std::move(showAll); }
+
+    /// What the menu of each card holds.
+    void setMenu(const std::function<void(QMenu*, const core::Card&)>& fill);
 
 private:
     core::Shelf m_shelf;

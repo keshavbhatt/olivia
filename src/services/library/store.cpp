@@ -78,6 +78,9 @@ const QList<QStringList>& versions()
         {
             u"CREATE INDEX plays_song ON plays(song, at)"_s,
             u"CREATE INDEX playlist_songs_song ON playlist_songs(song)"_s,
+        },
+        {
+            u"CREATE TABLE hidden_on_home (name TEXT PRIMARY KEY, at INTEGER NOT NULL)"_s,
         }};
     return kVersions;
 }

@@ -28,6 +28,8 @@ qt_add_library(olivia_services STATIC
     files/own_sounds.h
     files/tags.cpp
     files/tags.h
+    home/hidden_suggestions.cpp
+    home/hidden_suggestions.h
     home/home_music.cpp
     home/home_music.h
     library/backup.cpp

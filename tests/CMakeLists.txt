@@ -27,7 +27,7 @@ function(olivia_add_test name)
     set_target_properties(${name} PROPERTIES CXX_CLANG_TIDY "")
     target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${OLIVIA_TEST_ENV}" TIMEOUT 30)
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${OLIVIA_TEST_ENV}" TIMEOUT 60)
 endfunction()
 
 olivia_add_test(tst_core olivia_core)

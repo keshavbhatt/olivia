@@ -45,6 +45,8 @@ private:
     void showNotes();
     void showEngine();
     void showShelves();
+    [[nodiscard]] QString becauseTitle() const;
+    [[nodiscard]] QString popularTitle() const;
     void showOffline();
 
     Music m_music;

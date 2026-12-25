@@ -12,6 +12,7 @@
 #include "ui/pages/browse_page.h"
 #include "ui/pages/recap_page.h"
 #include "ui/parts/backup_sheet.h"
+#include "ui/parts/card_grid.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/reach.h"
 #include "ui/settings/settings_sheet.h"
@@ -24,6 +25,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QElapsedTimer>
 #include <QFont>
 #include <QLineEdit>
@@ -166,7 +168,14 @@ void press(ui::MainWindow& main, const QString& what)
 {
     QWidget& window = shownWindow(main);
     const QString name = what.section(u'=', 0, 0);
-    if (name == u"visualizerChoice"_s) {
+    if (name == u"cardMenu"_s) {
+        QList<ui::CardTile*> tiles = window.findChildren<ui::CardTile*>();
+        tiles.removeIf([](const QWidget* tile) { return !tile->isVisible(); });
+        if (QWidget* tile = tiles.value(what.section(u'=', 1).toInt())) {
+            QContextMenuEvent asked(QContextMenuEvent::Keyboard, QPoint(), tile->mapToGlobal(QPoint()));
+            QApplication::sendEvent(tile, &asked);
+        }
+    } else if (name == u"visualizerChoice"_s) {
         for (auto* choice : window.findChildren<tk::ui::SegmentBox*>(name)) {
             choice->segment(what.section(u'=', 1).toInt())->click();
         }

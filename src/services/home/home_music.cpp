@@ -157,6 +157,9 @@ void HomeMusic::note(CatalogueError error)
 QList<Song> HomeMusic::kept(const QString& name, const QDateTime& since) const
 {
     QList<Song> songs = m_library.list(name, since);
+    if (!songs.isEmpty() && m_library.isNotForMe(songs.first())) {
+        return {}; // it is named after what is not wanted any more
+    }
     songs.removeIf([this](const Song& song) { return m_library.isNotForMe(song); });
     return songs;
 }
@@ -168,7 +171,7 @@ void HomeMusic::readBecause()
     if (m_because.isEmpty()) {
         m_because = kept(kBecause, today.addDays(-kStandInDays));
         const QList<Song> last = m_library.lastLearned();
-        if (!last.isEmpty() && m_asking != kBecause) {
+        if (!last.isEmpty() && !m_library.isNotForMe(last.first()) && m_asking != kBecause) {
             m_wanted.append({.name = kBecause, .seed = last.first()});
         }
     }
@@ -193,7 +196,8 @@ void HomeMusic::readMixes()
 
     QList<Song> seeds = m_library.favourites(kMixes * 2);
     seeds.removeIf([this, &artists](const Song& song) {
-        return artists.contains(artistOf(song)) || m_library.isNotForMe(song);
+        return artists.contains(artistOf(song)) || m_library.isNotForMe(song) ||
+               m_library.hiddenOnHome().isMixHidden(song);
     });
     if (m_mixes.size() + seeds.size() < kLeastMixes) {
         return;
@@ -257,14 +261,14 @@ bool HomeMusic::isWaiting() const
 bool HomeMusic::isWaitingForMixes() const
 {
     const auto isMix = [](const QString& name) { return !name.isEmpty() && name != kBecause; };
-    return mixes().isEmpty() &&
+    return !m_library.hiddenOnHome().isHidden(Shelf::Mixes) && mixes().isEmpty() &&
            (isMix(m_asking) ||
             std::ranges::any_of(m_wanted, [&isMix](const Wanted& wanted) { return isMix(wanted.name); }));
 }
 
 bool HomeMusic::isWaitingForBecause() const
 {
-    return m_because.isEmpty() &&
+    return !m_library.hiddenOnHome().isHidden(Shelf::Because) && m_because.isEmpty() &&
            (m_asking == kBecause ||
             std::ranges::any_of(m_wanted, [](const Wanted& wanted) { return wanted.name == kBecause; }));
 }
@@ -282,12 +286,12 @@ QList<Card> HomeMusic::mixes() const
                       .line = othersIn(songs),
                       .songs = songs});
     }
-    return cards;
+    return shown(Shelf::Mixes, cards);
 }
 
 QList<Card> HomeMusic::because() const
 {
-    return cardsOf(m_because.mid(1));
+    return shown(Shelf::Because, cardsOf(m_because.mid(1)));
 }
 
 QString HomeMusic::becauseOf() const
@@ -306,7 +310,20 @@ QList<Card> HomeMusic::recent() const
 
 QList<Card> HomeMusic::popular() const
 {
-    return cardsOf(m_popular.songs);
+    QList<Song> songs = m_popular.songs;
+    songs.removeIf([this](const Song& song) { return m_library.isNotForMe(song); });
+    return shown(Shelf::Popular, cardsOf(songs));
+}
+
+QList<Card> HomeMusic::newMusic() const
+{
+    return shown(Shelf::New, m_new);
+}
+
+QList<Card> HomeMusic::shown(Shelf shelf, const QList<Card>& cards) const
+{
+    const HiddenSuggestions& hidden = m_library.hiddenOnHome();
+    return hidden.isHidden(shelf) ? QList<Card>() : hidden.without(cards);
 }
 
 } // namespace olivia::services

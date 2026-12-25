@@ -42,9 +42,11 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QImage>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QNetworkAccessManager>
 #include <QPainter>
 #include <QPushButton>
@@ -608,6 +610,45 @@ private Q_SLOTS:
         noFaults();
     }
 
+    void aSuggestionIsHiddenFromItsMenu()
+    {
+        const QDateTime now = QDateTime::currentDateTime();
+        m_library->addPlay(song(u"a"_s, u"Lantern Season"_s), 60s, now.addSecs(-60));
+        m_library->addPlay(song(u"b"_s, u"Paper Lanterns"_s), 60s, now);
+        m_window->openPlace(ui::MainWindow::Liked);
+        m_window->openPlace(ui::MainWindow::Home);
+        m_catalogue->answer(m_catalogue->asked.size() - 1,
+                            {.songs = {song(u"c"_s, u"Monsoon Radio"_s), song(u"d"_s, u"Northbound"_s)}});
+        QTRY_VERIFY(tileOf(u"c"_s) != nullptr);
+        const auto choose = [this](const QString& id, const QString& what) {
+            QWidget* tile = tileOf(id);
+            QContextMenuEvent asked(QContextMenuEvent::Keyboard, QPoint(), tile->mapToGlobal(QPoint()));
+            QApplication::sendEvent(tile, &asked);
+            auto* menu = tile->findChild<QMenu*>(u"cardMenu"_s);
+            QVERIFY(menu != nullptr && menu->isVisible());
+            const QList<QAction*> actions = menu->actions();
+            const auto one =
+                std::ranges::find_if(actions, [&what](const QAction* each) { return each->text() == what; });
+            QVERIFY(one != actions.end());
+            menu->close();
+            (*one)->trigger();
+        };
+        choose(u"c"_s, u"Hide this suggestion"_s);
+        QTRY_VERIFY(tileOf(u"c"_s) == nullptr);
+        QVERIFY(tileOf(u"d"_s) != nullptr);
+        button(u"Undo"_s)->click();
+        QTRY_VERIFY(tileOf(u"c"_s) != nullptr);
+
+        choose(u"d"_s, u"Hide the whole shelf"_s);
+        QTRY_VERIFY(tileOf(u"c"_s) == nullptr && tileOf(u"d"_s) == nullptr);
+        QVERIFY(!heading(u"Because you played Mira Vale"_s));
+        // What was heard is no suggestion.
+        QVERIFY(tileOf(u"a"_s) != nullptr);
+        noFaults();
+        m_library->hiddenOnHome().showAll();
+        QTRY_VERIFY(tileOf(u"d"_s) != nullptr);
+    }
+
     void whatWasHeardCanBeForgottenAndTakenBack()
     {
         m_library->addPlay(song(u"a"_s, u"Lantern Season"_s), 60s, QDateTime::currentDateTime());
@@ -792,6 +833,13 @@ private Q_SLOTS:
     }
 
 private:
+    [[nodiscard]] ui::CardTile* tileOf(const QString& id) const
+    {
+        const auto all = m_window->findChildren<ui::CardTile*>();
+        const auto one = std::ranges::find_if(
+            all, [&id](const ui::CardTile* tile) { return tile->isVisible() && tile->card().id == id; });
+        return one == all.end() ? nullptr : *one;
+    }
     [[nodiscard]] Song song(const QString& id, const QString& title) const
     {
         Song song;

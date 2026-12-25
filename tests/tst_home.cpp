@@ -5,6 +5,8 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 using namespace olivia::services;
@@ -83,6 +85,45 @@ private Q_SLOTS:
         m_home->refresh();
         QCOMPARE(m_home->mixes().first().songs.size(), 2);
         QCOMPARE(m_home->because().size(), 1);
+    }
+
+    void whatIsHiddenStaysAwayUntilItIsShownAgain()
+    {
+        using Shelf = HiddenSuggestions::Shelf;
+        hear();
+        m_home->refresh();
+        answerAll(3);
+        HiddenSuggestions& hidden = m_library->hiddenOnHome();
+        const Card song = m_home->because().first();
+        hidden.setHidden(song, true);
+        QCOMPARE(m_home->because().size(), 1);
+        const Card mix = m_home->mixes().first();
+        hidden.setHidden(mix, true);
+        QCOMPARE(m_home->mixes().size(), 1);
+        QVERIFY(hidden.isMixHidden(mix.songs.first()));
+        hidden.setHidden(Shelf::Because, true);
+        QVERIFY(m_home->because().isEmpty());
+        QVERIFY(!m_home->isWaitingForBecause());
+        QCOMPARE(hidden.cards(), 2);
+        QCOMPARE(hidden.shelves(), 1);
+        QCOMPARE(HiddenSuggestions(m_library->store()).cards(), 2);
+        hidden.setHidden(mix, false);
+        QCOMPARE(m_home->mixes().size(), 2);
+        hidden.showAll();
+        QCOMPARE(m_home->because().size(), 2);
+        QCOMPARE(HiddenSuggestions(m_library->store()).shelves(), 0);
+    }
+
+    void aMixOfAnArtistTurnedAwayIsNotRenamed()
+    {
+        hear();
+        m_home->refresh();
+        answerAll(3);
+        m_library->setNotForMe(
+            Card{.kind = olivia::core::Kind::Artist, .id = u"UC1"_s, .title = u"Mira Vale"_s});
+        m_home->refresh();
+        const QList<Card> mixes = m_home->mixes();
+        QVERIFY(std::ranges::none_of(mixes, [](const Card& mix) { return mix.title.startsWith(u"Kavi"_s); }));
     }
 
     void withoutAnAnswerItStopsAsking()

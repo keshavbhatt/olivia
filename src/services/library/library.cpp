@@ -44,6 +44,7 @@ Library::Library(const QString& file, QObject* parent)
     : QObject(parent)
     , m_store(file)
     , m_playlists(m_store, QFileInfo(file).dir().filePath(u"pictures"_s))
+    , m_hiddenOnHome(m_store)
     , m_queue(m_store)
 {
     m_store.onRefused([this] { Q_EMIT notWritten(); });
@@ -476,6 +477,7 @@ void Library::readAnew()
     m_notForMe = idsIn(u"not_for_me"_s, u"song"_s);
     m_likedPages = idsIn(u"liked_pages"_s, u"page"_s);
     readArtistsNotForMe();
+    m_hiddenOnHome.readAnew();
     m_likedArtists.reset();
     if (m_liked != before) {
         Q_EMIT likedChanged({}, true);

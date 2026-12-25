@@ -120,6 +120,11 @@ CardShelf::CardShelf(const Music& music, const core::Shelf& shelf, QWidget* pare
 
 CardShelf::~CardShelf() = default;
 
+void CardShelf::setMenu(const std::function<void(QMenu*, const core::Card&)>& fill)
+{
+    m_grid->setMenu(fill);
+}
+
 void CardShelf::setShelf(const core::Shelf& shelf, bool awaited)
 {
     m_shelf = shelf;

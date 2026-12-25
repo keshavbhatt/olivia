@@ -2,6 +2,7 @@
 
 #include "core/music/page.h"
 #include "services/catalogue/catalogue.h"
+#include "services/home/hidden_suggestions.h"
 
 #include <QDateTime>
 #include <QMap>
@@ -40,7 +41,7 @@ public:
     /// Songs that go with one the listener played, and whose song that was.
     [[nodiscard]] QList<core::Card> because() const;
     [[nodiscard]] QString becauseOf() const;
-    [[nodiscard]] QList<core::Card> newMusic() const { return m_new; }
+    [[nodiscard]] QList<core::Card> newMusic() const;
     [[nodiscard]] QList<core::Card> recent() const;
     [[nodiscard]] QList<core::Card> popular() const;
     /// Two letters; "ZZ" is the whole world.
@@ -56,6 +57,10 @@ Q_SIGNALS:
     void changed();
 
 private:
+    using Shelf = HiddenSuggestions::Shelf;
+    /// Without what the listener has hidden.
+    [[nodiscard]] QList<core::Card> shown(Shelf shelf, const QList<core::Card>& cards) const;
+
     /// A list to make: the song it starts from, and the name it is kept under.
     struct Wanted
     {

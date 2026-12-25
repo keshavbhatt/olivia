@@ -11,6 +11,7 @@
 #include "services/playback/playback.h"
 #include "ui/look.h"
 #include "ui/music.h"
+#include "ui/parts/app_mark.h"
 #include "ui/shell/main_window.h"
 #include "ui/support/support_sheets.h"
 
@@ -90,6 +91,7 @@ int main(int argc, char* argv[])
     core::Settings settings;
     app::applyDebugFont();
     ui::Look look(app, settings);
+    QGuiApplication::setWindowIcon(ui::windowPicture());
 
     app::Parts parts(settings);
     const ui::Music& all = parts.music();

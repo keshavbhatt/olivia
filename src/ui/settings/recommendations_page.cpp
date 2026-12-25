@@ -42,6 +42,33 @@ QString turnedAwayText(const services::Library& library)
     return words("%1 and %2 are left out").arg(some, others);
 }
 
+QString hiddenText(const services::HiddenSuggestions& hidden)
+{
+    const qsizetype cards = hidden.cards();
+    const qsizetype shelves = hidden.shelves();
+    const QString some = cards == 1 ? words("1 suggestion") : words("%L1 suggestions").arg(cards);
+    const QString whole = shelves == 1 ? words("1 shelf") : words("%L1 shelves").arg(shelves);
+    return cards == 0 && shelves == 0 ? words("Nothing is hidden")
+           : shelves == 0             ? some
+           : cards == 0               ? whole
+                                      : words("%1 and %2").arg(some, whole);
+}
+
+void addHidden(services::HiddenSuggestions& hidden, tk::ui::SettingsSection& section)
+{
+    QPushButton* show = tk::ui::button(words("Show again"));
+    show->setObjectName(u"showHidden"_s);
+    QObject::connect(show, &QPushButton::clicked, &hidden, &services::HiddenSuggestions::showAll);
+    auto* row = new SettingRow(words("Hidden on Home"), {}, show);
+    const auto count = [row, show, &hidden] {
+        row->setNote(hiddenText(hidden));
+        show->setEnabled(hidden.cards() + hidden.shelves() > 0);
+    };
+    QObject::connect(&hidden, &services::HiddenSuggestions::changed, row, count);
+    count();
+    section.addRow(row, words("Hidden on Home Show again suggestions shelf"));
+}
+
 void addSwitches(Settings& settings, tk::ui::SettingsSection& section)
 {
     using tk::ui::Switch;
@@ -89,6 +116,7 @@ void fillRecommendations(const Music& music, tk::ui::SettingsSheet* sheet, tk::u
     QObject::connect(&library, &Library::notForMeChanged, away, count);
     count();
     section->addRow(away, words("Not for me Show left out"));
+    addHidden(library.hiddenOnHome(), *section);
 
     QPushButton* forget = button(words("Forget"));
     forget->setObjectName(u"forget"_s);

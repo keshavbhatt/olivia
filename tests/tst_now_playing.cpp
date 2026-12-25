@@ -164,7 +164,7 @@ private Q_SLOTS:
         play();
         press(Qt::Key_L, Qt::ControlModifier);
         QTRY_VERIFY(now()->isVisible());
-        QVERIFY(m_server->asked().contains(u"/api/search"_s));
+        QTRY_VERIFY(m_server->asked().contains(u"/api/search"_s));
         press(Qt::Key_L, Qt::ControlModifier);
         QTRY_VERIFY(!now()->isVisible());
         m_window->findChild<ui::PlayerBar*>()->cover().clicked();

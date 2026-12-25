@@ -11,4 +11,7 @@ namespace olivia::ui {
 /// Olivia's own icon, for a tile.
 [[nodiscard]] QIcon appPicture(bool star = false);
 
+/// For the title bars and the task bar.
+[[nodiscard]] QIcon windowPicture();
+
 } // namespace olivia::ui

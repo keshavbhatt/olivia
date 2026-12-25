@@ -1,5 +1,7 @@
 #include "ui/parts/card_grid.h"
 
+#include "tk/ui/icons.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
@@ -7,8 +9,12 @@
 #include "ui/parts/play_actions.h"
 #include "ui/parts/play_button.h"
 
+#include <QAbstractButton>
+#include <QContextMenuEvent>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 
 #include <algorithm>
 #include <utility>
@@ -30,6 +36,7 @@ constexpr int kNarrow = 500;
 constexpr int kInNarrow = 3;
 constexpr int kUnderCover = 10;
 constexpr int kOnCover = 8;
+constexpr int kMoreDisc = 32;
 
 QList<QUrl> coversOf(const QList<core::Song>& songs)
 {
@@ -43,6 +50,32 @@ QList<QUrl> coversOf(const QList<core::Song>& songs)
 }
 
 } // namespace
+
+/// Three dots on a dark disc, which can be read on any picture.
+class MoreDisc : public QAbstractButton
+{
+public:
+    using QAbstractButton::QAbstractButton;
+
+    [[nodiscard]] QSize sizeHint() const override
+    {
+        return {tk::ui::scaled(kMoreDisc), tk::ui::scaled(kMoreDisc)};
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override
+    {
+        const tk::ui::Tokens& t = tk::ui::tokens();
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(isDown() || underMouse() ? tk::ui::mix(t.text, t.bg, isDown() ? 0.24 : 0.12) : t.text);
+        p.drawEllipse(rect());
+        const int side = tk::ui::size::icon();
+        p.drawPixmap(QPointF((width() - side) / 2.0, (height() - side) / 2.0),
+                     tk::ui::icons::pixmap(u"ellipsis"_s, t.bg, side, devicePixelRatioF()));
+    }
+};
 
 CardColumns cardColumns(int width)
 {
@@ -91,6 +124,44 @@ CardTile::CardTile(const Music& music, const core::Card& card, QWidget* parent)
 
 CardTile::~CardTile() = default;
 
+void CardTile::setMenu(CardMenu fill)
+{
+    m_fill = std::move(fill);
+    m_more = new MoreDisc(this);
+    m_more->setObjectName(u"moreForCard"_s);
+    m_more->setProperty("floating", true);
+    m_more->setCursor(Qt::ArrowCursor);
+    m_more->setFocusPolicy(Qt::TabFocus);
+    m_more->setAccessibleName(tr("More for %1").arg(m_card.title));
+    m_more->setToolTip(tk::ui::plainTip(m_more->accessibleName()));
+    m_more->hide();
+    connect(m_more, &QAbstractButton::clicked, this, &CardTile::openMenu);
+}
+
+void CardTile::openMenu()
+{
+    auto* menu = new QMenu(this);
+    menu->setObjectName(u"cardMenu"_s);
+    m_fill(menu, m_card);
+    m_menuOpen = true;
+    showButtons();
+    connect(menu, &QMenu::aboutToHide, this, [this, menu] {
+        menu->deleteLater();
+        m_menuOpen = false;
+        showButtons();
+    });
+    tk::ui::popUnder(menu, m_more);
+}
+
+void CardTile::contextMenuEvent(QContextMenuEvent* event)
+{
+    if (m_fill) {
+        openMenu();
+    } else {
+        QWidget::contextMenuEvent(event);
+    }
+}
+
 int CardTile::heightAt(int width) const
 {
     return width + tk::ui::scaled(kUnderCover) + m_title->sizeHint().height() + tk::ui::gap::tight() +
@@ -115,6 +186,10 @@ void CardTile::resizeEvent(QResizeEvent* event)
     const QSize play = m_play->sizeHint();
     const int in = scaled(kOnCover);
     m_play->setGeometry(QRect(QPoint(width() - in - play.width(), width() - in - play.height()), play));
+    if (m_more != nullptr) {
+        const QSize more = m_more->sizeHint();
+        m_more->setGeometry(QRect(QPoint(width() - in - more.width(), in), more));
+    }
 }
 
 void CardTile::paintEvent(QPaintEvent* event)
@@ -129,24 +204,28 @@ void CardTile::paintEvent(QPaintEvent* event)
     }
 }
 
-void CardTile::showPlay()
+void CardTile::showButtons()
 {
     const bool playable =
         (m_card.kind != Kind::Folder && m_card.kind != Kind::Own) || !m_card.songs.isEmpty();
     m_play->setVisible(playable && underMouse());
     m_play->raise();
+    if (m_more != nullptr) {
+        m_more->setVisible(underMouse() || m_menuOpen);
+        m_more->raise();
+    }
 }
 
 void CardTile::enterEvent(QEnterEvent* event)
 {
     QWidget::enterEvent(event);
-    showPlay();
+    showButtons();
 }
 
 void CardTile::leaveEvent(QEvent* event)
 {
     QWidget::leaveEvent(event);
-    showPlay();
+    showButtons();
 }
 
 void CardTile::open()
@@ -185,6 +264,23 @@ CardGrid::CardGrid(const Music& music, const QList<core::Card>& cards, Rows rows
 
 CardGrid::~CardGrid() = default;
 
+CardTile* CardGrid::makeTile(const core::Card& card)
+{
+    auto* tile = new CardTile(m_music, card, this);
+    if (m_fill) {
+        tile->setMenu(m_fill);
+    }
+    return tile;
+}
+
+void CardGrid::setMenu(const CardMenu& fill)
+{
+    m_fill = fill;
+    for (CardTile* tile : std::as_const(m_tiles)) {
+        tile->setMenu(fill);
+    }
+}
+
 void CardGrid::setCards(const QList<core::Card>& cards)
 {
     const qsizetype kept = std::min(m_tiles.size(), cards.size());
@@ -192,7 +288,7 @@ void CardGrid::setCards(const QList<core::Card>& cards)
         if (m_tiles.at(i)->card() != cards.at(i)) {
             m_tiles.at(i)->deleteLater();
             m_tiles.at(i)->hide();
-            m_tiles[i] = new CardTile(m_music, cards.at(i), this);
+            m_tiles[i] = makeTile(cards.at(i));
         }
     }
     while (m_tiles.size() > cards.size()) {
@@ -201,7 +297,7 @@ void CardGrid::setCards(const QList<core::Card>& cards)
         gone->deleteLater();
     }
     for (qsizetype i = kept; i < cards.size(); ++i) {
-        m_tiles.append(new CardTile(m_music, cards.at(i), this));
+        m_tiles.append(makeTile(cards.at(i)));
     }
     arrange();
 }

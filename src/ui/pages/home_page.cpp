@@ -14,6 +14,7 @@
 #include "tk/ui/text.h"
 #include "ui/parts/country.h"
 #include "ui/parts/engine_words.h"
+#include "ui/parts/hiding.h"
 #include "ui/parts/import_sheet.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/offline_parts.h"
@@ -89,7 +90,9 @@ HomePage::HomePage(const Music& music, QWidget* parent)
     connect(&music.offline, &services::OfflineSongs::changed, this, &HomePage::showOffline);
     connect(&music.files, &services::OwnFiles::changed, this, &HomePage::showOffline);
     connect(&music.library, &services::Library::tasteChanged, &m_home, &services::HomeMusic::refresh);
-    connect(&music.library, &services::Library::notForMeChanged, this, &HomePage::showShelves);
+    connect(&music.library, &services::Library::notForMeChanged, &m_home, &services::HomeMusic::refresh);
+    connect(&music.library.hiddenOnHome(), &services::HiddenSuggestions::changed, this,
+            &HomePage::showShelves);
     connect(&music.settings, &core::Settings::countryChanged, &m_home, &services::HomeMusic::lookAnew);
     showEngine();
     showShelves();
@@ -134,6 +137,16 @@ void HomePage::addShelves(QVBoxLayout* column)
     moods->setSpacing(tk::ui::gap::items());
     moods->addWidget(head);
     moods->addWidget(m_moods);
+    using Shelf = services::HiddenSuggestions::Shelf;
+    const auto canHide = [this](CardShelf* shelf, Shelf which, const std::function<QString()>& title) {
+        shelf->setMenu([this, which, title](QMenu* menu, const core::Card& card) {
+            fillHideMenu(menu, m_music, which, title(), card, this);
+        });
+    };
+    canHide(m_mixes, Shelf::Mixes, [] { return tr("Mixes made for you"); });
+    canHide(m_because, Shelf::Because, [this] { return becauseTitle(); });
+    canHide(m_new, Shelf::New, [] { return tr("New this week"); });
+    canHide(m_popular, Shelf::Popular, [this] { return popularTitle(); });
     m_recent->setAll([this] { m_music.places.showRecent(); });
     m_kept->setAll([this] { m_music.places.showOffline(); });
     m_files->setAll([this] { m_music.places.showFiles(); });
@@ -230,6 +243,17 @@ void HomePage::showOffline()
     m_bring->hide();
 }
 
+QString HomePage::becauseTitle() const
+{
+    return tr("Because you played %1").arg(m_home.becauseOf());
+}
+
+QString HomePage::popularTitle() const
+{
+    const QString country = m_home.popularIn();
+    return isEverywhere(country) ? tr("Popular now") : tr("Popular in %1").arg(countryName(country));
+}
+
 void HomePage::showShelves()
 {
     const bool first = m_home.isFirstTime();
@@ -245,14 +269,12 @@ void HomePage::showShelves()
     };
     const bool asking = m_home.isWaiting();
     show(m_mixes, false, tr("Mixes made for you"), m_home.mixes(), m_home.isWaitingForMixes());
-    show(m_because, false, tr("Because you played %1").arg(m_home.becauseOf()), m_home.because(),
-         m_home.isWaitingForBecause());
-    show(m_new, false, tr("New this week"), m_home.newMusic(), asking);
+    show(m_because, false, becauseTitle(), m_home.because(), m_home.isWaitingForBecause());
+    using Shelf = services::HiddenSuggestions::Shelf;
+    const services::HiddenSuggestions& hidden = m_music.library.hiddenOnHome();
+    show(m_new, false, tr("New this week"), m_home.newMusic(), asking && !hidden.isHidden(Shelf::New));
     show(m_recent, false, tr("Recently played"), m_home.recent(), false);
-    const QString country = m_home.popularIn();
-    show(m_popular, true,
-         isEverywhere(country) ? tr("Popular now") : tr("Popular in %1").arg(countryName(country)),
-         m_home.popular(), asking);
+    show(m_popular, true, popularTitle(), m_home.popular(), asking && !hidden.isHidden(Shelf::Popular));
     m_moods->setMoods(m_home.moods());
     m_moodShelf->setVisible(first && !m_home.moods().isEmpty());
     m_bring->setVisible(first);
