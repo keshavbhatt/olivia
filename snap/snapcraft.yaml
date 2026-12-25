@@ -1,0 +1,190 @@
+name: olivia
+title: "Olivia: Music Player"
+summary: Play one song, and music you like goes on by itself, with lyrics
+description: |
+  Olivia is a **music player** for the Linux desktop: **online music**, your own music files, lyrics and a visualizer in one beautiful window. Play one song and **music streaming** goes on with songs like it, in the colours of the album cover.
+
+  **Play one song, and the music goes on**
+
+  * **Songs like it follow** by themselves, and stand in the queue before they play: skip to one, take one out or ask for others.
+  * **Music recommendations** your way: songs you know, songs that are new to you, or a mix of both.
+  * **Not for me**: a song or an artist you turn away is not picked again.
+  * **Home** grows with you: mixes made for you, new music and what you heard lately.
+
+  **Online music**
+
+  * **Search** for songs, albums, artists and playlists, with suggestions as you type.
+  * **Music charts**: the top songs of 68 countries, new albums, moods and genres.
+  * **Artist radio**, and pages for albums, artists and playlists.
+  * **Offline music**: keep a song, an album, a playlist or all your liked songs on this computer and hear them in Olivia without the internet.
+  * **Straight to the music**: talking and silence in music videos are skipped.
+
+  **An audio player for your own files**
+
+  * **MP3 player and FLAC player**, for Ogg, Opus, M4A and WAV files too, by song, album, artist or folder, with their covers.
+  * **Your folders** are watched: new files are found by themselves.
+  * **Gapless playback**, or songs that fade into each other.
+
+  **Lyrics and music visualizer**
+
+  * **Lyrics** that follow the song line by line: click a line to hear it from there.
+  * **Music visualizer** drawn from the sound itself, as mirror, bars or wave, also in **full screen**.
+  * **Colours from the album cover**: the whole window takes them, in dark, light and black.
+
+  **Mini player**
+
+  * **Mini player** that stays over your other windows, with every control, the visualizer, the lyrics and what comes next.
+
+  **Playlists and library**
+
+  * **Playlists** in folders, with pictures of your own and songs you move by hand.
+  * **Import playlists** from a link or a CSV file.
+  * **Recap**: how long you listened in a month or a year, and your top songs and artists, counted on your computer only.
+  * **Backup** of likes, playlists, history and settings in one file.
+
+  **Sound and desktop**
+
+  * **Equalizer** with ten bands and ready-made sounds, and the same loudness for every song.
+  * **Media keys**, the sound menu of the desktop, a tray icon and messages that say which song plays.
+  * **Sleep timer** that goes quieter over the last minute.
+  * **Command line**: play, pause, skip and open the small player from a terminal or a shortcut.
+
+adopt-info: olivia
+grade: stable
+confinement: strict
+base: core24
+compression: lzo
+license: GPL-3.0-or-later
+website: https://ktechpit.com/USS/public/product.php?slug=olivia
+source-code: https://github.com/keshavbhatt/olivia
+issues: https://github.com/keshavbhatt/olivia/issues
+contact: https://ktechpit.com/USS/public/contact.php
+donation: https://www.paypal.com/paypalme/keshavnrj/11
+
+platforms:
+  amd64:
+
+apps:
+  olivia:
+    command: usr/bin/olivia
+    desktop: usr/share/applications/com.ktechpit.olivia.desktop
+    common-id: com.ktechpit.olivia
+    # "Start with the computer" writes this entry in the snap's own autostart folder.
+    autostart: com.ktechpit.olivia.desktop
+    extensions:
+      - kde-neon-6
+    environment:
+      OLIVIA_LIBMPV: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
+      # libmpv's own libraries (libplacebo, libass) sit beside it.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$LD_LIBRARY_PATH
+    plugs:
+      - desktop # also the messages that say which song plays
+      - desktop-legacy
+      - wayland
+      - x11
+      - unity7 # the icon by the clock on older desktops
+      - opengl
+      - audio-playback # the sound, through PipeWire or PulseAudio
+      - network
+      - network-bind # with a proxy, the door on this computer that the sound goes through
+      - network-manager-observe # goes on when the network comes back
+      - home # the listener's own music, backups and playlists
+      - removable-media # music on another disk; connected by the user
+    slots:
+      - mpris # the desktop's media controls
+
+slots:
+  # No name: snapd then gives the snap's own, org.mpris.MediaPlayer2.olivia. A name set here, even
+  # the same one, needs the store's manual review.
+  mpris:
+    interface: mpris
+
+parts:
+  # The player library, built for sound only, with an FFmpeg of its own inside.
+  libmpv:
+    plugin: nil
+    source: packaging/player
+    build-packages:
+      - curl
+      - meson
+      - nasm
+      - ninja-build
+      - pkg-config
+      - python3
+      - libasound2-dev
+      - libass-dev
+      - libgnutls28-dev
+      - libpipewire-0.3-dev
+      - libplacebo-dev
+      - libpulse-dev
+      - zlib1g-dev
+    stage-packages:
+      - libass9
+      - libplacebo338
+    override-build: |
+      # The extension puts the Qt SDK snap's tools and libraries first, and the programs a
+      # configure script tries out do not run with them: this part uses the distribution's own.
+      unset LD_LIBRARY_PATH CMAKE_PREFIX_PATH PKG_CONFIG_PATH
+      export PATH="/usr/bin:/bin:${PATH}"
+      DESTDIR="${CRAFT_PART_INSTALL}" "${CRAFT_PART_SRC}/build-libmpv.sh" linux "${CRAFT_PART_BUILD}" \
+        /usr "lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}"
+    prime:
+      - usr/lib/*/libmpv.so.2*
+      - usr/lib/*/libass.so.9*
+      - usr/lib/*/libplacebo.so.338
+      - usr/share/licenses
+
+  # The script runtime the playback engine needs.
+  deno:
+    plugin: nil
+    build-packages:
+      - curl
+      - unzip
+    override-pull: |
+      case "${CRAFT_ARCH_BUILD_FOR}" in
+        amd64) asset=deno-x86_64-unknown-linux-gnu.zip
+               sum=0cd918870657ccc3d96ac682290e894dda374e2a742424aae9118b258a6cf7a3 ;;
+        *) echo "no deno for ${CRAFT_ARCH_BUILD_FOR}" >&2; exit 1 ;;
+      esac
+      curl -fsSL --retry 3 -o deno.zip "https://github.com/denoland/deno/releases/download/v2.7.7/${asset}"
+      echo "${sum}  deno.zip" | sha256sum -c -
+      unzip -o deno.zip deno
+    override-build: |
+      install -Dm755 "${CRAFT_PART_SRC}/deno" "${CRAFT_PART_INSTALL}/usr/bin/deno"
+    prime:
+      - usr/bin/deno
+
+  olivia:
+    plugin: cmake
+    source: .
+    parse-info:
+      - usr/share/metainfo/com.ktechpit.olivia.metainfo.xml
+    build-snaps:
+      - cmake/latest/stable
+    build-packages:
+      - libxkbcommon-dev
+    stage-packages:
+      - libxcb-shape0 # Qt's X11 platform needs it
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DOLIVIA_BUILD_TESTS=OFF
+    override-build: |
+      craftctl default
+      # The version comes from the CMake project. A build that is not exactly a version tag (the
+      # edge channel) carries the commit: 2.0.0+git1a2b3c4.
+      VER=$(grep -m1 '^CMAKE_PROJECT_VERSION:STATIC=' "${CRAFT_PART_BUILD}/CMakeCache.txt" | cut -d= -f2 | tr -d '[:space:]')
+      if ! git -c safe.directory="*" -C "${CRAFT_PART_SRC}" describe --exact-match --tags --match "v${VER}" >/dev/null 2>&1; then
+        HASH=$(git -c safe.directory="*" -C "${CRAFT_PART_SRC}" rev-parse --short=7 HEAD 2>/dev/null || true)
+        [ -n "${HASH}" ] && VER="${VER}+git${HASH}"
+      fi
+      craftctl set version="${VER}"
+      install -Dm644 "${CRAFT_PART_INSTALL}/usr/share/icons/hicolor/scalable/apps/com.ktechpit.olivia.svg" \
+        "${CRAFT_PART_INSTALL}/meta/gui/icon.svg"
+    prime:
+      - -usr/include
+      - -usr/lib/*/cmake
+      - -usr/lib/*.a
+      - -usr/share/man
+      - -usr/share/doc
+      - -usr/share/lintian

@@ -1,0 +1,9 @@
+# The sources of the player library, pinned. Columns: name, version, URL, then the SHA-256 of an
+# archive or the commit of a git tag. build-libmpv.sh reads this file. libplacebo, fribidi,
+# harfbuzz and libass are built only for the AppImage: the snap takes them from Ubuntu.
+ffmpeg	8.1.4	https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz	8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+mpv	0.41.0	https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz	ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209
+libplacebo	7.387.0	https://code.videolan.org/videolan/libplacebo.git	275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+fribidi	1.0.16	https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz	1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c
+harfbuzz	12.2.0	https://github.com/harfbuzz/harfbuzz/releases/download/12.2.0/harfbuzz-12.2.0.tar.xz	ecb603aa426a8b24665718667bda64a84c1504db7454ee4cadbd362eea64e545
+libass	0.17.5	https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz	caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a

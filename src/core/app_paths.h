@@ -8,6 +8,9 @@ namespace olivia::core::paths {
 
 /// What the app keeps: on Linux ~/.local/share/ktechpit/<application name>.
 [[nodiscard]] QString dataDir();
+/// What the app keeps and is large. A snap copies dataDir() at every update, and this would be too
+/// much of it: there it is the folder all versions share. Elsewhere it is dataDir().
+[[nodiscard]] QString largeDataDir();
 /// What can be fetched again: on Linux ~/.cache/ktechpit/<application name>.
 [[nodiscard]] QString cacheDir();
 /// The settings file: on Linux ~/.config/ktechpit/<application name>.conf.

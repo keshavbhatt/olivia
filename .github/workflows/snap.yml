@@ -1,0 +1,100 @@
+# Builds the snap on GitHub's CI for amd64 (KDE publishes its Qt SDK snap for amd64 only) and
+# publishes it:
+#   CI passed on master  -> edge      (version 2.0.0+git<hash>), the commit CI tested
+#   version tag v2.0.0  -> stable    (version 2.0.0; the tag must match project(VERSION))
+# Edge is where a build is checked before it is tagged. A commit whose tests fail is never built
+# into a snap.
+#
+# Publishing needs the SNAPCRAFT_STORE_CREDENTIALS secret and the repository variable
+# PUBLISH_TO_STORE=true; without them the snap is only built. Snaps go to the store, never to
+# GitHub's artifact storage.
+name: snap
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snap-${{ github.event.workflow_run.head_branch || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    # After CI: only a push to master that passed (not a pull request's run).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tags, for the version
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check that the tag matches the CMake version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          project=$(awk '/^project\(olivia/ {on = 1} on && $1 == "VERSION" {print $2; exit}' CMakeLists.txt)
+          if [ "${TAG#v}" != "$project" ]; then
+            echo "tag $TAG does not match project(VERSION) $project in CMakeLists.txt" >&2
+            exit 1
+          fi
+
+      - name: Build snap
+        uses: snapcore/action-build@v1
+        id: build
+
+      # The snap is tried before it is published: libmpv and every library it needs must load
+      # from the snap and its runtime (kf6-core24, core24) as a user's run would find them.
+      - name: Install the snap with its runtime
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo snap install kf6-core24 mesa-2404
+          sudo snap install --dangerous "$SNAP_FILE"
+          # A snap installed from a file is not connected to its runtime by itself.
+          sudo snap connect olivia:kf6-core24 kf6-core24:kf6-core24-slot
+          sudo snap connect olivia:gpu-2404 mesa-2404:gpu-2404
+          snap connections olivia
+
+      - name: Check that libmpv's libraries are all found in the snap
+        run: |
+          set -o pipefail
+          # The shell runs the app's command chain, so the library path is the one a run has;
+          # $OLIVIA_LIBMPV is expanded inside the snap.
+          # shellcheck disable=SC2016
+          snap run --shell olivia -c 'ldd "$OLIVIA_LIBMPV"' | tee ldd.txt
+          if grep -q 'not found' ldd.txt; then
+            echo "libraries libmpv needs are missing from the snap:" >&2
+            grep 'not found' ldd.txt >&2
+            exit 1
+          fi
+
+      - name: Start the snap's player without a screen or sound
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          olivia --version
+          olivia --check-player
+
+      - name: Publish to the Snap Store
+        if: >-
+          vars.PUBLISH_TO_STORE == 'true' &&
+          (github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/v'))
+        uses: snapcore/action-publish@v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable' || 'edge' }}

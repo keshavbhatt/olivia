@@ -9,6 +9,7 @@
 #include "core/single_instance.h"
 #include "services/engine/engine.h"
 #include "services/playback/playback.h"
+#include "services/player/mpv_library.h"
 #include "ui/look.h"
 #include "ui/music.h"
 #include "ui/parts/app_mark.h"
@@ -38,6 +39,20 @@ void printLine(std::FILE* stream, const QString& text)
     std::fputs((text + u'\n').toLocal8Bit().constData(), stream);
 }
 
+/// For the packages: that the player library they carry loads and can draw the visualizer.
+int checkPlayer()
+{
+    const services::MpvLibrary* player = services::MpvLibrary::instance();
+    if (player == nullptr) {
+        printLine(stderr, u"no player library: "_s + services::MpvLibrary::lastError());
+        return 1;
+    }
+    const bool draws = player->api().hasRender();
+    printLine(stdout,
+              u"player library "_s + player->fileName() + (draws ? u", draws"_s : u", cannot draw"_s));
+    return draws ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -61,6 +76,9 @@ int main(int argc, char* argv[])
         words(QT_TRANSLATE_NOOP("main", "Keep settings and data apart from the usual ones, under <name>.")),
         words(QT_TRANSLATE_NOOP("main", "name")));
     parser.addOptions({versionOption, profileOption});
+    QCommandLineOption checkPlayerOption(u"check-player"_s);
+    checkPlayerOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(checkPlayerOption);
     app::addCommandOptions(parser);
     parser.process(app);
 
@@ -69,6 +87,9 @@ int main(int argc, char* argv[])
                               QCoreApplication::applicationVersion() + u" ("_s +
                               QString::fromLatin1(app::version::kGitRevision) + u')');
         return 0;
+    }
+    if (parser.isSet(checkPlayerOption)) {
+        return checkPlayer();
     }
     const QString profile = parser.value(profileOption);
     if (parser.isSet(profileOption) && !core::isValidProfileName(profile)) {

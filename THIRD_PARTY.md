@@ -10,6 +10,9 @@ GPL-3.0-or-later.
 | Lucide icons, in ktechpit-style and the app | ISC | `libs/ktechpit-style/resources/icons`, `src/ui/resources/glyphs` | interface icons |
 | KtechpitApps | MIT | `libs/ktechpit-apps` (git subtree) | "More apps from Ktechpit" |
 | libmpv 2 (client API 2.5) | GPL-2.0-or-later, or LGPL-2.1-or-later when built without its GPL parts | opened while the app runs: the system's, or the one in the package | playing |
+| FFmpeg 8.1, in the libmpv of the packages | LGPL-2.1-or-later | `packaging/player` builds it | reading and changing the sound |
+| libass and libplacebo, beside that libmpv | ISC; LGPL-2.1-or-later | the packages | libmpv needs them |
+| Deno 2.7 | MIT | the packages | the script runtime yt-dlp needs |
 | mpv headers `client.h` and `render.h` 0.41.0 | ISC | `libs/mpv/include` | calling libmpv, the visualizer |
 | TagLib 2.3.2 | LGPL-2.1-only or MPL-1.1 | `libs/taglib`, built into the program | reading the names and covers in music files |
 | utfcpp 4.2.0, in TagLib | BSL-1.0 | `libs/taglib/3rdparty/utfcpp` | text in those files |
