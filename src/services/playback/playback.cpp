@@ -90,6 +90,7 @@ void Playback::remove(Queue::Part part, qsizetype index)
 void Playback::move(Queue::Part part, qsizetype from, qsizetype to)
 {
     m_queue.move(part, from, to);
+    m_inTheirOrder = m_inTheirOrder || part == Queue::Part::Picked;
     refresh();
 }
 
@@ -228,8 +229,21 @@ void Playback::pickAnew()
         }
         return;
     }
+    m_inTheirOrder = false;
     m_queue.setPicked({});
     m_queue.addPicked(picks(m_found));
+    refresh();
+}
+
+void Playback::leaveOutNotForMe()
+{
+    if (!m_inTheirOrder || !m_taste.never) {
+        pickAnew();
+        return;
+    }
+    QList<Song> left = m_queue.part(Queue::Part::Picked);
+    left.removeIf(m_taste.never);
+    m_queue.setPicked(left);
     refresh();
 }
 
@@ -380,6 +394,7 @@ void Playback::findPicks()
             m_pickedFrom = chosen;
             m_more.clear();
             m_found.clear();
+            m_inTheirOrder = false;
             m_queue.setPicked({});
             ask(*m_queue.chosen());
         }

@@ -79,6 +79,8 @@ public:
 
     /// Picks again from the songs already found: the share or the taste has changed.
     void pickAnew();
+    /// Takes out what may not be picked any more. An order the listener gave the picks stays.
+    void leaveOutNotForMe();
     void setShare(core::Share share) { m_share = share; }
 
     /// Whether songs like it follow what the listener chose.
@@ -143,6 +145,8 @@ private:
     std::unique_ptr<SleepTimer> m_sleepTimer;
     core::Queue m_queue;
     Taste m_taste;
+    /// The listener moved the picks.
+    bool m_inTheirOrder = false;
     bool m_repeating = false;
     bool m_stopsAfterSong = false;
     bool m_goesOn = true;

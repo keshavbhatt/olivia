@@ -28,11 +28,14 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QEnterEvent>
+#include <QGraphicsOpacityEffect>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -177,6 +180,55 @@ private Q_SLOTS:
         point(false);
         QTest::qWait(1100);
         QVERIFY(!small()->isResting());
+    }
+
+    void itsControlsStayWhileTheMusicIsPaused()
+    {
+        play();
+        open();
+        point(false);
+        QTRY_VERIFY(small()->isResting());
+        QTest::keyClick(small(), Qt::Key_Space);
+        QTRY_VERIFY(!small()->isResting());
+        QTest::qWait(1100);
+        QVERIFY(!small()->isResting());
+        QTest::keyClick(small(), Qt::Key_Space);
+        QTRY_VERIFY(small()->isResting());
+    }
+
+    void withoutTheVisualizerItsControlsStay()
+    {
+        play();
+        open();
+        point(true);
+        const int height = small()->height();
+        QCOMPARE(small()->windowTitle(), m_window->windowTitle());
+        Settings::SmallPlayer off = m_settings->smallPlayer();
+        off.look = Settings::Visualizer::Off;
+        m_settings->setSmallPlayer(off);
+        QTRY_VERIFY(small()->height() < height);
+        point(false);
+        QTest::qWait(1100);
+        QVERIFY(!small()->isResting());
+        noFaults();
+    }
+
+    void theBarOfWhatFollowsShowsWhileItIsUsed()
+    {
+        play();
+        open();
+        point(true);
+        part<QToolButton>(u"smallUpNext"_s)->click();
+        QTRY_VERIFY(part<QWidget>(u"smallQueue"_s) != nullptr);
+        const auto areas = part<QWidget>(u"smallQueue"_s)->findChildren<QScrollArea*>();
+        QScrollBar* bar = areas.last()->verticalScrollBar();
+        const auto* shown = qobject_cast<QGraphicsOpacityEffect*>(bar->graphicsEffect());
+        QVERIFY(shown != nullptr);
+        QCOMPARE(shown->opacity(), 0.0);
+        bar->triggerAction(QAbstractSlider::SliderSingleStepAdd);
+        QTRY_COMPARE(shown->opacity(), 1.0);
+        QTRY_COMPARE(shown->opacity(), 0.0);
+        part<QToolButton>(u"smallUpNext"_s)->click();
     }
 
     void showsWhatFollowsAndWhatIsSung()

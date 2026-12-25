@@ -6,16 +6,19 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFuture>
 #include <QImageReader>
 #include <QNetworkDiskCache>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QPointer>
+#include <QPromise>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QThreadPool>
 
 #include <algorithm>
 #include <array>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 
@@ -49,12 +52,14 @@ QImage readFile(const QString& file, int side)
     return reader.read();
 }
 
-QImage read(QNetworkReply& reply)
+QByteArray bytesOf(QNetworkReply& reply)
 {
-    if (reply.error() != QNetworkReply::NoError || reply.bytesAvailable() > kMostBytes) {
-        return {};
-    }
-    QByteArray bytes = reply.readAll();
+    return reply.error() == QNetworkReply::NoError && reply.bytesAvailable() <= kMostBytes ? reply.readAll()
+                                                                                           : QByteArray();
+}
+
+QImage read(QByteArray bytes)
+{
     QBuffer buffer(&bytes);
     QImageReader reader(&buffer);
     const QSize size = reader.size();
@@ -126,11 +131,8 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
         return;
     }
     if (cover.isLocalFile()) {
-        const QImage image = readFile(cover.toLocalFile(), sideFor(side));
-        if (!image.isNull()) {
-            m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
-        }
-        then(image);
+        take(address, asker, then,
+             [file = cover.toLocalFile(), side = sideFor(side)] { return readFile(file, side); });
         return;
     }
     if (address.scheme() != u"https"_s && address.scheme() != u"http"_s) {
@@ -141,24 +143,41 @@ void Covers::ask(const QUrl& cover, int side, QObject* asker, const std::functio
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
                          m_offline ? QNetworkRequest::AlwaysCache : QNetworkRequest::PreferCache);
     QNetworkReply* reply = m_network.get(request);
-    ++m_fetching;
-    connect(reply, &QNetworkReply::finished, this,
-            [this, reply, address, cover, side, then, asker = QPointer(asker)] {
-                reply->deleteLater();
-                QImage image = read(*reply);
-                if (const QString kept = keptFile(cover); image.isNull() && QFile::exists(kept)) {
-                    image = readFile(kept, sideFor(side));
-                }
-                if (!image.isNull()) {
-                    m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
-                }
-                if (asker != nullptr) {
-                    then(image);
-                }
-                if (--m_fetching == 0) {
-                    Q_EMIT fetched();
-                }
+    ++m_fetching; // until its answer is read
+    connect(
+        reply, &QNetworkReply::finished, this,
+        [this, reply, address, kept = keptFile(cover), side = sideFor(side), then, asker = QPointer(asker)] {
+            reply->deleteLater();
+            take(address, asker, then, [bytes = bytesOf(*reply), kept, side] {
+                const QImage image = read(bytes);
+                return image.isNull() && QFile::exists(kept) ? readFile(kept, side) : image;
             });
+            --m_fetching;
+        });
+}
+
+void Covers::take(const QUrl& address, const QPointer<QObject>& asker,
+                  const std::function<void(const QImage&)>& then, const std::function<QImage()>& make)
+{
+    ++m_fetching;
+    // A page may ask for dozens at once: reading them here would hold up the window.
+    auto promise = std::make_shared<QPromise<QImage>>();
+    promise->start();
+    promise->future().then(this, [this, address, asker, then](const QImage& image) {
+        if (!image.isNull()) {
+            m_known.insert(address, new QImage(image), static_cast<int>(image.sizeInBytes() / 1024));
+        }
+        if (asker != nullptr) {
+            then(image);
+        }
+        if (--m_fetching == 0) {
+            Q_EMIT fetched();
+        }
+    });
+    QThreadPool::globalInstance()->start([promise, make] {
+        promise->addResult(make());
+        promise->finish();
+    });
 }
 
 } // namespace olivia::services

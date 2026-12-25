@@ -222,7 +222,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     connect(&music.settings, &core::Settings::picksChanged, this, followPicks);
     connect(&music.library, &services::Library::tasteChanged, this, followPicks);
     connect(&music.library, &services::Library::notForMeChanged, &music.playback,
-            &services::Playback::pickAnew);
+            &services::Playback::leaveOutNotForMe);
     followPicks();
     new FileDrop(music, this);
     tk::ui::keepToastsAbove(m_bar);
@@ -268,11 +268,11 @@ QWidget* MainWindow::makeLiked()
 void MainWindow::openPlace(int place)
 {
     setNowPlayingOpen(false);
-    if (place != m_pages->currentIndex()) {
-        fadeOver(m_pages, Pace::Quick);
-    }
     m_lastPlace = place;
-    m_pages->setCurrentIndex(place);
+    if (place != m_pages->currentIndex()) {
+        m_pages->setCurrentIndex(place);
+        fadeIn(m_pages, Pace::Quick);
+    }
     m_rail->setCurrent(place);
     for (QWidget* page : std::exchange(m_trail, {})) {
         m_pages->removeWidget(page);
@@ -401,10 +401,10 @@ void MainWindow::addVisit(QWidget* page)
         m_pages->removeWidget(oldest);
         oldest->deleteLater();
     }
-    fadeOver(m_pages, Pace::Quick);
     m_trail.append(page);
     m_pages->addWidget(page);
     m_pages->setCurrentWidget(page);
+    fadeIn(m_pages, Pace::Quick);
     m_rail->setCurrent(-1);
     page->setFocus();
 }
@@ -418,9 +418,9 @@ void MainWindow::goBack()
         openPlace(m_lastPlace);
         return;
     }
-    fadeOver(m_pages, Pace::Quick);
     QWidget* left = m_trail.takeLast();
     m_pages->setCurrentWidget(m_trail.last());
+    fadeIn(m_pages, Pace::Quick);
     m_pages->removeWidget(left);
     left->deleteLater();
 }
@@ -500,9 +500,10 @@ void MainWindow::setNowPlayingOpen(bool open)
     if (!open) {
         setFullScreen(false);
     }
-    fadeOver(this, Pace::Calm);
     m_shell->setVisible(!open);
     m_now->setVisible(open);
+    layout()->activate();
+    fadeIn(open ? m_now : m_shell, Pace::Calm);
     if (open) {
         m_now->setFocus();
     } else {

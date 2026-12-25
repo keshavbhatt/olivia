@@ -369,7 +369,7 @@ void Settings::setSameLoudness(bool same)
 
 bool Settings::fades() const
 {
-    return m_store.value(keys::kFades, false).toBool();
+    return m_store.value(keys::kFades, true).toBool();
 }
 
 void Settings::setFades(bool fades)

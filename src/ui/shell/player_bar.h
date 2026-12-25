@@ -55,11 +55,15 @@ Q_SIGNALS:
 protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    /// Where nothing else takes the press, it opens Now playing.
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     QWidget* makeWho();
     QWidget* makeMiddle();
     QWidget* makeEnd();
+    [[nodiscard]] bool isEmptyAt(QPoint at) const;
     void onState();
     void showLine();
     void fitWords();
@@ -88,6 +92,7 @@ private:
     QToolButton* m_small;
     QToolButton* m_now;
     bool m_nowOpen = false;
+    bool m_pressed = false;
     bool m_engineReady = true;
 };
 

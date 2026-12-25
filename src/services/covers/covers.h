@@ -4,6 +4,7 @@
 #include <QImage>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QPointer>
 #include <QUrl>
 
 #include <functional>
@@ -42,6 +43,9 @@ Q_SIGNALS:
 private:
     int m_fetching = 0;
     [[nodiscard]] QString keptFile(const QUrl& cover) const;
+    /// Has `make` read the picture beside the window's own work, and hands it on.
+    void take(const QUrl& address, const QPointer<QObject>& asker,
+              const std::function<void(const QImage&)>& then, const std::function<QImage()>& make);
 
     QString m_keptFolder;
     bool m_offline = false;

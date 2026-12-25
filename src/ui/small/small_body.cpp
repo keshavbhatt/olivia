@@ -238,7 +238,9 @@ void SmallBody::setEngineReady(bool ready)
 bool SmallBody::canRest() const
 {
     const Player& player = m_music.playback.player();
-    return !player.song().id.isEmpty() && player.state() != Player::State::Failed;
+    return !player.song().id.isEmpty() && player.state() != Player::State::Failed &&
+           player.state() != Player::State::Stopped && !player.wantsPause() &&
+           m_music.settings.smallPlayer().look != core::Settings::Visualizer::Off;
 }
 
 void SmallBody::toggleLike()
@@ -294,7 +296,9 @@ void SmallBody::refresh()
     m_controls->setSizePolicy(policy);
     m_empty->setFixedHeight(m_controls->sizeHint().height());
     m_empty->setVisible(!some);
-    m_view->setVisible(some && now.look != core::Settings::Visualizer::Off);
+    const bool draws = now.look != core::Settings::Visualizer::Off;
+    m_viewRoom->setVisible(draws);
+    m_view->setVisible(some && draws);
     m_wordsRoom->setVisible(some && now.lyrics);
     m_words->setVisible(some && now.lyrics && !core::isRadio(song.id));
     m_lyrics->setVisible(!core::isRadio(song.id));

@@ -275,10 +275,10 @@ private Q_SLOTS:
         QSize size;
         covers.ask(QUrl::fromLocalFile(path), 200, this,
                    [&size](const QImage& image) { size = image.size(); });
-        QCOMPARE(size, QSize(240, 240));
+        QTRY_COMPARE(size, QSize(240, 240));
         covers.ask(QUrl::fromLocalFile(path), 500, this,
                    [&size](const QImage& image) { size = image.size(); });
-        QCOMPARE(size, QSize(544, 544));
+        QTRY_COMPARE(size, QSize(544, 544));
     }
 
 private:

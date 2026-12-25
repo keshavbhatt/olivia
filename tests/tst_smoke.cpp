@@ -30,6 +30,7 @@
 #include <QDesktopServices>
 #include <QNetworkAccessManager>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -196,6 +197,27 @@ private Q_SLOTS:
         m_window->openPlace(ui::MainWindow::Home);
         QCOMPARE(passing(), 0);
         m_look->setRecord({});
+    }
+
+    void anotherPageNeverShowsThroughTheOneBefore()
+    {
+        m_window->openPlace(ui::MainWindow::Home);
+        tk::ui::setAnimationsOff(false);
+        m_window->openPlace(ui::MainWindow::Browse);
+        auto* pages = m_window->findChild<QStackedWidget*>();
+        const QImage first =
+            pages->window()->grab(QRect(pages->mapTo(m_window.get(), QPoint()), pages->size())).toImage();
+        QTRY_VERIFY(m_window->findChildren<QWidget*>(u"passing"_s).isEmpty());
+        tk::ui::setAnimationsOff(true);
+        // The first picture is the ground of the window alone: no words of either page.
+        const QRgb ground = first.pixel(1, 1);
+        int words = 0;
+        for (int y = 0; y < first.height(); y += 2) {
+            for (int x = 0; x < first.width(); x += 2) {
+                words += std::abs(qGray(first.pixel(x, y)) - qGray(ground)) > 60 ? 1 : 0;
+            }
+        }
+        QCOMPARE(words, 0);
     }
 
     void everyInfoSheetOpensAndCloses()

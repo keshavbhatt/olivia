@@ -29,9 +29,11 @@
 #include "ui/parts/play_button.h"
 #include "ui/parts/reach.h"
 #include "ui/parts/seek_line.h"
+#include "ui/parts/seek_row.h"
 #include "ui/parts/song_row.h"
 #include "ui/shell/backdrop.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/now_playing.h"
 #include "ui/shell/picks_menu.h"
 #include "ui/shell/player_bar.h"
 #include "ui/shell/queue_column.h"
@@ -401,6 +403,48 @@ private Q_SLOTS:
         QTest::mouseMove(list, QPoint(list->width() / 2, 4));
         QTest::mouseRelease(list, Qt::LeftButton, {}, QPoint(list->width() / 2, 4));
         QCOMPARE(queued(), u"dcb"_s);
+    }
+
+    void theRestOfAListIsMovedToo()
+    {
+        m_playback->play({song(u"a"_s, u"a"_s), song(u"b"_s, u"b"_s), song(u"c"_s, u"c"_s)}, 0,
+                         u"Evenings"_s);
+        m_playback->playLast(song(u"x"_s, u"x"_s));
+        const auto grips = [this] {
+            const QList<QWidget*> lists = queue()->findChildren<QWidget*>(u"listedSongs"_s);
+            return lists.isEmpty() ? QList<ui::Grip*>() : lists.last()->findChildren<ui::Grip*>();
+        };
+        QTRY_VERIFY(grips().size() == 2 && grips().first()->isVisible());
+        noFaults();
+        QTest::keyClick(grips().first(), Qt::Key_Down);
+        const auto list = m_playback->queue().part(core::Queue::Part::List);
+        QCOMPARE(list.first().id, u"c"_s);
+        QCOMPARE(list.last().id, u"b"_s);
+        QTRY_VERIFY(grips().size() == 2 && grips().last()->hasFocus());
+    }
+
+    void theEmptyPartsOfTheBarOpenNowPlaying()
+    {
+        auto* bar = m_window->findChild<ui::PlayerBar*>();
+        const auto isOpen = [this] { return m_window->findChild<ui::NowPlaying*>()->isVisible(); };
+        const QPoint empty(bar->width() / 4, bar->height() / 2);
+        QTest::mouseClick(bar, Qt::LeftButton, {}, empty);
+        QVERIFY(!isOpen()); // nothing plays
+        m_playback->play(song(u"a"_s, u"Lantern Season"_s));
+        QTRY_COMPARE(m_player->state(), services::Player::State::Playing);
+        QTest::mouseClick(bar, Qt::LeftButton, {}, empty);
+        QVERIFY(isOpen());
+        QTest::mouseClick(bar, Qt::LeftButton, {}, empty);
+        QVERIFY(!isOpen());
+        // Beside the line of the song, or on a button that is off, a press is a miss.
+        auto* row = bar->findChild<ui::SeekRow*>();
+        QTest::mouseClick(bar, Qt::LeftButton, {}, row->mapTo(bar, QPoint(2, row->height() / 2)));
+        QVERIFY(!isOpen());
+        auto* more = bar->findChild<QToolButton*>(u"moreForSong"_s);
+        more->setEnabled(false);
+        QTest::mouseClick(bar, Qt::LeftButton, {}, more->mapTo(bar, more->rect().center()));
+        QVERIFY(!isOpen());
+        more->setEnabled(true);
     }
 
     void backLeavesTheResults()

@@ -37,7 +37,8 @@ public:
     /// Without the controls, and with more of the visualizer. The size stays.
     void setResting(bool resting);
     [[nodiscard]] bool isResting() const { return m_resting; }
-    /// A song is there and nothing about it has to be told.
+    /// The music plays, nothing about it has to be told, and the visualizer takes the room of the
+    /// controls.
     [[nodiscard]] bool canRest() const;
     void toggleLike();
 

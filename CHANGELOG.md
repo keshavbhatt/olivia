@@ -23,9 +23,10 @@ Olivia, written anew for music.
   line to hear it from there. Lyrics stay on this computer once found, and you can search for others
   when they are wrong.
 - **The visualizer**: Mirror, Bars or Wave, drawn from the sound itself, also in full screen.
-- **No gap between songs**, or let them fade into each other.
+- **Songs fade into each other**, or follow without a gap.
 - **Your own music in the search**: liked songs, songs kept offline and files are suggested as you type.
-- **The queue in your order**: drag its songs, or move them with the keyboard. Liked songs sort by title or artist.
+- **What comes next in your order**: drag the songs you queued, the rest of a list and the songs Olivia
+  goes on with, or move them with the keyboard. Liked songs sort by title or artist.
 - **Songs that vanish online** say so in your lists, and Olivia finds another of the same song.
 - **Straight to the music**: talking and silence in music videos are skipped and marked on the line. You can turn it off.
 - **Live radio**: a short list of public stations in Browse, with the visualizer and the small player.

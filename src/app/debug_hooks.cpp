@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 
@@ -50,23 +51,36 @@ QWidget& shownWindow(ui::MainWindow& window)
     return small != nullptr && small->isVisible() ? static_cast<QWidget&>(*small) : window;
 }
 
-/// Pictures of the window while it takes the colours of another record, and how long that held it
-/// up.
+/// Pictures of the window while it takes the colours of another record, or while the place given in
+/// OLIVIA_DEBUG_FILM_PLACE opens, and how long that and each picture on the way held it up.
 void filmChange(ui::MainWindow& window, ui::Look& look, const QString& film)
 {
-    constexpr int kFrames = 8;
-    constexpr int kEvery = 60;
+    constexpr int kFrames = 12;
+    const bool opens = qEnvironmentVariableIsSet("OLIVIA_DEBUG_FILM_PLACE");
+    const int every = opens ? 20 : 60;
     constexpr int kOnceLoaded = 4000;
-    QTimer::singleShot(kOnceLoaded, &window, [&window, &look, film] {
+    QTimer::singleShot(kOnceLoaded, &window, [&window, &look, film, opens, every] {
         QElapsedTimer spent;
         spent.start();
-        look.setRecord(ui::Dyestuff{.hue = 20, .saturation = 70, .second = 330});
-        const qint64 colours = spent.restart();
+        if (opens) {
+            window.openPlace(qEnvironmentVariableIntValue("OLIVIA_DEBUG_FILM_PLACE"));
+        } else {
+            look.setRecord(ui::Dyestuff{.hue = 20, .saturation = 70, .second = 330});
+        }
+        const qint64 change = spent.restart();
         window.repaint();
-        qInfo("colours: %lld ms, painting: %lld ms", colours, spent.elapsed());
+        qInfo("change: %lld ms, painting: %lld ms", change, spent.elapsed());
+        // Saved at the end: writing a file would hold up what is filmed.
+        auto pictures = std::make_shared<QList<QPixmap>>();
+        spent.restart();
         for (int i = 0; i < kFrames; ++i) {
-            QTimer::singleShot(i * kEvery, &window, [&window, film, i] {
-                window.grab().save(film + QString::number(i) + u".png"_s);
+            QTimer::singleShot(i * every, &window, [&window, film, i, pictures, spent] {
+                const qint64 at = spent.elapsed();
+                pictures->append(window.grab());
+                qInfo("picture %d: at %lld ms, drawn in %lld ms", i, at, spent.elapsed() - at);
+                for (int one = 0; i == kFrames - 1 && one < kFrames; ++one) {
+                    pictures->at(one).save(film + QString::number(one) + u".png"_s);
+                }
             });
         }
     });

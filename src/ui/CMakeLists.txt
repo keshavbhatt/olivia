@@ -61,6 +61,8 @@ qt_add_library(olivia_ui STATIC
     parts/output_choice.h
     parts/picture_button.cpp
     parts/picture_button.h
+    parts/quiet_bar.cpp
+    parts/quiet_bar.h
     parts/places.h
     parts/playlist_cards.cpp
     parts/playlist_cards.h

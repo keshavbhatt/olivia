@@ -3,10 +3,14 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
 
+#include <QEasingCurve>
+#include <QElapsedTimer>
 #include <QPainter>
 #include <QPixmap>
-#include <QVariantAnimation>
+#include <QTimer>
 #include <QWidget>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -15,6 +19,8 @@ namespace olivia::ui {
 namespace {
 
 constexpr int kFlight = 420;
+constexpr int kTick = 8;
+constexpr double kLongestStep = 20;
 constexpr double kGrows = 2.4;
 constexpr double kStartsAt = 0.7;
 
@@ -24,41 +30,58 @@ class Passing : public QWidget
 public:
     Passing(QWidget* over, int ms, QEasingCurve::Type curve)
         : QWidget(over)
+        , m_time(ms)
+        , m_curve(curve)
     {
+        setObjectName(u"passing"_s);
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setProperty("floating", true);
-        m_run.setStartValue(0.0);
-        m_run.setEndValue(1.0);
-        m_run.setDuration(ms);
-        m_run.setEasingCurve(curve);
-        connect(&m_run, &QVariantAnimation::valueChanged, this, [this] {
-            // A page that came since may stand above it.
-            raise();
-            update();
-        });
-        connect(&m_run, &QVariantAnimation::finished, this, &QObject::deleteLater);
+        m_tick.setTimerType(Qt::PreciseTimer);
+        m_tick.setInterval(kTick);
+        connect(&m_tick, &QTimer::timeout, this, &Passing::step);
     }
 
     void run()
     {
         show();
         raise();
-        m_run.start();
+        m_since.start();
+        m_tick.start();
     }
 
 protected:
-    [[nodiscard]] double at() const { return m_run.currentValue().toDouble(); }
+    [[nodiscard]] double at() const { return m_curve.valueForProgress(std::min(1.0, m_gone / m_time)); }
 
 private:
-    QVariantAnimation m_run;
+    void step()
+    {
+        if (m_gone >= m_time) {
+            m_tick.stop();
+            hide();
+            deleteLater();
+            return;
+        }
+        // What holds up the window makes it wait, not jump.
+        m_gone += std::min(static_cast<double>(m_since.restart()), kLongestStep);
+        // A page that came since may stand above it.
+        raise();
+        update();
+    }
+
+    double m_time;
+    double m_gone = 0;
+    QEasingCurve m_curve;
+    QElapsedTimer m_since;
+    QTimer m_tick;
 };
 
-class OldPicture : public Passing
+/// A picture that lies over `area` and gives way to what is under it.
+class Picture : public Passing
 {
 public:
-    OldPicture(QWidget* area, int ms)
-        : Passing(area, ms, QEasingCurve::OutQuad)
-        , m_picture(area->grab())
+    Picture(QWidget* area, const QPixmap& picture, int ms, QEasingCurve::Type curve)
+        : Passing(area, ms, curve)
+        , m_picture(picture)
     {
         setGeometry(area->rect());
     }
@@ -107,13 +130,40 @@ protected:
     return widget->isVisible() && !widget->window()->isMinimized();
 }
 
+/// Where `area` is in its window.
+[[nodiscard]] QRect placeOf(const QWidget* area)
+{
+    return {area->mapTo(area->window(), QPoint()), area->size()};
+}
+
+/// The window without anything that stands on it.
+[[nodiscard]] QPixmap groundUnder(const QWidget* area)
+{
+    const QRect place = placeOf(area);
+    const double ratio = area->devicePixelRatioF();
+    QPixmap ground(place.size() * ratio);
+    ground.setDevicePixelRatio(ratio);
+    ground.fill(tk::ui::tokens().bg);
+    area->window()->render(&ground, QPoint(), place, QWidget::RenderFlags());
+    return ground;
+}
+
 } // namespace
 
 void fadeOver(QWidget* area, Pace pace)
 {
     const int ms = tk::ui::duration(pace);
     if (ms > 0 && isSeen(area)) {
-        (new OldPicture(area, ms))->run();
+        // With the ground under it: a see-through picture would leave the new one in sight at once.
+        (new Picture(area, area->window()->grab(placeOf(area)), ms, QEasingCurve::InOutQuad))->run();
+    }
+}
+
+void fadeIn(QWidget* area, Pace pace)
+{
+    const int ms = tk::ui::duration(pace);
+    if (ms > 0 && isSeen(area)) {
+        (new Picture(area, groundUnder(area), ms, QEasingCurve::OutQuad))->run();
     }
 }
 

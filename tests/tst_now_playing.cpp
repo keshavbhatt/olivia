@@ -280,8 +280,9 @@ private Q_SLOTS:
         menu->findChild<QPushButton*>(u"bandsToMiddle"_s)->click();
         QCOMPARE(equalizer.gain(0), 0.0);
         QVERIFY(m_settings->sameLoudness());
-        menu->findChild<tk::ui::Switch*>(u"fadeSongs"_s)->click();
         QVERIFY(m_settings->fades());
+        menu->findChild<tk::ui::Switch*>(u"fadeSongs"_s)->click();
+        QVERIFY(!m_settings->fades());
         QTest::keyClick(menu, Qt::Key_Escape);
         QTRY_VERIFY(!menu->isVisible());
         noFaults();

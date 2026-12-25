@@ -111,7 +111,7 @@ public:
     /// Whether every song is made as loud as the others; on by default.
     [[nodiscard]] bool sameLoudness() const;
     void setSameLoudness(bool same);
-    /// Whether songs fade into each other.
+    /// Whether songs fade into each other; on by default.
     [[nodiscard]] bool fades() const;
     void setFades(bool fades);
     /// Where the sound comes out; empty for what the desktop says.

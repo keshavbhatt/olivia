@@ -42,7 +42,7 @@ SmallPlayer::SmallPlayer(const Music& music, QWidget* parent)
     , m_veil(new Veil(this))
 {
     setObjectName(u"smallPlayer"_s);
-    setWindowTitle(tk::ui::titleWithApp(tr("Small player")));
+    setWindowTitle(QGuiApplication::applicationDisplayName());
     setAccessibleName(tr("Small player"));
     setAttribute(Qt::WA_TranslucentBackground);
     applyOnTop();
@@ -53,6 +53,8 @@ SmallPlayer::SmallPlayer(const Music& music, QWidget* parent)
     const auto look = [this] {
         if (m_body != nullptr && !m_body->canRest()) {
             wake();
+        } else if (!m_inside && !isResting() && !m_rest.isActive()) {
+            m_rest.start(kRestsAfter);
         }
         fit();
     };
@@ -112,7 +114,7 @@ void SmallPlayer::follow()
     fit();
     applyOnTop();
     showClear();
-    if (!m_music.settings.smallPlayer().rests) {
+    if (!m_music.settings.smallPlayer().rests || (m_body != nullptr && !m_body->canRest())) {
         wake();
     } else if (!m_inside) {
         m_rest.start(kRestsAfter);

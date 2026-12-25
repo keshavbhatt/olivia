@@ -286,6 +286,26 @@ private Q_SLOTS:
         QCOMPARE(ids(m_playback->queue().coming()), fresh);
     }
 
+    void picksMovedByTheListenerStayInTheirOrder()
+    {
+        QStringList never;
+        m_playback->setTaste({.never = [&never](const Song& one) { return never.contains(one.id); }});
+        m_playback->play(song(u"a"_s));
+        m_catalogue->answer(0, {.songs = {song(u"b"_s), song(u"c"_s), song(u"d"_s), song(u"e"_s)}});
+        QTRY_COMPARE(m_playback->queue().coming().size(), 4);
+        m_playback->move(olivia::core::Queue::Part::Picked, 3, 0);
+        const QStringList moved{u"e"_s, u"b"_s, u"c"_s, u"d"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), moved);
+        never = {u"c"_s};
+        m_playback->leaveOutNotForMe();
+        const QStringList left{u"e"_s, u"b"_s, u"d"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), left);
+        m_playback->pickAnew();
+        const QStringList anew{u"b"_s, u"d"_s, u"e"_s};
+        QCOMPARE(ids(m_playback->queue().coming()), anew);
+        m_playback->setTaste({});
+    }
+
     void likedSongsStandInWhenNoneAreFound()
     {
         m_playback->setTaste({.liked = [] { return QList<Song>{song(u"a"_s), song(u"b"_s), song(u"c"_s)}; }});

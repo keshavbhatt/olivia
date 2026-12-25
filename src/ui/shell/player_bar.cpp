@@ -18,6 +18,7 @@
 
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
 #include <QShortcut>
@@ -25,6 +26,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -331,6 +333,34 @@ void PlayerBar::showLine()
     m_line->setText(state.words);
     tk::ui::setTone(m_line, state.tone);
     fitWords();
+}
+
+bool PlayerBar::isEmptyAt(QPoint at) const
+{
+    // A button that is off lets the press through, and beside the line of the song one may miss it.
+    for (const QWidget* part = childAt(at); part != nullptr && part != this; part = part->parentWidget()) {
+        if (qobject_cast<const QAbstractButton*>(part) != nullptr ||
+            qobject_cast<const SeekRow*>(part) != nullptr) {
+            return false;
+        }
+    }
+    return rect().contains(at);
+}
+
+void PlayerBar::mousePressEvent(QMouseEvent* event)
+{
+    m_pressed = event->button() == Qt::LeftButton && isEmptyAt(event->position().toPoint());
+    if (!m_pressed) {
+        QWidget::mousePressEvent(event);
+    }
+}
+
+void PlayerBar::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && std::exchange(m_pressed, false) &&
+        isEmptyAt(event->position().toPoint())) {
+        Q_EMIT nowPlayingClicked();
+    }
 }
 
 void PlayerBar::paintEvent(QPaintEvent* /*event*/)

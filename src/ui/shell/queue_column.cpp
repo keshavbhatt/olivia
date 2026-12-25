@@ -15,6 +15,7 @@
 #include "ui/parts/grip.h"
 #include "ui/parts/places.h"
 #include "ui/parts/playlist_sheets.h"
+#include "ui/parts/quiet_bar.h"
 #include "ui/parts/row_mover.h"
 #include "ui/parts/song_actions.h"
 #include "ui/parts/song_row.h"
@@ -190,6 +191,9 @@ void QueueColumn::refresh()
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
     keepRightMargin(area, m_bodyColumn, [] { return gap::related(); });
+    if (m_place == Place::Small) {
+        quietBar(area);
+    }
     if (scrolled > 0) {
         QScrollBar* bar = area->verticalScrollBar();
         connect(
@@ -266,18 +270,20 @@ void QueueColumn::addSongs(Queue::Part part, qsizetype most)
     rows->setSpacing(gap::tight());
     m_bodyColumn->addWidget(list);
     const auto shown = static_cast<int>(qMin(most, songs.size()));
-    const bool moves = part == Queue::Part::Queued && shown > 1;
+    const QString name = part == Queue::Part::Queued ? u"queuedSongs"_s
+                         : part == Queue::Part::List ? u"listedSongs"_s
+                                                     : u"pickedSongs"_s;
+    list->setObjectName(name);
     RowMover* mover = nullptr;
-    if (moves) {
-        list->setObjectName(u"queuedSongs"_s);
+    if (shown > 1) {
         mover = new RowMover(list, {.count = [shown] { return shown; },
                                     .rect = [rows](int index) { return rows->itemAt(index)->geometry(); }});
         connect(mover, &RowMover::moved, this,
                 [this, part](int from, int to) { m_music.playback.move(part, from, to); });
-        connect(mover, &RowMover::stepped, this, [this, part](int from, int to) {
+        connect(mover, &RowMover::stepped, this, [this, part, name](int from, int to) {
             m_music.playback.move(part, from, to);
             // The keyboard stays on the song that moved.
-            const QList<Grip*> grips = m_body->findChildren<Grip*>();
+            const QList<Grip*> grips = m_body->findChild<QWidget*>(name)->findChildren<Grip*>();
             if (to < grips.size()) {
                 grips.at(to)->setFocus(Qt::OtherFocusReason);
             }
