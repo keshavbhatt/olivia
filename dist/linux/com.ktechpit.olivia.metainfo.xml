@@ -17,51 +17,63 @@
   </branding>
 
   <description>
-    <p>Olivia is a <em>music player</em> for the Linux desktop: <em>online music</em>, your own music files, lyrics and a visualizer in one beautiful window. Play one song and <em>music streaming</em> goes on with songs like it, in the colours of the album cover.</p>
-    <p>Play one song, and the music goes on</p>
+    <p>Olivia is a <em>music player</em> for the Linux desktop that brings <em>online music</em>, your own MP3 and FLAC files, <em>synced lyrics</em> and a <em>music visualizer</em> into one beautiful window. Play one song and the <em>music streaming</em> goes on by itself with songs like it, while the whole window takes the colours of the album cover. Every feature is free.</p>
+    <p>Music discovery: play one song and the music goes on</p>
     <ul>
-      <li><em>Songs like it follow</em> by themselves, and stand in the queue before they play: skip to one, take one out or ask for others</li>
+      <li><em>Songs like it follow</em> by themselves and stand in the queue before they play: skip to one, take one out or ask for others</li>
       <li><em>Music recommendations</em> your way: songs you know, songs that are new to you, or a mix of both</li>
       <li><em>Not for me</em>: a song or an artist you turn away is not picked again</li>
       <li><em>Home</em> grows with you: mixes made for you, new music and what you heard lately</li>
     </ul>
-    <p>Online music</p>
+    <p>Online music player</p>
     <ul>
-      <li><em>Search</em> for songs, albums, artists and playlists, with suggestions as you type</li>
+      <li><em>Search songs</em>, albums, artists and playlists, with suggestions as you type</li>
       <li><em>Music charts</em>: the top songs of 68 countries, new albums, moods and genres</li>
-      <li><em>Artist radio</em>, and pages for albums, artists and playlists</li>
-      <li><em>Offline music</em>: keep a song, an album, a playlist or all your liked songs on this computer and hear them in Olivia without the internet</li>
+      <li><em>Artist radio</em>: an endless mix from any artist or song</li>
+      <li><em>Internet radio</em>: a short list of live public stations for jazz, classical, pop and more</li>
       <li><em>Straight to the music</em>: talking and silence in music videos are skipped</li>
     </ul>
-    <p>An audio player for your own files</p>
+    <p>Offline music</p>
     <ul>
-      <li><em>MP3 player and FLAC player</em>, for Ogg, Opus, M4A and WAV files too, by song, album, artist or folder, with their covers</li>
-      <li><em>Your folders</em> are watched: new files are found by themselves</li>
-      <li><em>Gapless playback</em>, or songs that fade into each other</li>
+      <li><em>Offline songs</em>: keep a song, an album, a playlist or everything you liked, and hear it in Olivia without the internet</li>
+      <li><em>Offline mode</em>: when the connection is gone, Home, Search and the songs that follow turn to what is on this computer</li>
     </ul>
-    <p>Lyrics and music visualizer</p>
+    <p>Local music player and audio player for your own files</p>
     <ul>
-      <li><em>Lyrics</em> that follow the song line by line: click a line to hear it from there</li>
-      <li><em>Music visualizer</em> drawn from the sound itself, as mirror, bars or wave, also in <em>full screen</em></li>
-      <li><em>Colours from the album cover</em>: the whole window takes them, in dark, light and black</li>
+      <li><em>MP3 player and FLAC player</em>, for Ogg, Opus, M4A and WAV files too</li>
+      <li><em>Local music</em> by song, album, artist or folder, with the album covers</li>
+      <li><em>Watched folders</em>: new files are found by themselves, and files dropped on the window play at once</li>
+      <li><em>Gapless playback</em>, or a crossfade from one song into the next</li>
+    </ul>
+    <p>Synced lyrics and music visualizer</p>
+    <ul>
+      <li><em>Synced lyrics</em> that follow the song line by line, like karaoke lyrics to sing along to: click a line to hear it from there</li>
+      <li><em>Music visualizer</em> drawn from the sound itself, as mirror, bars or wave, also in full screen</li>
+      <li><em>Colours from the album cover</em> across the whole window, with a dark, a light and a black theme</li>
     </ul>
     <p>Mini player</p>
     <ul>
-      <li><em>Mini player</em> that stays over your other windows, with every control, the visualizer, the lyrics and what comes next</li>
+      <li><em>Mini player</em> that stays on top of your other windows, with every control, the visualizer, the lyrics and what comes next</li>
     </ul>
-    <p>Playlists and library</p>
+    <p>Playlists and music library</p>
     <ul>
-      <li><em>Playlists</em> in folders, with pictures of your own and songs you move by hand</li>
-      <li><em>Import playlists</em> from a link or a CSV file</li>
-      <li><em>Recap</em>: how long you listened in a month or a year, and your top songs and artists, counted on your computer only</li>
-      <li><em>Backup</em> of likes, playlists, history and settings in one file</li>
+      <li><em>Playlist maker</em>: playlists in folders, with pictures of your own and songs you move by hand</li>
+      <li><em>Playlist import</em> from a link or a CSV file, to bring the music you have elsewhere</li>
+      <li><em>Music stats</em>: a recap of the month or the year with your top songs and artists, counted on your computer only</li>
+      <li><em>Backup and restore</em> of likes, playlists, history and settings in one file</li>
     </ul>
     <p>Sound and desktop</p>
     <ul>
-      <li><em>Equalizer</em> with ten bands and ready-made sounds, and the same loudness for every song</li>
-      <li><em>Media keys</em>, the sound menu of the desktop, a tray icon and messages that say which song plays</li>
-      <li><em>Sleep timer</em> that goes quieter over the last minute</li>
-      <li><em>Command line</em>: play, pause, skip and open the small player from a terminal or a shortcut</li>
+      <li><em>Equalizer</em> with ten bands and ready-made sounds, and the same volume for every song</li>
+      <li><em>Sleep timer</em> that goes quieter over the last minute, or stops at the end of the song</li>
+      <li><em>Media keys</em> and the sound menu of your desktop (MPRIS), a tray icon and messages that say which song plays</li>
+      <li><em>Speakers or headphones</em>: choose where the music comes out</li>
+      <li><em>Command line</em>: play, pause, skip and open the mini player from a terminal or a keyboard shortcut</li>
+    </ul>
+    <p>Private and open source</p>
+    <ul>
+      <li><em>Yours alone</em>: your history, likes and recap are kept on your computer, and Olivia collects no statistics about you</li>
+      <li><em>Open source</em>, native and made for Linux, not a web page in a window</li>
     </ul>
   </description>
 

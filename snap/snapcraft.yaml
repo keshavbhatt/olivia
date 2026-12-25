@@ -1,53 +1,65 @@
 name: olivia
 title: "Olivia: Music Player"
-summary: Play one song, and music you like goes on by itself, with lyrics
+summary: "Online music player with lyrics: play one song and songs like it follow"
 description: |
-  Olivia is a **music player** for the Linux desktop: **online music**, your own music files, lyrics and a visualizer in one beautiful window. Play one song and **music streaming** goes on with songs like it, in the colours of the album cover.
+  Olivia is a **music player** for the Linux desktop that brings **online music**, your own MP3 and FLAC files, **synced lyrics** and a **music visualizer** into one beautiful window. Play one song and the **music streaming** goes on by itself with songs like it, while the whole window takes the colours of the album cover. Every feature is free.
 
-  **Play one song, and the music goes on**
+  **Music discovery: play one song and the music goes on**
 
-  * **Songs like it follow** by themselves, and stand in the queue before they play: skip to one, take one out or ask for others.
+  * **Songs like it follow** by themselves and stand in the queue before they play: skip to one, take one out or ask for others.
   * **Music recommendations** your way: songs you know, songs that are new to you, or a mix of both.
   * **Not for me**: a song or an artist you turn away is not picked again.
   * **Home** grows with you: mixes made for you, new music and what you heard lately.
 
-  **Online music**
+  **Online music player**
 
-  * **Search** for songs, albums, artists and playlists, with suggestions as you type.
+  * **Search songs**, albums, artists and playlists, with suggestions as you type.
   * **Music charts**: the top songs of 68 countries, new albums, moods and genres.
-  * **Artist radio**, and pages for albums, artists and playlists.
-  * **Offline music**: keep a song, an album, a playlist or all your liked songs on this computer and hear them in Olivia without the internet.
+  * **Artist radio**: an endless mix from any artist or song.
+  * **Internet radio**: a short list of live public stations for jazz, classical, pop and more.
   * **Straight to the music**: talking and silence in music videos are skipped.
 
-  **An audio player for your own files**
+  **Offline music**
 
-  * **MP3 player and FLAC player**, for Ogg, Opus, M4A and WAV files too, by song, album, artist or folder, with their covers.
-  * **Your folders** are watched: new files are found by themselves.
-  * **Gapless playback**, or songs that fade into each other.
+  * **Offline songs**: keep a song, an album, a playlist or everything you liked, and hear it in Olivia without the internet.
+  * **Offline mode**: when the connection is gone, Home, Search and the songs that follow turn to what is on this computer.
 
-  **Lyrics and music visualizer**
+  **Local music player and audio player for your own files**
 
-  * **Lyrics** that follow the song line by line: click a line to hear it from there.
-  * **Music visualizer** drawn from the sound itself, as mirror, bars or wave, also in **full screen**.
-  * **Colours from the album cover**: the whole window takes them, in dark, light and black.
+  * **MP3 player and FLAC player**, for Ogg, Opus, M4A and WAV files too.
+  * **Local music** by song, album, artist or folder, with the album covers.
+  * **Watched folders**: new files are found by themselves, and files dropped on the window play at once.
+  * **Gapless playback**, or a crossfade from one song into the next.
+
+  **Synced lyrics and music visualizer**
+
+  * **Synced lyrics** that follow the song line by line, like karaoke lyrics to sing along to: click a line to hear it from there.
+  * **Music visualizer** drawn from the sound itself, as mirror, bars or wave, also in full screen.
+  * **Colours from the album cover** across the whole window, with a dark, a light and a black theme.
 
   **Mini player**
 
-  * **Mini player** that stays over your other windows, with every control, the visualizer, the lyrics and what comes next.
+  * **Mini player** that stays on top of your other windows, with every control, the visualizer, the lyrics and what comes next.
 
-  **Playlists and library**
+  **Playlists and music library**
 
-  * **Playlists** in folders, with pictures of your own and songs you move by hand.
-  * **Import playlists** from a link or a CSV file.
-  * **Recap**: how long you listened in a month or a year, and your top songs and artists, counted on your computer only.
-  * **Backup** of likes, playlists, history and settings in one file.
+  * **Playlist maker**: playlists in folders, with pictures of your own and songs you move by hand.
+  * **Playlist import** from a link or a CSV file, to bring the music you have elsewhere.
+  * **Music stats**: a recap of the month or the year with your top songs and artists, counted on your computer only.
+  * **Backup and restore** of likes, playlists, history and settings in one file.
 
   **Sound and desktop**
 
-  * **Equalizer** with ten bands and ready-made sounds, and the same loudness for every song.
-  * **Media keys**, the sound menu of the desktop, a tray icon and messages that say which song plays.
-  * **Sleep timer** that goes quieter over the last minute.
-  * **Command line**: play, pause, skip and open the small player from a terminal or a shortcut.
+  * **Equalizer** with ten bands and ready-made sounds, and the same volume for every song.
+  * **Sleep timer** that goes quieter over the last minute, or stops at the end of the song.
+  * **Media keys** and the sound menu of your desktop (MPRIS), a tray icon and messages that say which song plays.
+  * **Speakers or headphones**: choose where the music comes out.
+  * **Command line**: play, pause, skip and open the mini player from a terminal or a keyboard shortcut.
+
+  **Private and open source**
+
+  * **Yours alone**: your history, likes and recap are kept on your computer, and Olivia collects no statistics about you.
+  * **Open source**, native and made for Linux, not a web page in a window.
 
 adopt-info: olivia
 grade: stable

@@ -11,3 +11,17 @@ offline music
 flac player
 mp3 player
 equalizer
+online music player
+music discovery
+music recommendations
+synced lyrics
+karaoke lyrics
+internet radio
+music library
+local music player
+playlist import
+gapless
+crossfade
+sleep timer
+music charts
+mpris
