@@ -54,6 +54,15 @@ add_subdirectory(libs/taglib)
 
 add_subdirectory(src)
 
+if(UNIX AND NOT APPLE)
+    install(FILES dist/linux/com.ktechpit.olivia.desktop
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES dist/linux/com.ktechpit.olivia.metainfo.xml
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
+    install(DIRECTORY dist/linux/icons/hicolor
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")
+endif()
+
 if(OLIVIA_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

@@ -1,0 +1,30 @@
+[Desktop Entry]
+Name=Olivia
+GenericName=Music Player
+Comment=Play music, online and your own
+Icon=com.ktechpit.olivia
+Exec=olivia %U
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+Keywords=Music;Player;Songs;Audio;Streaming;Lyrics;Visualizer;Playlist;Album;MP3;FLAC;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/mp4;audio/aac;audio/x-wav;audio/x-aiff;
+StartupWMClass=com.ktechpit.olivia
+StartupNotify=true
+Actions=PlayPause;Next;Previous;SmallPlayer;
+
+[Desktop Action PlayPause]
+Name=Play or pause
+Exec=olivia --play-pause
+
+[Desktop Action Next]
+Name=Next song
+Exec=olivia --next
+
+[Desktop Action Previous]
+Name=Previous song
+Exec=olivia --previous
+
+[Desktop Action SmallPlayer]
+Name=Small player
+Exec=olivia --small-player
