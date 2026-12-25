@@ -4,7 +4,7 @@ All notable changes to Olivia are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - unreleased
+## [2.0.0] - 2026-12-25
 
 Olivia, written anew for music.
 
