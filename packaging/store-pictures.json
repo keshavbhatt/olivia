@@ -1,0 +1,187 @@
+{
+  "grab": [
+    [
+      "{repo}/scripts/store/grabs.py"
+    ]
+  ],
+  "watch": [
+    "src",
+    "libs",
+    "scripts/store"
+  ],
+  "grabs": "dist/screenshots/store",
+  "colours": {
+    "stage": "#150a22",
+    "glow": "#7a3fd0",
+    "glow_alpha": 80,
+    "text": "#fbf6ff",
+    "accent": "#ffd44a"
+  },
+  "fonts": {
+    "bold": "Noto Sans:bold",
+    "regular": "Noto Sans"
+  },
+  "shots": [
+    {
+      "grab": "02-home",
+      "headline": "Play one song, Olivia goes on",
+      "line": "Mixes made for you, and more of what you play",
+      "caption": "Home: mixes made for you, songs that go with what you played and new albums, in the colours of the album cover."
+    },
+    {
+      "grab": "01-now-playing",
+      "headline": "Lyrics that follow the song",
+      "line": "Line by line, beside the cover, with a visualizer",
+      "caption": "Now playing: the album cover, synced lyrics that follow the song line by line, and the Mirror music visualizer."
+    },
+    {
+      "grab": "04-small-player",
+      "headline": "A small player that does it all",
+      "line": "Visualizer, lyrics and what comes next, always on top",
+      "caption": "The small player with a visualizer, the line being sung, or the songs that come next; it can stay on top of other windows."
+    },
+    {
+      "grab": "03-search",
+      "headline": "Find any song, artist or album",
+      "line": "One search for songs, albums, artists, playlists and your own files",
+      "caption": "Search for songs, albums, artists and playlists online, and in the music files on your computer."
+    },
+    {
+      "grab": "08-moods",
+      "headline": "Music for every mood",
+      "line": "Moods, genres, top songs by country, new albums and live radio",
+      "caption": "Browse music by mood and genre, the top songs of a country, new albums and live radio."
+    },
+    {
+      "grab": "05-album",
+      "headline": "Whole albums, online or kept offline",
+      "line": "Press Keep offline and the songs play without the internet",
+      "caption": "An album with its songs: play it, shuffle it, like it, or keep it offline to listen without the internet."
+    },
+    {
+      "grab": "06-playlists",
+      "headline": "Playlists your way",
+      "line": "Make your own, pin them, put them in folders or import them",
+      "caption": "Your playlists with covers made from their songs: pin them, sort them into folders, or import playlists."
+    },
+    {
+      "grab": "07-full-screen",
+      "headline": "A visualizer for the whole screen",
+      "line": "Mirror, Bars or Wave, moving with the music",
+      "caption": "The music visualizer full screen, here the Mirror look: Mirror, Bars and Wave move with the music."
+    },
+    {
+      "grab": "09-recap",
+      "headline": "Your month in music",
+      "line": "Hours, favourite songs and artists, counted on your computer only",
+      "caption": "Recap: how long you listened, on which days, and your top songs of the month or the year."
+    },
+    {
+      "grab": "10-light",
+      "headline": "Light, dark or black",
+      "line": "Every look takes its colours from the cover",
+      "caption": "Liked songs in the light theme; light, dark and black all take their colours from the album cover."
+    }
+  ],
+  "banner": {
+    "pictures": [
+      {
+        "path": "dist/screenshots/store/01-now-playing.png"
+      },
+      {
+        "path": "dist/screenshots/store/02-home.png"
+      }
+    ],
+    "icon": "dist/linux/icons/hicolor/scalable/apps/com.ktechpit.olivia.svg",
+    "title": "Olivia",
+    "line": "Play one song, it goes on",
+    "tags": "Lyrics  ·  Visualizer  ·  Offline",
+    "fonts": {
+      "title": "Noto Sans:bold",
+      "line": "Noto Sans:medium",
+      "tags": "Noto Sans"
+    },
+    "colours": {
+      "stage": "#150a22",
+      "title": "#fbf6ff",
+      "line": "#fbf6ff",
+      "tags": "#ffd44a"
+    },
+    "banner": {
+      "icon": [
+        120,
+        196,
+        140
+      ],
+      "title": [
+        290,
+        196,
+        112
+      ],
+      "line": [
+        124,
+        372,
+        58
+      ],
+      "tags": [
+        124,
+        462,
+        42
+      ],
+      "pictures": {
+        "height": 560,
+        "at": [
+          1180,
+          70
+        ],
+        "step": [
+          200,
+          110
+        ],
+        "radius": 16,
+        "border": "#4a3563",
+        "shadow": true
+      }
+    },
+    "social": {
+      "icon": [
+        142,
+        56,
+        92
+      ],
+      "title": [
+        254,
+        56,
+        80
+      ],
+      "line": [
+        144,
+        168,
+        40
+      ],
+      "tags": [
+        144,
+        226,
+        30
+      ],
+      "pictures": {
+        "height": 520,
+        "at": [
+          "centre",
+          290
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "radius": 12,
+        "border": "#4a3563",
+        "shadow": true
+      }
+    }
+  },
+  "readme": {
+    "path": "README.md",
+    "images": "dist/screenshots/1920x1080"
+  }
+}

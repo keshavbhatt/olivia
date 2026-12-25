@@ -51,7 +51,8 @@ QLatin1StringView only(core::Kind kind)
 
 QUrl serviceAddress()
 {
-    return QUrl(u"https://music.youtube.com/youtubei/v1/"_s);
+    static const QString kInstead = qEnvironmentVariable("OLIVIA_DEBUG_CATALOGUE");
+    return QUrl(kInstead.isEmpty() ? u"https://music.youtube.com/youtubei/v1/"_s : kInstead);
 }
 
 CatalogueError errorOf(const QNetworkReply& reply)

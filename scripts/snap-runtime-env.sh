@@ -27,7 +27,8 @@ olivia_prepare_core24_farm() {
             libresolv.so*|libnsl.so*|libnss_*|libanl.so*|libutil.so*|libBrokenLocale.so*|\
             libthread_db.so*|libstdc++.so*|libgcc_s.so*) continue ;;
         esac
-        ln -sf "$f" "$farm/$b"
+        # Another run may be reading a link that is there.
+        [ "$farm/$b" -ef "$f" ] || ln -sf "$f" "$farm/$b"
     done
 }
 
@@ -45,8 +46,8 @@ olivia_runtime_lib_path() {
 # OLIVIA_LIBMPV set by the caller wins.
 olivia_find_host_player() {
     local farm="$1/player-libs" player dir lib
-    rm -rf "$farm"
     if [ -n "${OLIVIA_LIBMPV:-}" ]; then
+        rm -rf "$farm"
         OLIVIA_HOST_LIBMPV="$OLIVIA_LIBMPV"
         return 0
     fi
@@ -54,13 +55,14 @@ olivia_find_host_player() {
         | awk '/libmpv\.so\.2 .*x86-64/ && !path { path = $NF } END { print path }')"
     OLIVIA_HOST_LIBMPV="$player"
     if [ -z "$player" ]; then
+        rm -rf "$farm"
         echo "libmpv is not installed on this computer: playing and its test are skipped" >&2
         return 0
     fi
     dir="$(dirname "$player")"
     mkdir -p "$farm"
     for lib in $OLIVIA_PLAYER_HOST_LIBS; do
-        [ -e "$dir/$lib" ] && ln -sf "$dir/$lib" "$farm/$lib"
+        [ ! -e "$dir/$lib" ] || [ "$farm/$lib" -ef "$dir/$lib" ] || ln -sf "$dir/$lib" "$farm/$lib"
     done
 }
 

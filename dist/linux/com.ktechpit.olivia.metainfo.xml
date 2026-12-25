@@ -94,6 +94,49 @@
 
   <content_rating type="oars-1.1"/>
 
+  <screenshots>
+    <screenshot type="default">
+      <caption>Play one song, Olivia goes on</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/02-home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Lyrics that follow the song</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/01-now-playing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A small player that does it all</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/04-small-player.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Find any song, artist or album</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/03-search.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Music for every mood</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/08-moods.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Whole albums, online or kept offline</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/05-album.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Playlists your way</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/06-playlists.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A visualizer for the whole screen</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/07-full-screen.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your month in music</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/09-recap.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Light, dark or black</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/olivia/master/dist/screenshots/store/10-light.png</image>
+    </screenshot>
+  </screenshots>
+
   <releases>
     <release version="2.0.0" date="2026-12-25">
       <description>
