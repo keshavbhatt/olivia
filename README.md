@@ -11,7 +11,7 @@ songs like it follow.
 </p>
 
 <!-- screenshots:lead:begin -->
-![Play one song, Olivia goes on](dist/screenshots/1920x1080/02-home.png)
+![Play one song, Olivia goes on](dist/screenshots/store/02-home.png)
 
 <p align="center">Home: mixes made for you, songs that go with what you played and new albums, in the colours of the album cover.</p>
 <!-- screenshots:lead:end -->
@@ -58,11 +58,11 @@ Start it from the applications menu, or run `olivia`. Updates arrive by themselv
 <!-- screenshots:begin -->
 | | |
 |---|---|
-| ![Lyrics that follow the song](dist/screenshots/1920x1080/01-now-playing.png)<br>Now playing: the album cover, synced lyrics that follow the song line by line, and the Mirror music visualizer. | ![A small player that does it all](dist/screenshots/1920x1080/04-small-player.png)<br>The small player with a visualizer, the line being sung, or the songs that come next; it can stay on top of other windows. |
-| ![Find any song, artist or album](dist/screenshots/1920x1080/03-search.png)<br>Search for songs, albums, artists and playlists online, and in the music files on your computer. | ![Music for every mood](dist/screenshots/1920x1080/08-moods.png)<br>Browse music by mood and genre, the top songs of a country, new albums and live radio. |
-| ![Whole albums, online or kept offline](dist/screenshots/1920x1080/05-album.png)<br>An album with its songs: play it, shuffle it, like it, or keep it offline to listen without the internet. | ![Playlists your way](dist/screenshots/1920x1080/06-playlists.png)<br>Your playlists with covers made from their songs: pin them, sort them into folders, or import playlists. |
-| ![A visualizer for the whole screen](dist/screenshots/1920x1080/07-full-screen.png)<br>The music visualizer full screen, here the Mirror look: Mirror, Bars and Wave move with the music. | ![Your month in music](dist/screenshots/1920x1080/09-recap.png)<br>Recap: how long you listened, on which days, and your top songs of the month or the year. |
-| ![Light, dark or black](dist/screenshots/1920x1080/10-light.png)<br>Liked songs in the light theme; light, dark and black all take their colours from the album cover. | |
+| ![Lyrics that follow the song](dist/screenshots/store/01-now-playing.png)<br>Now playing: the album cover, synced lyrics that follow the song line by line, and the Mirror music visualizer. | ![A small player that does it all](dist/screenshots/store/04-small-player.png)<br>The small player with a visualizer, the line being sung, or the songs that come next; it can stay on top of other windows. |
+| ![Find any song, artist or album](dist/screenshots/store/03-search.png)<br>Search for songs, albums, artists and playlists online, and in the music files on your computer. | ![Music for every mood](dist/screenshots/store/08-moods.png)<br>Browse music by mood and genre, the top songs of a country, new albums and live radio. |
+| ![Whole albums, online or kept offline](dist/screenshots/store/05-album.png)<br>An album with its songs: play it, shuffle it, like it, or keep it offline to listen without the internet. | ![Playlists your way](dist/screenshots/store/06-playlists.png)<br>Your playlists with covers made from their songs: pin them, sort them into folders, or import playlists. |
+| ![A visualizer for the whole screen](dist/screenshots/store/07-full-screen.png)<br>The music visualizer full screen, here the Mirror look: Mirror, Bars and Wave move with the music. | ![Your month in music](dist/screenshots/store/09-recap.png)<br>Recap: how long you listened, on which days, and your top songs of the month or the year. |
+| ![Light, dark or black](dist/screenshots/store/10-light.png)<br>Liked songs in the light theme; light, dark and black all take their colours from the album cover. | |
 <!-- screenshots:end -->
 
 ## Help
