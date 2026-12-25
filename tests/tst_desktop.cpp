@@ -291,6 +291,20 @@ private Q_SLOTS:
         QFile entry(autostart::entryFile());
         QVERIFY(entry.open(QIODevice::ReadOnly));
         QVERIFY(entry.readAll().contains(" --hidden\n"));
+        entry.close();
+
+        qputenv("APPIMAGE", "/home/me/Olivia.AppImage");
+        qputenv("APPDIR", "/tmp/.mount_other");
+        autostart::set(true, this, [](bool) {});
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QVERIFY(!entry.readAll().contains("Olivia.AppImage"));
+        entry.close();
+        qputenv("APPDIR", QCoreApplication::applicationDirPath().toUtf8());
+        autostart::set(true, this, [](bool) {});
+        qunsetenv("APPIMAGE");
+        qunsetenv("APPDIR");
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QVERIFY(entry.readAll().contains("Exec=\"/home/me/Olivia.AppImage\" --hidden\n"));
         autostart::set(false, this, [&on](bool now) { on = now; });
         QVERIFY(!on && !autostart::isOn());
     }

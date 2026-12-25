@@ -1,0 +1,145 @@
+# Flatpak manifest, the base for the Flathub repository. The player library is built here for
+# sound only, with an FFmpeg of its own linked into it; packaging/player/check.py keeps the
+# sources and options equal to packaging/player/sources.tsv and build-libmpv.sh, which the snap
+# and the AppImage use.
+app-id: com.ktechpit.olivia
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: olivia
+finish-args:
+  # online music, covers and lyrics
+  - --share=network
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  # the sound, through PulseAudio or PipeWire's PulseAudio service
+  - --socket=pulseaudio
+  # the listener's own music files; other folders come through the portal
+  - --filesystem=xdg-music:ro
+  # the player in the tray, and the notice when a song changes
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/man
+  - /share/doc
+  - '*.la'
+  - '*.a'
+
+modules:
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
+      - -Dd3d11=disabled
+      - -Dglslang=disabled
+      - -Dshaderc=disabled
+      - -Dlcms=disabled
+      - -Ddovi=disabled
+      - -Dlibdovi=disabled
+      - -Dunwind=disabled
+      - -Dxxhash=disabled
+      - -Ddemos=false
+      - -Dtests=false
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: ffmpeg
+    cleanup:
+      - /share/ffmpeg
+    config-opts:
+      - --enable-static
+      - --disable-shared
+      - --enable-pic
+      - --disable-programs
+      - --disable-doc
+      - --disable-debug
+      - --disable-autodetect
+      - --disable-iconv
+      - --disable-avdevice
+      - --disable-everything
+      - --enable-gnutls
+      - --enable-zlib
+      - --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls,udp
+      - --enable-demuxer=aac,aiff,ape,asf,dsf,flac,iff,matroska,mov,mp3,mpc,mpc8,mpegts,ogg,tta,wav,w64,wv
+      - --enable-decoder=aac,aac_latm,alac,ape,flac,mp3,mp3float,mpc7,mpc8,opus,speex,tta,vorbis,wavpack
+      - --enable-decoder=wmalossless,wmapro,wmav1,wmav2
+      - --enable-decoder=dsd_lsbf,dsd_lsbf_planar,dsd_msbf,dsd_msbf_planar,dst
+      - --enable-decoder=adpcm_ima_wav,adpcm_ms,pcm_alaw,pcm_mulaw,pcm_u8,pcm_s8
+      - --enable-decoder=pcm_f32be,pcm_f32le,pcm_f64be,pcm_f64le,pcm_s16be,pcm_s16le,pcm_s24be,pcm_s24le,pcm_s32be,pcm_s32le
+      - --enable-parser=aac,aac_latm,flac,mpegaudio,opus,vorbis
+      - --enable-muxer=matroska,matroska_audio
+      - --enable-bsf=null
+      - --enable-filter=aformat,alimiter,anull,aresample,asplit,ebur128,equalizer,firequalizer,format,fps,null,overlay,pad,scale,setpts,showcqt,showwaves,volume
+    sources:
+      - type: archive
+        url: https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+        sha256: 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dgpl=false
+      - -Dtests=false
+      - -Dbuild-date=false
+      - -Dauto_features=disabled
+      - -Dlua=disabled
+      - -Dgl=disabled
+      - -Dpipewire=enabled
+      - -Dpulse=enabled
+      - -Dalsa=enabled
+      - -Diconv=enabled
+      - -Dzlib=enabled
+      - -Dc_link_args=-Wl,-Bsymbolic,--exclude-libs,ALL
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz
+        sha256: ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209
+
+  # The script runtime the playback engine needs.
+  - name: deno
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 deno /app/bin/deno
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/denoland/deno/releases/download/v2.7.7/deno-x86_64-unknown-linux-gnu.zip
+        sha256: 0cd918870657ccc3d96ac682290e894dda374e2a742424aae9118b258a6cf7a3
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/denoland/deno/releases/download/v2.7.7/deno-aarch64-unknown-linux-gnu.zip
+        sha256: e654ef4b41d8f1369dfe7d69374c8f226660153d077e0ac25353d454e03ef798
+
+  - name: olivia
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DOLIVIA_BUILD_TESTS=OFF
+    sources:
+      # The release tag. The Flathub repository also names its commit. A local test build of the
+      # working tree swaps it for `type: dir` with `path: ../..`.
+      - type: git
+        url: https://github.com/keshavbhatt/olivia.git
+        tag: v2.0.0
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$

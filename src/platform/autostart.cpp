@@ -54,18 +54,29 @@ bool write(const QString& path, const QString& text)
     return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) >= 0 && file.commit();
 }
 
+/// What starts Olivia again tomorrow. In a snap the program runs from a folder that changes with every
+/// update, in an AppImage from one that is gone when it quits.
+QString program()
+{
+    if (qEnvironmentVariableIsSet("SNAP")) {
+        return kProgram;
+    }
+    const QString own = QCoreApplication::applicationFilePath();
+    const QString image = qEnvironmentVariable("APPIMAGE");
+    // The variables are also there when another AppImage started Olivia.
+    const QString mounted = qEnvironmentVariable("APPDIR");
+    return !image.isEmpty() && !mounted.isEmpty() && own.startsWith(mounted + u'/') ? image : own;
+}
+
 QString entry()
 {
-    // In a snap the program runs from a folder that changes with every update.
-    const QString program =
-        qEnvironmentVariableIsSet("SNAP") ? kProgram : QCoreApplication::applicationFilePath();
     return u"[Desktop Entry]\n"
            "Type=Application\n"
            "Name=%1\n"
            "Icon=%2\n"
            "Exec=\"%3\" %4\n"
            "X-GNOME-Autostart-enabled=true\n"_s.arg(QGuiApplication::applicationDisplayName(),
-                                                    QGuiApplication::desktopFileName(), program,
+                                                    QGuiApplication::desktopFileName(), program(),
                                                     arguments().join(u' '));
 }
 

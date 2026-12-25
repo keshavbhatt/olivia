@@ -1,0 +1,255 @@
+# Builds a self-contained x86_64 AppImage that runs on any glibc distribution from 2022 on (built
+# on Ubuntu 22.04): the official Qt, OpenSSL, and the player library built for sound only from
+# the pins in packaging/player, as the snap and the Flatpak have it.
+#
+# A version tag attaches the AppImage and its .sha256 to that version's release, the one
+# release.yml makes from the same tag. Run by hand with a tag it builds that tag and attaches to
+# its release (to replace a released file); without one it builds this branch and keeps the
+# AppImage in the branch's CI draft release (packaging/ci-draft.sh).
+name: AppImage
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to build and attach to (e.g. v1.1.0); empty: this branch, kept as a CI draft'
+        required: false
+        default: ''
+
+permissions:
+  contents: write # the release's files, or the CI draft release
+
+env:
+  QT_VERSION: "6.11.2"
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04 # the oldest there is, for the widest glibc reach
+    timeout-minutes: 120
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1 # the runners have no FUSE
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      # A tag made before this workflow existed has an older player library script.
+      - name: Player library script of this run
+        if: inputs.tag != ''
+        run: git checkout "$GITHUB_SHA" -- packaging/player/build-libmpv.sh
+
+      - name: Version
+        id: ver
+        env:
+          TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name || '') }}
+        run: |
+          project=$(awk '/^project\(olivia/ {on = 1} on && $1 == "VERSION" {print $2; exit}' CMakeLists.txt)
+          test -n "$project" || { echo "::error::no project(VERSION) in CMakeLists.txt"; exit 1; }
+          if [ -n "$TAG" ] && [ "${TAG#v}" != "$project" ]; then
+            echo "::error::tag $TAG does not match project(VERSION) $project"
+            exit 1
+          fi
+          if [ -n "$TAG" ]; then name=$project; else name=$project-$(git rev-parse --short HEAD); fi
+          { echo "tag=$TAG"; echo "file=olivia-$name-x86_64.AppImage"; } >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Build tools and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-12 nasm pkg-config curl \
+            libfuse2 libssl3 libopengl0 libgl1-mesa-dev libdbus-1-dev libx11-dev libxcb1-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libasound2-dev libpulse-dev libgnutls28-dev zlib1g-dev \
+            libfontconfig-dev libfreetype-dev
+          # mpv needs a newer meson than Ubuntu 22.04 has.
+          python3 -m pip install --user 'meson>=1.3,<2'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Ubuntu 22.04's libplacebo is older than mpv needs, so linux-deps builds it, and libass
+      # with harfbuzz and fribidi inside, from the pins; its PipeWire is too old for mpv's
+      # PipeWire output, so the sound goes through PulseAudio's, which PipeWire also serves.
+      - name: The player library, for sound only, from the pins
+        env:
+          CC: gcc-12
+          CXX: g++-12
+          MPV_PIPEWIRE: disabled
+        run: |
+          # Qt's own libraries and pkg-config files stay out of this build.
+          export DESTDIR="$PWD/AppDir"
+          work="$RUNNER_TEMP/player"
+          env -u LD_LIBRARY_PATH -u PKG_CONFIG_PATH packaging/player/build-libmpv.sh linux-deps "$work" /usr
+          env -u LD_LIBRARY_PATH -u PKG_CONFIG_PATH packaging/player/build-libmpv.sh linux "$work" /usr lib
+          rm -rf AppDir/usr/include AppDir/usr/lib/pkgconfig AppDir/usr/lib/libmpv.so
+
+      - name: Build the app and install it into the AppDir
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DOLIVIA_BUILD_TESTS=OFF
+          cmake --build build --parallel
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: What the bundle tool does not see
+        run: |
+          # The app loads the player library while it runs, so nothing links it: it is named here.
+          mkdir -p AppDir/apprun-hooks
+          cat > AppDir/apprun-hooks/olivia-player.sh <<'HOOK'
+          export OLIVIA_LIBMPV="${OLIVIA_LIBMPV:-$APPDIR/usr/lib/libmpv.so.2}"
+          export PATH="$PATH:$APPDIR/usr/libexec/olivia"
+          HOOK
+          # linuxdeploy takes libOpenGL for a library every desktop has, but Ubuntu installs it
+          # only with the apps that ask for it, and the program links it. It is a thin front to
+          # the driver library that the desktop does have.
+          cp -vL /usr/lib/x86_64-linux-gnu/libOpenGL.so.0 AppDir/usr/lib/
+
+      # The script runtime the playback engine needs, as in the snap. It stands where linuxdeploy
+      # does not look: the file must stay as it was made.
+      - name: The script runtime
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/deno.zip" \
+            https://github.com/denoland/deno/releases/download/v2.7.7/deno-x86_64-unknown-linux-gnu.zip
+          echo "0cd918870657ccc3d96ac682290e894dda374e2a742424aae9118b258a6cf7a3  $RUNNER_TEMP/deno.zip" | sha256sum -c -
+          mkdir -p AppDir/usr/libexec/olivia
+          python3 -m zipfile -e "$RUNNER_TEMP/deno.zip" AppDir/usr/libexec/olivia
+          chmod 755 AppDir/usr/libexec/olivia/deno
+          AppDir/usr/libexec/olivia/deno --version
+
+      - name: Fetch linuxdeploy
+        run: |
+          base=https://github.com/linuxdeploy
+          wget -q --tries=5 --retry-connrefused \
+            "$base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" \
+            "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x linuxdeploy*.AppImage
+
+      - name: Build the AppImage
+        env:
+          OUTPUT: ${{ steps.ver.outputs.file }}
+        run: |
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          # xcb is deployed by default; the Wayland platform plugin only when asked.
+          export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so"
+          export EXTRA_QT_MODULES="svg;waylandclient"
+          export LD_LIBRARY_PATH="$PWD/AppDir/usr/lib:$QT_ROOT_DIR/lib"
+          # Drivers of databases the app does not use ask for libraries nobody has. They are moved
+          # aside only while the bundle is made: Qt's CMake files name them, and the cached Qt
+          # must stay whole for the next build.
+          drivers="$QT_ROOT_DIR/plugins/sqldrivers"
+          aside="$RUNNER_TEMP/sqldrivers-aside"
+          mkdir -p "$aside"
+          find "$drivers" -name '*.so' ! -name 'libqsqlite.so' -exec mv -t "$aside" {} +
+          trap 'mv "$aside"/*.so "$drivers"/ 2>/dev/null || true' EXIT
+          retry() {
+            for attempt in 1 2 3; do
+              "$@" && return
+              echo "linuxdeploy attempt $attempt failed; retrying in 15s"
+              sleep 15
+            done
+            echo "::error::linuxdeploy failed"
+            exit 1
+          }
+          # Qt loads OpenSSL while it runs, so nothing links it: without it there is no https, and
+          # no online music.
+          system=/usr/lib/x86_64-linux-gnu
+          retry ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/com.ktechpit.olivia.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/com.ktechpit.olivia.png \
+            --library "$system/libssl.so.3" --library "$system/libcrypto.so.3" --plugin qt
+          # The Qt plugin leaves out Wayland's graphics integration and window decorations.
+          more=()
+          for dir in wayland-graphics-integration-client wayland-decoration-client wayland-shell-integration; do
+            test -d "$QT_ROOT_DIR/plugins/$dir" || { echo "::error::Qt has no plugins/$dir"; exit 1; }
+            mkdir -p "AppDir/usr/plugins/$dir"
+            cp -v "$QT_ROOT_DIR/plugins/$dir"/*.so "AppDir/usr/plugins/$dir/"
+            more+=(--deploy-deps-only "AppDir/usr/plugins/$dir")
+          done
+          # linuxdeploy puts the SVG at the top; appimagetool makes the file managers' icon
+          # (.DirIcon) only from a PNG there.
+          cp AppDir/usr/share/icons/hicolor/256x256/apps/com.ktechpit.olivia.png AppDir/
+          cp AppDir/com.ktechpit.olivia.png AppDir/.DirIcon
+          retry ./linuxdeploy-x86_64.AppImage --appdir AppDir "${more[@]}" --output appimage
+
+      - name: Check it
+        env:
+          FILE: ${{ steps.ver.outputs.file }}
+        run: |
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH # only what is in the bundle counts
+          need() { [ -n "$(find AppDir -path "*/$1" -print -quit)" ] || { echo "::error::$1 is missing"; exit 1; }; }
+          for part in libqxcb.so libqwayland.so libxdg-shell.so libqsvg.so libqsqlite.so libqopensslbackend.so \
+            libssl.so.3 libcrypto.so.3 libOpenGL.so.0 libQt6DBus.so.6 libmpv.so.2 libplacebo.so.* libass.so.9 \
+            apprun-hooks/olivia-player.sh; do
+            need "$part"
+          done
+          [ -s AppDir/.DirIcon ] || { echo "::error::no .DirIcon: the AppImage would show no icon"; exit 1; }
+          need 'wayland-graphics-integration-client/*egl*.so'
+          for text in mpv/LICENSE.LGPL ffmpeg/COPYING.LGPLv2.1 libplacebo/LICENSE libass/COPYING harfbuzz/COPYING \
+            fribidi/COPYING; do
+            need "usr/share/licenses/$text"
+          done
+          find AppDir/usr/plugins AppDir/usr/lib AppDir/usr/bin -type f | while read -r file; do
+            if ldd "$file" 2>/dev/null | grep "not found"; then
+              echo "::error::$file does not find all its libraries"
+              exit 1
+            fi
+          done
+          # What it does not bring must be on every desktop; this machine has more than that.
+          # libcom_err, libgmp and libgpg-error are on the AppImage excludelist, so linuxdeploy
+          # leaves them out: every system has them.
+          everywhere='ld-linux-x86-64 libEGL libGL libGLdispatch libGLX libX11-xcb libX11 libasound libc libcom_err libdl libdrm
+            libexpat libfontconfig libfreetype libgbm libgcc_s libgmp libgpg-error libm libpthread libresolv librt
+            libstdc++ libwayland-client libwayland-cursor libwayland-egl libxcb-dri3 libxcb libz'
+          find AppDir/usr -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2>/dev/null |
+            sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u > needed.txt
+          missing=0
+          while read -r lib; do
+            [ -z "$(find AppDir/usr -name "$lib" -print -quit)" ] || continue
+            if ! grep -qwF -- "${lib%%.so*}" <<< "$everywhere"; then
+              echo "::error::$lib is neither in the bundle nor on every system"
+              missing=1
+            fi
+          done < needed.txt
+          [ "$missing" = 0 ] || exit 1
+          export QT_QPA_PLATFORM=offscreen
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/c" XDG_DATA_HOME="$RUNNER_TEMP/d" XDG_CACHE_HOME="$RUNNER_TEMP/k"
+          "./$FILE" --version
+          # The player library loads from the bundle, with the render API the visualizer draws from.
+          "./$FILE" --check-player
+          # The window comes up and can be looked at.
+          OLIVIA_DEBUG_GRAB="$PWD/window.png" timeout 90 "./$FILE" --profile check
+          test -s window.png
+          sha256sum "$FILE" | tee "$FILE.sha256"
+
+      - name: Attach it to the release
+        if: steps.ver.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          FILE: ${{ steps.ver.outputs.file }}
+        run: |
+          # release.yml makes the release with its notes, from the same tag; this build takes
+          # longer, but it waits for it rather than make it.
+          for _ in $(seq 30); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "$TAG" "$FILE" "$FILE.sha256" --clobber
+
+      # Seen only by people with write access. Allowed to fail: keeping a copy is not the build's job.
+      - name: Keep it in the CI draft release
+        if: ${{ !cancelled() && steps.ver.outputs.tag == '' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.ver.outputs.file }}
+        run: packaging/ci-draft.sh appimage "$FILE" "$FILE.sha256"

@@ -70,7 +70,9 @@ void Mpris::registerService()
         return;
     }
     // Another profile that runs has the plain name; the protocol has a form for a second one.
-    const QString plain = u"org.mpris.MediaPlayer2.olivia"_s;
+    // A flatpak may only have the name it is known by.
+    const QString flatpak = qEnvironmentVariable("FLATPAK_ID");
+    const QString plain = u"org.mpris.MediaPlayer2."_s + (flatpak.isEmpty() ? u"olivia"_s : flatpak);
     const QString own = plain + u".instance"_s + QString::number(QCoreApplication::applicationPid());
     for (const QString& name : {plain, own}) {
         if (m_bus.registerService(name)) {
