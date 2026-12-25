@@ -112,6 +112,7 @@ private Q_SLOTS:
 
     void init()
     {
+        cleanup(); // Qt leaves it out after a test that was skipped before it began
         m_dir = std::make_unique<QTemporaryDir>();
         m_server = std::make_unique<FakeServer>(FakeAnswer{.body = tone(30)});
         m_server->answer(u"/green"_s, {.body = picture(QColor(20, 160, 90))});
@@ -262,6 +263,9 @@ private Q_SLOTS:
 
     void theBarSaysWhatIsWrong()
     {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
         m_playback->setSecondsShown(3);
         m_sounds->failing = {u"a"_s};
         m_playback->play({song(u"a"_s, u"Lantern Season"_s), song(u"b"_s, u"Paper Lanterns"_s)}, 0);
@@ -430,6 +434,9 @@ private Q_SLOTS:
 
     void theEmptyPartsOfTheBarOpenNowPlaying()
     {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
         auto* bar = m_window->findChild<ui::PlayerBar*>();
         const auto isOpen = [this] { return m_window->findChild<ui::NowPlaying*>()->isVisible(); };
         const QPoint empty(bar->width() / 4, bar->height() / 2);
@@ -468,6 +475,9 @@ private Q_SLOTS:
 
     void likedSongsAreInTheirPlace()
     {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
         m_window->openPlace(ui::MainWindow::Liked);
         QTRY_VERIFY(button(u"Find something to like"_s) != nullptr);
         noFaults();
@@ -513,6 +523,9 @@ private Q_SLOTS:
 
     void anAlbumPlaysInTheQueuesPlaceAndGivesItBack()
     {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
         fillPages();
         m_playback->play(song(u"d"_s, u"Sugar Static"_s));
         m_playback->playLast(song(u"b"_s, u"Paper Lanterns"_s));
@@ -747,6 +760,9 @@ private Q_SLOTS:
 
     void aStationPlaysUntilSomethingElseIsChosen()
     {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
         const QString id = u"radio:fip"_s;
         m_sounds->sounds.insert(id, {.songId = id, .url = m_server->address(u"/station"_s)});
         fillBrowse();

@@ -5,6 +5,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 
+#include <QAbstractButton>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
@@ -15,6 +16,19 @@ namespace olivia::ui {
 namespace {
 
 constexpr int kWidth = 326;
+
+/// What the choice needs for its longest name to be read. Its segments share the row equally and
+/// say nothing of their own width, so its size hint is only what lies around them.
+int neededBy(const tk::ui::SegmentBox& choice)
+{
+    int widest = 0;
+    int count = 0;
+    while (const QAbstractButton* segment = choice.segment(count)) {
+        widest = qMax(widest, segment->sizeHint().width());
+        ++count;
+    }
+    return choice.sizeHint().width() + (widest * count);
+}
 
 } // namespace
 
@@ -94,7 +108,8 @@ void PicksMenu::fit()
 {
     // A menu does not ask how high its lines get when they wrap, and it keeps its size while the
     // choice changes: it is made for the longest words.
-    const int width = tk::ui::scaled(kWidth);
+    const QMargins edges = m_body->layout()->contentsMargins();
+    const int width = qMax(tk::ui::scaled(kWidth), neededBy(*m_share) + edges.left() + edges.right());
     int height = 0;
     for (const core::Share share : {core::Share::Familiar, core::Share::Mix, core::Share::New}) {
         m_words->setParagraph(wordsOf(share));

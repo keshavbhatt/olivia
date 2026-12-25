@@ -76,6 +76,7 @@ private Q_SLOTS:
 
     void init()
     {
+        cleanup(); // Qt leaves it out after a test that was skipped before it began
         m_dir = std::make_unique<QTemporaryDir>();
         m_server = std::make_unique<FakeServer>(FakeAnswer{.body = tone(30)});
         m_server->answer(u"/green"_s, {.body = picture(QColor(20, 160, 90))});

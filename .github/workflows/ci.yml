@@ -28,10 +28,23 @@ jobs:
         run: |
           sudo snap install kde-qt6-core24-sdk kf6-core24
           sudo snap install cmake --classic
-      - name: Build tools and the keyboard library Qt asks for
+      # The player tests run against the libmpv the packages ship, built from the pins: the
+      # distribution's (mpv 0.37) lacks options the player sets. Kept between runs until the
+      # pins or the script change.
+      - name: Build tools, the keyboard library Qt asks for, and what the player library needs
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends ninja-build libxkbcommon-dev curl meson nasm \
+            pkg-config python3 libasound2-dev libass-dev libgnutls28-dev libpipewire-0.3-dev \
+            libplacebo-dev libpulse-dev zlib1g-dev
+      - uses: actions/cache@v4
+        id: libmpv
+        with:
+          path: ~/libmpv-linux
+          key: libmpv-linux-${{ hashFiles('packaging/player/build-libmpv.sh', 'packaging/player/sources.tsv') }}
+      - name: The player library from the pins
+        if: steps.libmpv.outputs.cache-hit != 'true'
+        run: packaging/player/build-libmpv.sh linux "$RUNNER_TEMP/libmpv-work" "$HOME/libmpv-linux"
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ github.job }}
@@ -39,7 +52,7 @@ jobs:
       - name: Build and test
         env:
           OLIVIA_CMAKE_ARGS: -DOLIVIA_WERROR=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-        run: scripts/dev-build.sh --tests
+        run: OLIVIA_LIBMPV="$HOME/libmpv-linux/lib/libmpv.so.2" scripts/dev-build.sh --tests
 
   lint:
     name: Scripts and licences
@@ -48,5 +61,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Shell scripts
-        run: shellcheck -x scripts/*.sh
+        run: shellcheck -x scripts/*.sh packaging/*.sh packaging/player/*.sh
+      - name: The Flatpak builds the same player library as the snap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml
+          python3 packaging/player/check.py
       - uses: fsfe/reuse-action@v5
