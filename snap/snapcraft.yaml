@@ -162,6 +162,7 @@ parts:
     build-snaps:
       - cmake/latest/stable
     build-packages:
+      - g++
       - libxkbcommon-dev
     stage-packages:
       - libxcb-shape0 # Qt's X11 platform needs it
