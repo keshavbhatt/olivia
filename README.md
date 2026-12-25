@@ -22,17 +22,26 @@ songs like it follow.
 On any Linux distribution with [snap](https://snapcraft.io/docs/installing-snapd):
 
 ```sh
-sudo snap install olivia
+sudo snap install olivia      # install
+sudo snap refresh olivia      # update now (snaps also update by themselves)
 ```
 
-To try the newest build before it is released:
+Start it from the applications menu, or run `olivia`.
+
+To play music from a USB stick or another drive (under `/media`, `/run/media` or `/mnt`), allow it
+once:
 
 ```sh
-sudo snap install olivia --edge     # or, when already installed:
-sudo snap refresh olivia --edge
+sudo snap connect olivia:removable-media
 ```
 
-Start it from the applications menu, or run `olivia`. Updates arrive by themselves.
+To try the newest build before it is released, and to go back:
+
+```sh
+sudo snap install olivia --edge       # not installed yet
+sudo snap refresh olivia --edge       # already installed
+sudo snap refresh olivia --stable     # back to the released version
+```
 
 ### AppImage
 
