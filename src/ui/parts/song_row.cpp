@@ -93,7 +93,11 @@ SongRow::SongRow(services::Covers& covers, const core::Song& song, Look look, in
     }
 }
 
-SongRow::~SongRow() = default;
+SongRow::~SongRow()
+{
+    // A child that has the focus gives it up while it is deleted, when this is no row any more.
+    disconnect(qApp, nullptr, this, nullptr);
+}
 
 QSize SongRow::sizeHint() const
 {
