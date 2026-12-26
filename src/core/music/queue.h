@@ -38,6 +38,9 @@ public:
     /// A song of a list, which goes on with the songs after it. `name` is what the list is called.
     void play(const QList<Song>& list, qsizetype from, const QString& name = {});
 
+    /// More songs at the end of the list; mixed, they go anywhere after its next song.
+    void addToList(const QList<Song>& songs);
+
     void playNext(const Song& song) { m_queued.prepend(song); }
     void playLast(const Song& song) { m_queued.append(song); }
     void setPicked(const QList<Song>& songs) { m_picked = songs; }

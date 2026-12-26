@@ -551,6 +551,44 @@ private Q_SLOTS:
         noFaults();
     }
 
+    void aLongPlaylistPlaysToItsEndFromItsPageAndItsCard()
+    {
+        if (!m_player->isUsable()) {
+            QSKIP("libmpv is not on this computer");
+        }
+        fillBrowse();
+        const core::Card list{.kind = core::Kind::Playlist, .id = u"VLquiet"_s, .title = u"Still water"_s};
+        m_catalogue->pages[list.id] = {
+            .page = {.about = list, .shelves = {{.songs = m_catalogue->found.songs}}, .next = u"rest"_s}};
+        const services::PageAnswer rest{
+            .page = {.shelves = {{.songs = {song(u"x"_s, u"Slow Harbour"_s), song(u"y"_s, u"Kites"_s)}}}}};
+        const auto coming = [this] { return m_playback->queue().part(core::Queue::Part::List).size(); };
+
+        // Played while the page still reads, and left before it is done.
+        m_catalogue->holdsMore = true;
+        m_window->openPage(list);
+        QTRY_COMPARE(rows().size(), 3);
+        button(u"Play"_s)->click();
+        QCOMPARE(coming(), 2);
+        m_window->openPlace(ui::MainWindow::Liked);
+        m_catalogue->answerMore(rest);
+        QTRY_COMPARE(coming(), 4);
+
+        m_catalogue->holdsMore = false;
+        m_catalogue->pages[u"rest"_s] = rest;
+        m_window->openPage(list);
+        QTRY_COMPARE(rows().size(), 5);
+        QTest::mouseClick(rows().at(1), Qt::LeftButton);
+        QCOMPARE(coming(), 3);
+
+        m_playback->play(song(u"d"_s, u"Sugar Static"_s));
+        m_window->openPage({.kind = core::Kind::Mood, .id = u"FEmood calm"_s, .title = u"Calm"_s});
+        QTRY_COMPARE(tiles().size(), 1);
+        tiles().first()->findChild<QAbstractButton*>()->click();
+        QTRY_COMPARE(coming(), 4);
+        QCOMPARE(m_player->song().id, u"a"_s);
+    }
+
     void aPageThatDoesNotOpenSaysSoAndTriesAgain()
     {
         m_window->openPage(

@@ -44,7 +44,7 @@ namespace {
 constexpr int kCover = 196;
 constexpr int kPerson = 164;
 /// A playlist is read to its end, but not one without an end.
-constexpr qsizetype kMostSongs = 1000;
+constexpr qsizetype kMostSongs = services::Playback::kMostInList;
 
 QString namesOf(const QList<core::Credit>& artists)
 {
@@ -322,8 +322,10 @@ void CataloguePage::addSongs(QVBoxLayout* column)
     const Kind kind = m_page.about.kind;
     m_songs = new SongList(m_music, kind == Kind::Album ? SongList::Look::Numbers : SongList::Look::Covers);
     m_songs->setSongs(m_page.songs());
-    connect(m_songs, &SongList::songClicked, this,
-            [this](int index) { m_music.playback.play(m_songs->songs(), index, playlistOf(m_page).name); });
+    connect(m_songs, &SongList::songClicked, this, [this](int index) {
+        const Playlist list = playlistOf(m_page);
+        m_music.playback.play(m_songs->songs(), index, list.name, list.rest);
+    });
     column->addWidget(m_songs);
 }
 

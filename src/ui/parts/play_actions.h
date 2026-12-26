@@ -16,6 +16,8 @@ struct Playlist
     QString name{};
     /// "The album".
     QString subject{};
+    /// Where the songs after these are.
+    QString rest{};
 };
 
 /// Plays all of it in the queue's place, and offers the queue back when that held songs.

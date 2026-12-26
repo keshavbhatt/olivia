@@ -49,7 +49,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationVersion(u"2.0.0"_s);
+        QCoreApplication::setApplicationVersion(QStringLiteral(OLIVIA_VERSION));
         QGuiApplication::setApplicationDisplayName(u"Olivia"_s);
         m_settings = std::make_unique<core::Settings>(m_dir.filePath(u"olivia.conf"_s));
         m_look = std::make_unique<ui::Look>(*qApp, *m_settings);

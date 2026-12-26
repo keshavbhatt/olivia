@@ -46,7 +46,16 @@ public:
     {
         return QtFuture::makeReadyValueFuture(moodPage);
     }
-    QFuture<olivia::services::PageAnswer> morePage(const QString& next) override { return open(next); }
+    QFuture<olivia::services::PageAnswer> morePage(const QString& next) override
+    {
+        if (!holdsMore) {
+            return open(next);
+        }
+        opened.append(next);
+        held.push_back(std::make_unique<QPromise<olivia::services::PageAnswer>>());
+        held.back()->start();
+        return held.back()->future();
+    }
     QFuture<olivia::services::SongPage> radio(const QString& radio) override { return ask(radio); }
     QFuture<olivia::services::Suggestions> suggest(const QString& /*typed*/) override
     {
@@ -66,6 +75,16 @@ public:
         waiting.at(static_cast<size_t>(index))->finish();
     }
 
+    /// Answers the last morePage() that was held back.
+    void answerMore(const olivia::services::PageAnswer& page)
+    {
+        held.back()->addResult(page);
+        held.back()->finish();
+    }
+
+    /// morePage() waits for answerMore().
+    bool holdsMore = false;
+    std::vector<std::unique_ptr<QPromise<olivia::services::PageAnswer>>> held;
     olivia::services::SongPage found;
     olivia::services::PageAnswer mixed;
     QHash<olivia::core::Kind, olivia::services::PageAnswer> kinds;

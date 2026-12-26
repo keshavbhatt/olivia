@@ -130,6 +130,26 @@ private Q_SLOTS:
                 songKey(song(u"y"_s, artist, u"Suns"_s)));
     }
 
+    void songsAddedToAMixedListAreMixedToo()
+    {
+        QList<Song> songs;
+        for (int i = 0; i < 60; ++i) {
+            songs.append(song(QString::number(i)));
+        }
+        Queue queue;
+        queue.setShuffled(true);
+        queue.play(songs.first(20), 0);
+        const QString next = queue.part(Queue::Part::List).first().id;
+        queue.addToList(songs.sliced(20));
+        const QStringList mixed = ids(queue.part(Queue::Part::List));
+        QCOMPARE(mixed.size(), 59);
+        // The next one may be prepared already.
+        QCOMPARE(mixed.first(), next);
+        QVERIFY(mixed.sliced(19) != ids(songs.sliced(20)));
+        queue.setShuffled(false);
+        QCOMPARE(ids(queue.part(Queue::Part::List)), ids(songs.sliced(1)));
+    }
+
     void picksLeaveOutWhatWasHeard()
     {
         const QList<Song> heard{song(u"h1"_s, u"A"_s, u"One"_s)};

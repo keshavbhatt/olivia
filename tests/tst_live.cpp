@@ -3,6 +3,7 @@
 #include "services/engine/engine_release.h"
 #include "services/engine/sound_finder.h"
 #include "services/network/proxies.h"
+#include "services/playback/playback.h"
 #include "services/player/player.h"
 
 #include <QElapsedTimer>
@@ -23,6 +24,46 @@ class LiveTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void aLongPlaylistIsReadToItsEnd()
+    {
+        if (!qEnvironmentVariableIsSet("OLIVIA_LIVE")) {
+            QSKIP("set OLIVIA_LIVE=1 to ask the real services");
+        }
+        constexpr int kPatienceMs = 20000;
+        QNetworkAccessManager network;
+        YouTubeMusic music(network, u"IN"_s);
+        const auto wait = [](const auto& answer) {
+            return QTest::qWaitFor([&answer] { return answer.isFinished(); }, kPatienceMs);
+        };
+        for (const olivia::core::Kind kind : {olivia::core::Kind::Playlist, olivia::core::Kind::Album}) {
+            const bool album = kind == olivia::core::Kind::Album;
+            QFuture<PageAnswer> lists = music.search(
+                album ? u"100 masterpieces classical complete"_s : u"500 songs all time"_s, kind);
+            QVERIFY(wait(lists));
+            QVERIFY(!lists.result().page.shelves.isEmpty());
+            qsizetype longest = 0;
+            for (const olivia::core::Card& card : lists.result().page.shelves.first().cards.first(3)) {
+                QFuture<PageAnswer> page = music.open(card.id);
+                QVERIFY(wait(page));
+                const qsizetype first = page.result().page.songs().size();
+                qsizetype all = first;
+                QString next = page.result().page.next;
+                const bool goesOn = !next.isEmpty();
+                while (!next.isEmpty() && all < Playback::kMostInList) {
+                    QFuture<PageAnswer> more = music.morePage(next);
+                    QVERIFY(wait(more));
+                    const qsizetype added = more.result().page.songs().size();
+                    all += added;
+                    next = added == 0 ? QString() : more.result().page.next;
+                }
+                qInfo("%s: %lld songs at first, goes on: %d, %lld in all, kind %d", qPrintable(card.title),
+                      first, goesOn, all, int(page.result().page.about.kind));
+                longest = std::max(longest, all - first);
+            }
+            QVERIFY(album || longest > 0);
+        }
+    }
+
     void oneSongIsEnough()
     {
         if (!qEnvironmentVariableIsSet("OLIVIA_LIVE")) {

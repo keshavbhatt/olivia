@@ -33,6 +33,14 @@ QStringList ids(const QList<Song>& songs)
     return ids;
 }
 
+PageAnswer rest(const QList<Song>& songs, const QString& next = {})
+{
+    PageAnswer answer;
+    answer.page.shelves = {{.songs = songs}};
+    answer.page.next = next;
+    return answer;
+}
+
 } // namespace
 
 class PlaybackTest : public QObject
@@ -123,6 +131,67 @@ private Q_SLOTS:
         QVERIFY(m_catalogue->asked.isEmpty());
         m_playback->next();
         QCOMPARE(m_catalogue->asked, QStringList{u"c"_s});
+    }
+
+    void aLongListIsReadToItsEnd()
+    {
+        m_catalogue->pages[u"n1"_s] = rest({song(u"c"_s), song(u"d"_s)}, u"n2"_s);
+        m_catalogue->pages[u"n2"_s] = rest({song(u"e"_s), song(u"f"_s), song(u"g"_s), song(u"h"_s)});
+        m_playback->play({song(u"a"_s), song(u"b"_s)}, 0, u"Long"_s, u"n1"_s);
+        const QStringList all{u"b"_s, u"c"_s, u"d"_s, u"e"_s, u"f"_s, u"g"_s, u"h"_s};
+        QTRY_COMPARE(ids(m_playback->queue().part(Queue::Part::List)), all);
+        const QStringList read{u"n1"_s, u"n2"_s};
+        QCOMPARE(m_catalogue->opened, read);
+        // Nothing is picked while the list still has songs.
+        QVERIFY(m_catalogue->asked.isEmpty());
+    }
+
+    void aListWithoutAnEndIsReadOnlySoFar()
+    {
+        m_catalogue->pages[u"again"_s] = rest(QList<Song>(100, song(u"b"_s)), u"again"_s);
+        m_playback->play({song(u"a"_s)}, 0, {}, u"again"_s);
+        QTRY_VERIFY(m_playback->queue().coming().size() >= Playback::kMostInList);
+        QTest::qWait(50);
+        QCOMPARE(m_playback->queue().coming().size(), Playback::kMostInList);
+    }
+
+    void theRestOfAnOldListIsForgotten()
+    {
+        m_catalogue->holdsMore = true;
+        m_playback->play({song(u"a"_s), song(u"b"_s)}, 0, {}, u"n1"_s);
+        m_playback->play(song(u"d"_s));
+        m_catalogue->answerMore(rest({song(u"c"_s)}, u"n2"_s));
+        QTest::qWait(20);
+        QVERIFY(m_playback->queue().coming().isEmpty());
+        QCOMPARE(m_catalogue->opened, QStringList{u"n1"_s});
+
+        m_playback->play({song(u"a"_s), song(u"b"_s)}, 0, {}, u"n1"_s);
+        m_playback->clear(Queue::Part::List);
+        m_catalogue->answerMore(rest({song(u"c"_s)}));
+        QTest::qWait(20);
+        QVERIFY(m_playback->queue().part(Queue::Part::List).isEmpty());
+    }
+
+    void itWaitsForTheRestOfTheList()
+    {
+        m_catalogue->holdsMore = true;
+        m_playback->play({song(u"short"_s)}, 0, {}, u"n1"_s);
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_COMPARE(m_player->state(), Player::State::Stopped);
+        QVERIFY(m_catalogue->asked.isEmpty());
+        m_catalogue->answerMore(rest({song(u"b"_s)}));
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QCOMPARE(m_player->song().id, u"b"_s);
+    }
+
+    void withoutTheRestSongsLikeItFollow()
+    {
+        m_playback->play({song(u"short"_s)}, 0, {}, u"gone"_s);
+        QTRY_COMPARE(m_catalogue->asked, QStringList{u"short"_s});
+        QTRY_COMPARE(m_player->state(), Player::State::Playing);
+        QTRY_COMPARE(m_player->state(), Player::State::Stopped);
+        m_catalogue->answer(0, {.songs = {song(u"b"_s)}});
+        QTRY_COMPARE(m_player->song().id, u"b"_s);
     }
 
     void aSongThatIsGoneGivesWay()

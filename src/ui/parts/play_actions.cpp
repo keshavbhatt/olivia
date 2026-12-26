@@ -31,7 +31,7 @@ void replaceQueue(const Music& music, const Playlist& list, qsizetype from, QWid
     const auto position = playback.player().position();
     const bool went = playback.player().isGoing();
     playback.clear(Queue::Part::Queued);
-    playback.play(list.songs, from, list.name);
+    playback.play(list.songs, from, list.name, list.rest);
 
     const qsizetype lost = before.queued.size();
     if (lost == 0) {
@@ -79,7 +79,8 @@ Playlist playlistOf(const core::Page& page)
     case Kind::Folder:
         break;
     }
-    return {.songs = page.songs(), .name = page.about.title, .subject = words("The playlist")};
+    return {
+        .songs = page.songs(), .name = page.about.title, .subject = words("The playlist"), .rest = page.next};
 }
 
 void playCard(const Music& music, const core::Card& card, QWidget* part)

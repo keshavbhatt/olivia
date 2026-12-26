@@ -43,6 +43,19 @@ void Queue::play(const QList<Song>& list, qsizetype from, const QString& name)
     }
 }
 
+void Queue::addToList(const QList<Song>& songs)
+{
+    if (!m_shuffled) {
+        m_list.append(songs);
+        return;
+    }
+    m_ordered.append(songs);
+    for (const Song& song : songs) {
+        const qsizetype first = std::min<qsizetype>(1, m_list.size());
+        m_list.insert(QRandomGenerator::global()->bounded(first, m_list.size() + 1), song);
+    }
+}
+
 void Queue::setShuffled(bool shuffled)
 {
     if (shuffled == m_shuffled) {

@@ -30,7 +30,10 @@ public:
     ~Playback() override;
 
     void play(const core::Song& song);
-    void play(const QList<core::Song>& list, qsizetype from, const QString& name = {});
+    /// `rest` is for Catalogue::morePage() when the list goes on: its other songs follow as they
+    /// are read.
+    void play(const QList<core::Song>& list, qsizetype from, const QString& name = {},
+              const QString& rest = {});
     void playNext(const core::Song& song);
     void playLast(const core::Song& song);
     void remove(core::Queue::Part part, qsizetype index);
@@ -101,6 +104,8 @@ public:
     /// How many songs are found ahead, and how many of them are ready to be heard.
     static constexpr qsizetype kLeastAhead = 5;
     static constexpr qsizetype kPrepared = 2;
+    /// A list is read to its end, but not one without an end.
+    static constexpr qsizetype kMostInList = 1000;
     /// After this many songs in a row that cannot be heard it stops trying.
     static constexpr int kMostFailures = 3;
     /// How long a song that cannot be heard is shown before the next one.
@@ -132,6 +137,9 @@ private:
     void onSecond();
     void stopCounting();
     void refresh();
+    void readRest();
+    void onRest(const PageAnswer& answer);
+    void forgetRest();
     void findPicks();
     void ask(const core::Song& song);
     void fillIn();
@@ -151,12 +159,16 @@ private:
     bool m_stopsAfterSong = false;
     bool m_goesOn = true;
     bool m_picking = false;
-    /// The listener is waiting for the picks: nothing else is left to play.
+    /// The listener is waiting for the picks, or the rest of the list: nothing else is left to play.
     bool m_waiting = false;
     CatalogueError m_pickError = CatalogueError::None;
     bool m_fillingIn = false;
     bool m_withFiles = false;
     core::Share m_share = core::Share::Mix;
+    /// Where the list goes on; empty once all of it is here.
+    QString m_rest;
+    qsizetype m_inList = 0;
+    int m_lists = 0;
     /// Every song found for the one the listener chose.
     QList<core::Song> m_found;
     /// The song the picks go on from, and where more of them are.

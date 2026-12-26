@@ -39,6 +39,7 @@ Playback::~Playback() = default;
 
 void Playback::play(const Song& song)
 {
+    forgetRest();
     m_queue.play(song);
     if (core::isRadio(song.id)) {
         m_queue.setPicked({});
@@ -47,13 +48,50 @@ void Playback::play(const Song& song)
     start();
 }
 
-void Playback::play(const QList<Song>& list, qsizetype from, const QString& name)
+void Playback::play(const QList<Song>& list, qsizetype from, const QString& name, const QString& rest)
 {
     if (from >= 0 && from < list.size()) {
+        forgetRest();
+        m_rest = rest;
+        m_inList = list.size();
         m_queue.play(list, from, name);
         m_failures = 0;
         start();
+        readRest();
     }
+}
+
+void Playback::readRest()
+{
+    if (m_rest.isEmpty()) {
+        return;
+    }
+    m_catalogue.morePage(m_rest).then(this, [this, list = m_lists](const PageAnswer& answer) {
+        if (list == m_lists) {
+            onRest(answer);
+        }
+    });
+}
+
+void Playback::onRest(const PageAnswer& answer)
+{
+    const QList<Song> songs = answer.page.songs();
+    m_queue.addToList(songs);
+    m_inList += songs.size();
+    m_rest = songs.isEmpty() || m_inList >= kMostInList ? QString() : answer.page.next;
+    if (m_waiting && m_player.state() == Player::State::Stopped && m_queue.next()) {
+        start();
+    } else {
+        refresh();
+        m_waiting = m_waiting && (m_picking || !m_rest.isEmpty());
+    }
+    readRest();
+}
+
+void Playback::forgetRest()
+{
+    m_rest.clear();
+    ++m_lists;
 }
 
 void Playback::start()
@@ -96,6 +134,9 @@ void Playback::move(Queue::Part part, qsizetype from, qsizetype to)
 
 void Playback::clear(Queue::Part part)
 {
+    if (part == Queue::Part::List) {
+        forgetRest();
+    }
     m_queue.clear(part);
     refresh();
 }
@@ -187,6 +228,7 @@ void Playback::turnAway(const Song& song)
 void Playback::restore(const Queue::Songs& songs, std::chrono::milliseconds position)
 {
     if (songs.current) {
+        forgetRest();
         m_queue.restore(songs);
         m_pickedFrom = songs.picked.isEmpty() || !songs.chosen ? QString() : songs.chosen->id;
         m_player.await(*songs.current, position);
@@ -285,7 +327,7 @@ void Playback::onEnded()
     if (m_queue.next()) {
         start();
     } else {
-        m_waiting = m_picking;
+        m_waiting = m_picking || !m_rest.isEmpty();
         refresh();
     }
 }
@@ -384,7 +426,7 @@ QList<Song> Playback::heard() const
 
 void Playback::findPicks()
 {
-    if (!m_goesOn || !m_queue.chosen() || core::isRadio(m_queue.chosen()->id)) {
+    if (!m_goesOn || !m_rest.isEmpty() || !m_queue.chosen() || core::isRadio(m_queue.chosen()->id)) {
         return;
     }
     const QString chosen = m_queue.chosen()->id;
