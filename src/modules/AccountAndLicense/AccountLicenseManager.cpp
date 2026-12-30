@@ -5,21 +5,112 @@
 
 #include "AccountLicenseStore.h"
 
+#include <QCoreApplication>
 #include <QDataStream>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QUuid>
 
 // ── private helpers (no external deps) ───────────────────────────────────────
 namespace {
+
+/// The host's ID and VERSION_ID from os-release. Inside a Flatpak or a snap, /etc/os-release
+/// describes the runtime, so the host's own copy is read first where the sandbox exposes it.
+void al_readOs(QString* id, QString* version)
+{
+    *id = QSysInfo::productType();
+    *version = QSysInfo::productVersion();
+    if (*version == QLatin1String("unknown"))
+        version->clear();
+#if defined(Q_OS_LINUX)
+    const QStringList hostFiles = {
+        QStringLiteral("/run/host/os-release"),
+        QStringLiteral("/var/lib/snapd/hostfs/etc/os-release"),
+        QStringLiteral("/var/lib/snapd/hostfs/usr/lib/os-release"),
+    };
+    for (const QString& path : hostFiles) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+            continue;
+        QString hostId;
+        QString hostVersion;
+        while (!file.atEnd()) {
+            const QString line = QString::fromUtf8(file.readLine()).trimmed();
+            const auto eq = line.indexOf(QLatin1Char('='));
+            if (eq <= 0)
+                continue;
+            const QString key = line.left(eq);
+            QString value = line.mid(eq + 1);
+            if (value.size() >= 2 && (value.startsWith(QLatin1Char('"')) || value.startsWith(QLatin1Char('\''))))
+                value = value.mid(1, value.size() - 2);
+            if (key == QLatin1String("ID"))
+                hostId = value;
+            else if (key == QLatin1String("VERSION_ID"))
+                hostVersion = value;
+        }
+        if (!hostId.isEmpty()) {
+            *id = hostId;
+            *version = hostVersion;
+            return;
+        }
+    }
+#endif
+}
+
+/// How the app was installed: snap, flatpak, appimage or native on Linux, msstore or windows.
+QString al_packageFormat()
+{
+#if defined(Q_OS_WIN)
+    return QCoreApplication::applicationDirPath().contains(QStringLiteral("/WindowsApps/"), Qt::CaseInsensitive)
+        ? QStringLiteral("msstore")
+        : QStringLiteral("windows");
+#elif defined(Q_OS_MACOS)
+    return QStringLiteral("mac");
+#else
+    if (qEnvironmentVariableIsSet("SNAP"))
+        return QStringLiteral("snap");
+    if (qEnvironmentVariableIsSet("FLATPAK_ID") || QFile::exists(QStringLiteral("/.flatpak-info")))
+        return QStringLiteral("flatpak");
+    if (qEnvironmentVariableIsSet("APPIMAGE"))
+        return QStringLiteral("appimage");
+    return QStringLiteral("native");
+#endif
+}
+
+/// What the licence server counts about this installation besides its Account ID: the app's
+/// version, the system, how the app was installed, the language and desktop. Nothing that
+/// identifies the user.
+void al_addInstallFacts(QUrlQuery& query, bool evaluationActive)
+{
+    QString os;
+    QString osVersion;
+    al_readOs(&os, &osVersion);
+    const QString version = QCoreApplication::applicationVersion();
+    if (!version.isEmpty())
+        query.addQueryItem(QStringLiteral("v"), version);
+    query.addQueryItem(QStringLiteral("os"), os);
+    if (!osVersion.isEmpty())
+        query.addQueryItem(QStringLiteral("osv"), osVersion);
+    query.addQueryItem(QStringLiteral("arch"), QSysInfo::currentCpuArchitecture());
+    query.addQueryItem(QStringLiteral("pkg"), al_packageFormat());
+    query.addQueryItem(QStringLiteral("lang"), QLocale::system().name());
+#if defined(Q_OS_LINUX)
+    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+    if (!desktop.isEmpty())
+        query.addQueryItem(QStringLiteral("de"), desktop);
+#endif
+    query.addQueryItem(QStringLiteral("trial"), evaluationActive ? QStringLiteral("1") : QStringLiteral("0"));
+}
 
 /// Generates a random hex string of the requested length.
 /// Mirrors Utils::generateRandomId() so callers get the same format.
@@ -135,6 +226,7 @@ void AccountLicenseManager::checkPurchase(const QString& serial, bool force)
     query.addQueryItem(QStringLiteral("account_id"), accountId);
     query.addQueryItem(QStringLiteral("app_code"), m_config.appCode);
     query.addQueryItem(QStringLiteral("format"), QStringLiteral("json"));
+    al_addInstallFacts(query, cached.evaluationActive);
     url.setQuery(query);
 
     QNetworkRequest req(url);
