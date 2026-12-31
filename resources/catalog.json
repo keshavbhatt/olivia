@@ -1,6 +1,6 @@
 {
     "schema": 1,
-    "generated": "2026-11-04T09:42:01Z",
+    "generated": "2026-12-30T14:43:22Z",
     "apps": [
         {
             "id": "colorsmith",
@@ -9,7 +9,8 @@
             "summary": "Professional color picker, gradient maker, and palette manager",
             "type": "freeware",
             "platforms": [
-                "Linux"
+                "Linux",
+                "Windows"
             ],
             "trending": null,
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F01%2Ficon_ceVbiAf.png",
@@ -50,14 +51,14 @@
         {
             "id": "orion",
             "name": "Orion",
-            "title": "Orion - Torrent Client & Streamer",
-            "summary": "Complete torrent client and streamer for Linux Desktop",
+            "title": "Orion - Stream & Download Torrents",
+            "summary": "Watch torrents as they download, cast to TV",
             "type": "freemium",
             "platforms": [
                 "Linux"
             ],
             "trending": 2,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2020%2F06%2Ficon-256.png",
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon-256_06QX8tT.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=orion",
             "snap": "orion-desktop",
             "flatpak": "com.ktechpit.orion"
@@ -65,8 +66,8 @@
         {
             "id": "torrhunt",
             "name": "Torrhunt",
-            "title": "Torrhunt - Torrent Search Engine",
-            "summary": "Torrent Browser & Search Engine",
+            "title": "TorrHunt - Torrent Search Engine",
+            "summary": "Search many torrent sites at once and open results in your torrent client",
             "type": "freemium",
             "platforms": [
                 "Linux",
@@ -119,7 +120,7 @@
                 "Linux"
             ],
             "trending": null,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2020%2F03%2Ficon-256.png",
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F11%2Ficon-512_w4Ra3WJ.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=glate",
             "snap": "glate",
             "flatpak": "com.ktechpit.glate"
@@ -127,17 +128,18 @@
         {
             "id": "pixelfx",
             "name": "PixelFx",
-            "title": "PixelFx - Photo Editor (Beta)",
-            "summary": "Quick Image retouching application for Linux Desktop",
-            "type": "freeware",
+            "title": "PixelFx - Professional Photo Editor",
+            "summary": "Photo editor with filters, presets and batch editing",
+            "type": "freemium",
             "platforms": [
-                "Linux"
+                "Linux",
+                "Windows"
             ],
             "trending": null,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2021%2F03%2Ficon-256.png",
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F11%2Fcom.ktechpit.pixelfx.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=pixelfx",
             "snap": "pixelfx",
-            "flatpak": null
+            "flatpak": "com.ktechpit.pixelfx"
         },
         {
             "id": "plumber",
@@ -170,45 +172,16 @@
             "flatpak": null
         },
         {
-            "id": "utube",
-            "name": "Utube",
-            "title": "Utube - Secure Youtube App for Linux",
-            "summary": "Play/Save Media from Youtube securely",
-            "type": "freemium",
-            "platforms": [
-                "Linux"
-            ],
-            "trending": null,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2021%2F03%2Ficon-512-0.png",
-            "page": "https://ktechpit.com/USS/public/product.php?slug=utube",
-            "snap": "utube",
-            "flatpak": null
-        },
-        {
-            "id": "qtube-dl",
-            "name": "Qtube-Dl",
-            "title": "Qtube-Dl - Youtube player & downloader",
-            "summary": "GUI for Downloading and watching Youtube on Linux Desktop",
-            "type": "freemium",
-            "platforms": [
-                "Linux"
-            ],
-            "trending": null,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2020%2F09%2Ficon_XtK2HwG.png",
-            "page": "https://ktechpit.com/USS/public/product.php?slug=qtube-dl",
-            "snap": "qtubedl",
-            "flatpak": null
-        },
-        {
             "id": "wonderwall",
             "name": "WonderWall",
-            "title": "WonderWall - UHD Wallpapers Store",
-            "summary": "Powerful Desktop Wallpaper manager for Linux Desktop",
+            "title": "WonderWall - 4K & HD Wallpapers",
+            "summary": "Powerful Desktop Wallpaper manager for Linux & Windows",
             "type": "freemium",
             "platforms": [
-                "Linux"
+                "Linux",
+                "Windows"
             ],
-            "trending": null,
+            "trending": 5,
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2018%2F05%2Ficon_ocFwlch.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=wonderwall",
             "snap": "wonderwall",
@@ -239,7 +212,7 @@
                 "Linux"
             ],
             "trending": null,
-            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F06%2Ficon_Saln4Gk.png",
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.formatfactory.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=formatfactory",
             "snap": "formatfactory",
             "flatpak": "com.ktechpit.formatfactory"
@@ -283,7 +256,7 @@
             "platforms": [
                 "Linux"
             ],
-            "trending": 5,
+            "trending": null,
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F09%2Fred.svg.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=red",
             "snap": "red-app",
@@ -298,7 +271,7 @@
             "platforms": [
                 "Linux"
             ],
-            "trending": 4,
+            "trending": null,
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F09%2Fcom.ktechpit.typingtutor.svg.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=typingtutor",
             "snap": "typingtutor",
@@ -309,9 +282,10 @@
             "name": "OmniDict",
             "title": "OmniDict - offline dictionary for the Desktop",
             "summary": "Offline dictionary for any language, with 600+ free dictionaries",
-            "type": "freeware",
+            "type": "freemium",
             "platforms": [
-                "Linux"
+                "Linux",
+                "Windows"
             ],
             "trending": null,
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F09%2Fcom.ktechpit.omnidict.svg.png",
@@ -332,6 +306,129 @@
             "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F10%2Ficon.svg_2Zrs5AT.png",
             "page": "https://ktechpit.com/USS/public/product.php?slug=paraphrase",
             "snap": "paraphrase",
+            "flatpak": null
+        },
+        {
+            "id": "nightflap",
+            "name": "Nightflap",
+            "title": "Nightflap - Flip Clock & Screensaver",
+            "summary": "Flip clock for your desk with a screensaver mode, countdown and focus timer",
+            "type": "freemium",
+            "platforms": [
+                "Linux",
+                "Windows"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon.svg_bxH90wY.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=nightflap",
+            "snap": "nightflap",
+            "flatpak": null
+        },
+        {
+            "id": "resumedesk",
+            "name": "Resume Desk",
+            "title": "Resume Desk - Offline Resume & CV Builder",
+            "summary": "Resume and cover letter builder with the finished page beside the form, twelve designs and checks before you send",
+            "type": "freemium",
+            "platforms": [
+                "Linux",
+                "Windows"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.resumedesk.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=resumedesk",
+            "snap": "resumedesk",
+            "flatpak": null
+        },
+        {
+            "id": "invoicedesk",
+            "name": "Invoice Desk",
+            "title": "Invoice Desk - Offline Invoicing & Billing",
+            "summary": "Invoices, quotations, receipts and customer statements on your desktop, with GST and VAT for your country, all offline.",
+            "type": "freemium",
+            "platforms": [
+                "Linux",
+                "Windows"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.invoicedesk.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=invoicedesk",
+            "snap": "invoicedesk",
+            "flatpak": null
+        },
+        {
+            "id": "pdfsumo",
+            "name": "PDFsumo",
+            "title": "PDFsumo - Offline PDF Tools",
+            "summary": "41 PDF tools that work offline: merge, split, compress, convert, OCR, edit and sign, with your files on your own computer",
+            "type": "freemium",
+            "platforms": [
+                "Linux"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.pdfsumo.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=pdfsumo",
+            "snap": "pdfsumo",
+            "flatpak": null
+        },
+        {
+            "id": "radiobox",
+            "name": "Radiobox",
+            "title": "Radiobox - Internet Radio Player",
+            "summary": "Live internet radio from every country: more than 66,000 stations, a song recorder, an alarm and visualizers",
+            "type": "freeware",
+            "platforms": [
+                "Linux"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon.svg_PUXntkI.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=radiobox",
+            "snap": "radiobox",
+            "flatpak": null
+        },
+        {
+            "id": "olivia",
+            "name": "Olivia",
+            "title": "Olivia - Music Player, Lyrics & Visualizer",
+            "summary": "Play one song and it goes on: online music and your own files, with lyrics, a visualizer and a small player",
+            "type": "freemium",
+            "platforms": [
+                "Linux"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.olivia.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=olivia",
+            "snap": "olivia",
+            "flatpak": null
+        },
+        {
+            "id": "almirah",
+            "name": "Almirah",
+            "title": "Almirah - File Locker & Password Vault",
+            "summary": "Lock away your private files, photos, notes and passwords behind one password",
+            "type": "freemium",
+            "platforms": [
+                "Linux"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Fcom.ktechpit.almirah.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=almirah",
+            "snap": "almirah",
+            "flatpak": null
+        },
+        {
+            "id": "scripwave",
+            "name": "Scripwave",
+            "title": "Scripwave - Offline Transcription & Subtitles",
+            "summary": "Turn audio and video into text and subtitles on your own computer, from files, your microphone or a meeting",
+            "type": "freemium",
+            "platforms": [
+                "Linux"
+            ],
+            "trending": null,
+            "icon": "https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_120/https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon.svg_MmKvZTe.png",
+            "page": "https://ktechpit.com/USS/public/product.php?slug=scripwave",
+            "snap": "scripwave",
             "flatpak": null
         }
     ]

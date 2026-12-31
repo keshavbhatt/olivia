@@ -3,7 +3,17 @@
 Versions follow [Semantic Versioning](https://semver.org/): a new catalog field or widget option
 is a minor version, a change that needs the host app to change its code is a major version.
 
-## [1.2.0] - Unreleased
+## [1.2.1] - 2026-12-30
+
+- Icons come with the list: when a catalog arrives, the module downloads the icon of every app
+  that has none yet, or whose icon changed on the store, so a new app shows its own icon instead
+  of a lettered tile, also in a host's own About sheet, which copies the icon when it opens. A
+  saved icon keeps the address it came from, so an app's new icon replaces the old one.
+- The bundled copy is the site's list of 2026-12-30: 28 apps, with Almirah, Invoice Desk,
+  Nightflap, Olivia, PDFsumo, Radiobox, Resume Desk and Scripwave, and without Utube and
+  qTube-dl, which the site no longer suggests.
+
+## [1.2.0] - 2026-12-11
 
 - `AppCatalog::randomApps(count)` takes turns: an app shown once waits until every other app
   has had its turn, so a strip never shows an app twice in a row and goes through every app,

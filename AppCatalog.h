@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QPixmap>
@@ -95,6 +96,7 @@ public:
     [[nodiscard]] const ShowAll& showAll() const { return m_showAll; }
 
     /// The app's icon at `size` px: bundled, cached or downloaded; a lettered tile meanwhile.
+    /// Icons are downloaded ahead, when a catalog comes in, so a card rarely waits for one.
     [[nodiscard]] QPixmap icon(const AppInfo& app, int size) const;
 
     /// Fetches the catalog now; refreshFinished() tells how it went.
@@ -114,6 +116,9 @@ public:
     [[nodiscard]] static int weight(const AppInfo& app);
     [[nodiscard]] static QString currentPlatform();
     [[nodiscard]] static QPixmap placeholderIcon(const QString& name, int size);
+    /// The apps whose icon is missing or came from another address than the catalog's now;
+    /// `onDisk` maps an app id to the address of the icon there is for it.
+    [[nodiscard]] static QList<AppInfo> iconsToFetch(const QList<AppInfo>& apps, const QHash<QString, QUrl>& onDisk);
 
 Q_SIGNALS:
     void changed();
@@ -127,6 +132,8 @@ private:
     void load();
     bool adopt(const QByteArray& json);
     void fetchIcon(const AppInfo& app) const;
+    void fetchIcons() const;
+    [[nodiscard]] QUrl iconOnDisk(const QString& id) const;
     [[nodiscard]] QString cacheDir() const;
 
     CatalogConfig m_config;
@@ -134,7 +141,10 @@ private:
     bool m_enabled = true;
     bool m_refreshing = false;
     QNetworkAccessManager* m_network = nullptr;
-    mutable QSet<QString> m_iconRequests;
+    mutable QSet<QUrl> m_iconRequests;
+    /// The bundled icons' addresses, by app id, read once from the bundled catalog.
+    mutable QHash<QString, QUrl> m_bundledIcons;
+    mutable bool m_bundledIconsLoaded = false;
     /// The apps that had their turn in this round (see takeTurns), read once from the cache.
     mutable QStringList m_shown;
     mutable bool m_shownLoaded = false;

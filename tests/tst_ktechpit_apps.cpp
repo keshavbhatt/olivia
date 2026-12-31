@@ -198,6 +198,32 @@ private Q_SLOTS:
         QVERIFY(AppCatalog::randomApps({}, 3, random).isEmpty());
     }
 
+    void iconsMissingOrMovedAreFetched()
+    {
+        const QUrl store(u"https://res.cloudinary.com/canonical/image/fetch/w_120/"
+                         u"https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon.png"_s);
+        QList<AppInfo> apps{app(u"kept"_s), app(u"new"_s), app(u"moved"_s), app(u"none"_s)};
+        apps[0].icon = store;
+        apps[1].icon = store;
+        apps[2].icon = QUrl(u"https://example.org/new-icon.png"_s);
+        // The address read back from the cache matches the catalog's, however it is encoded.
+        const QHash<QString, QUrl> onDisk{
+            {u"kept"_s, QUrl(store.toString(QUrl::FullyEncoded))},
+            {u"moved"_s, QUrl(u"https://example.org/old-icon.png"_s)},
+        };
+        QCOMPARE(ids(AppCatalog::iconsToFetch(apps, onDisk)), (QStringList{u"new"_s, u"moved"_s}));
+    }
+
+    void bundledAppsHaveTheirIcons()
+    {
+        QFile file(u":/ktechpit-apps/catalog.json"_s);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QList<AppInfo> apps = AppCatalog::parse(file.readAll());
+        for (const AppInfo& a : apps) {
+            QVERIFY2(QFile::exists(u":/ktechpit-apps/icons/"_s + a.id + u".png"_s), qPrintable(a.id));
+        }
+    }
+
     void getLinkFollowsThePackage()
     {
         AppInfo a = app(u"glate"_s);
