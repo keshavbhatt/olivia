@@ -72,7 +72,7 @@
     </ul>
     <p>Private and open source</p>
     <ul>
-      <li><em>Yours alone</em>: your history, likes and recap are kept on your computer, and Olivia collects no statistics about you</li>
+      <li><em>Yours alone</em>: your history, likes and recap are kept on your computer</li>
       <li><em>Open source</em>, native and made for Linux, not a web page in a window</li>
     </ul>
   </description>
@@ -156,6 +156,9 @@
         <ul>
           <li>Play, Shuffle and a click on a song go on with every song of a long playlist</li>
           <li>The taskbar and the window switcher show the song and its artist</li>
+          <li>Rest the pointer on Next or Previous to read which song it leads to</li>
+          <li>Hide the window from the tray icon or its menu</li>
+          <li>A softer shadow under the large cover, which stays in place while the window is resized</li>
         </ul>
       </description>
     </release>

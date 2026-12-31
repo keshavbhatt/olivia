@@ -6,12 +6,26 @@ All notable changes to Olivia are recorded here. The format follows
 
 ## [2.0.1] - 2026-12-31
 
+### Added
+
+- **The next song at a glance**: rest the pointer on Next or Previous to read which song it leads to.
+- **Hide the window** in the tray menu.
+
+### Changed
+
+- **The song in the taskbar**: the window and the small player are named after the song and its artist,
+  so the taskbar and the window switcher say what is on.
+- **Calmer lyrics**: Other lyrics shows when the pointer or the keyboard is there, and a song without
+  lyrics no longer says so.
+
 ### Fixed
 
 - **Long playlists play to their end**: Play, Shuffle and a click on a song now go on with every song of
   the playlist, not only the first ones (#116).
-- **The song in the taskbar**: the window and the small player are named after the song and its artist,
-  so the taskbar and the window switcher say what is on.
+- **A click on the tray icon hides the window** also where the panel takes the keyboard first.
+- **The shadow under the large cover** is wide and soft, and stays with the cover while the window is
+  resized.
+- **More apps from Ktechpit** show their own icons.
 
 ## [2.0.0] - 2026-12-25
 
