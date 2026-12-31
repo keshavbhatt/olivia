@@ -12,7 +12,7 @@ The catalog comes from `https://ktechpit.com/USS/public/api/apps.php` (the USSPu
 `api/apps.php`, built from `includes/products.php` and `includes/app_catalog.php`).
 A copy is bundled in the resources, so the cards work offline and on the first start. About 20
 seconds after start, and at most once every 7 days, the module downloads the current list and
-keeps it in `~/.cache/ktechpit-apps/`, with the icons. It sends nothing about the user: a GET
+keeps it in `~/.cache/ktechpit-apps/`, with the icons of the apps it adds or whose icon changed. It sends nothing about the user: a GET
 of the list and of the icons, with the user agent `KtechpitApps/1 (<host id>)`.
 
 Which apps:
