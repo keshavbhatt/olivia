@@ -170,7 +170,7 @@ def main():
         jobs = [pool.submit(one, base, address, name, SHOTS[name]) for name in wanted if SHOTS[name]]
         small = [WORK / f"small-{i}.png" for i in range(len(SMALL))]
         if "04-small-player" in wanted:
-            jobs += [pool.submit(one, base, address, f"small-{i}", (title, second, settings, {"PRESS": "smallPlayerButton"}), picture=small[i])
+            jobs += [pool.submit(one, base, address, f"small-{i}", (title, second, settings | {"small/rests": "false"}, {"PRESS": "smallPlayerButton"}), picture=small[i])
                      for i, (title, second, settings, _) in enumerate(SMALL)]
         for job in jobs:
             job.result()
