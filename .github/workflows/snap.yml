@@ -1,7 +1,7 @@
 # Builds the snap on GitHub's CI for amd64 (KDE publishes its Qt SDK snap for amd64 only) and
 # publishes it:
 #   CI passed on master  -> edge      (version 2.0.0+git<hash>), the commit CI tested
-#   version tag v2.0.0  -> stable    (version 2.0.0; the tag must match project(VERSION))
+#   version tag v2.0.0  -> stable and edge (version 2.0.0; the tag must match project(VERSION))
 # Edge is where a build is checked before it is tagged. A commit whose tests fail is never built
 # into a snap.
 #
@@ -97,4 +97,4 @@ jobs:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
           snap: ${{ steps.build.outputs.snap }}
-          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable' || 'edge' }}
+          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable,edge' || 'edge' }}
