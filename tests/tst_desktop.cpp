@@ -276,6 +276,30 @@ private Q_SLOTS:
         QVERIFY(m_window->isVisible());
     }
 
+    void aClickByTheClockHidesTheSmallPlayerToo()
+    {
+        play();
+        m_window->openSmallPlayer();
+        ui::SmallPlayer* small = m_window->smallPlayer();
+        QVERIFY(QTest::qWaitForWindowActive(small));
+        m_desktop->toggleWindow();
+        QVERIFY(!small->isVisible());
+        QVERIFY(!m_window->isVisible());
+        QCOMPARE(m_player->state(), Player::State::Playing);
+        m_desktop->toggleWindow();
+        QVERIFY(small->isVisible());
+        QVERIFY(!m_window->isVisible());
+
+        QVERIFY(QTest::qWaitForWindowActive(small));
+        m_desktop->toggleWindow();
+        m_window->bringForward();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_desktop->toggleWindow();
+        m_desktop->toggleWindow();
+        QVERIFY(m_window->isVisible());
+        QVERIFY(!small->isVisible());
+    }
+
     void theTrayMenuHidesTheWindow()
     {
         ui::Tray tray(*m_music);

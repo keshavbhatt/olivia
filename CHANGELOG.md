@@ -9,7 +9,7 @@ All notable changes to Olivia are recorded here. The format follows
 ### Added
 
 - **The next song at a glance**: rest the pointer on Next or Previous to read which song it leads to.
-- **Hide the window** in the tray menu.
+- **Hide the window** in the tray menu. It hides the small player too, as does a click on the tray icon.
 
 ### Changed
 

@@ -6,6 +6,7 @@
 #include "ui/music.h"
 
 #include <QElapsedTimer>
+#include <QEvent>
 #include <QObject>
 
 #include <memory>
@@ -55,7 +56,9 @@ private:
     /// Whether the window may go while Olivia stays.
     [[nodiscard]] bool staysWithout() const;
     void leaveWindow();
+    /// The small player, or the window when that is the one in sight.
     void hideWindow();
+    void followWindow(const QWidget& window, QEvent::Type event);
 
     ui::Music m_music;
     ui::MainWindow& m_window;
@@ -64,7 +67,9 @@ private:
     platform::Notifier m_notifier;
     std::unique_ptr<ui::Tray> m_tray;
     QTimer* m_telling;
-    /// Since the window was last in front.
+    /// The small player was hidden from the tray, and comes back from it.
+    bool m_hidSmall = false;
+    /// Since one of the two windows was last in front.
     QElapsedTimer m_left;
     int m_track = 0;
     QString m_song;

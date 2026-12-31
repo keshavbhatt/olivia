@@ -250,13 +250,22 @@ void Desktop::leaveWindow()
 
 void Desktop::toggleWindow()
 {
+    const auto inFront = [this](const QWidget& window) {
+        return !window.isMinimized() &&
+               (window.isActiveWindow() || (m_left.isValid() && m_left.durationElapsed() < kJustLeft));
+    };
     ui::SmallPlayer* small = m_window.smallPlayer();
     if (small != nullptr && small->isVisible()) {
-        small->raise();
-        small->activateWindow();
-    } else if (m_window.isVisible() && !m_window.isMinimized() &&
-               (m_window.isActiveWindow() || (m_left.isValid() && m_left.durationElapsed() < kJustLeft))) {
+        if (inFront(*small)) {
+            hideWindow();
+        } else {
+            small->raise();
+            small->activateWindow();
+        }
+    } else if (m_window.isVisible() && inFront(m_window)) {
         hideWindow();
+    } else if (m_hidSmall) {
+        m_window.openSmallPlayer();
     } else {
         m_window.bringForward();
     }
@@ -264,18 +273,37 @@ void Desktop::toggleWindow()
 
 void Desktop::hideWindow()
 {
+    ui::SmallPlayer* small = m_window.smallPlayer();
+    m_hidSmall = small != nullptr && small->isVisible();
+    if (m_hidSmall) {
+        small->hide();
+        return;
+    }
     m_window.setFullScreen(false);
     m_window.hide();
 }
 
+void Desktop::followWindow(const QWidget& window, QEvent::Type event)
+{
+    if (event == QEvent::WindowDeactivate) {
+        m_left.start();
+    } else if (event == QEvent::Show || event == QEvent::Hide) {
+        const bool shown = event == QEvent::Show;
+        if (shown) {
+            m_hidSmall = false;
+        }
+        const QWidget* small = m_window.smallPlayer();
+        const QWidget* other = &window == &m_window ? small : &m_window;
+        if (m_tray != nullptr) {
+            m_tray->setWindowShown(shown || (other != nullptr && other->isVisible()));
+        }
+    }
+}
+
 bool Desktop::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == &m_window) {
-        if (event->type() == QEvent::WindowDeactivate) {
-            m_left.start();
-        } else if (m_tray != nullptr && (event->type() == QEvent::Show || event->type() == QEvent::Hide)) {
-            m_tray->setWindowShown(event->type() == QEvent::Show);
-        }
+    if (watched == &m_window || (watched == m_window.smallPlayer() && watched != nullptr)) {
+        followWindow(*static_cast<QWidget*>(watched), event->type());
     }
     if (event->type() == QEvent::Quit) {
         m_quits = true;
