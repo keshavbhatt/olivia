@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(olivia
-    VERSION 2.0.1
+    VERSION 2.0.2
     DESCRIPTION "Music player"
     HOMEPAGE_URL "https://github.com/keshavbhatt/olivia"
     LANGUAGES CXX
