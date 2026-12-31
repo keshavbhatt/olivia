@@ -44,6 +44,8 @@ bool isInFront()
 
 const QString kLike = u"like"_s;
 const QString kSkip = u"skip"_s;
+/// Some panels take the keyboard as they are clicked, so the window has only just lost it.
+constexpr auto kJustLeft = 500ms;
 
 } // namespace
 
@@ -63,6 +65,8 @@ Desktop::Desktop(const ui::Music& music, ui::MainWindow& window, QString folder,
         m_tray = std::make_unique<ui::Tray>(music);
         connect(m_tray.get(), &ui::Tray::clicked, this, &Desktop::toggleWindow);
         connect(m_tray.get(), &ui::Tray::openAsked, &window, &ui::MainWindow::bringForward);
+        connect(m_tray.get(), &ui::Tray::hideAsked, this, &Desktop::hideWindow);
+        m_tray->setWindowShown(window.isVisible());
         connect(m_tray.get(), &ui::Tray::smallPlayerAsked, &window, &ui::MainWindow::openSmallPlayer);
     }
     window.setTrayThere(m_tray != nullptr);
@@ -250,15 +254,29 @@ void Desktop::toggleWindow()
     if (small != nullptr && small->isVisible()) {
         small->raise();
         small->activateWindow();
-    } else if (m_window.isActiveWindow()) {
-        m_window.hide();
+    } else if (m_window.isVisible() && !m_window.isMinimized() &&
+               (m_window.isActiveWindow() || (m_left.isValid() && m_left.durationElapsed() < kJustLeft))) {
+        hideWindow();
     } else {
         m_window.bringForward();
     }
 }
 
+void Desktop::hideWindow()
+{
+    m_window.setFullScreen(false);
+    m_window.hide();
+}
+
 bool Desktop::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == &m_window) {
+        if (event->type() == QEvent::WindowDeactivate) {
+            m_left.start();
+        } else if (m_tray != nullptr && (event->type() == QEvent::Show || event->type() == QEvent::Hide)) {
+            m_tray->setWindowShown(event->type() == QEvent::Show);
+        }
+    }
     if (event->type() == QEvent::Quit) {
         m_quits = true;
     } else if (event->type() == QEvent::Close && watched == &m_window && !m_quits) {

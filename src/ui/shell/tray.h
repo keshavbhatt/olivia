@@ -22,10 +22,13 @@ public:
     /// Whether this desktop has a place for it.
     [[nodiscard]] static bool isThere();
     [[nodiscard]] QMenu& menu() { return m_menu; }
+    /// Whether there is a window to hide.
+    void setWindowShown(bool shown);
 
 Q_SIGNALS:
     void clicked();
     void openAsked();
+    void hideAsked();
     void smallPlayerAsked();
 
 private:
@@ -40,6 +43,7 @@ private:
     QAction* m_next = nullptr;
     QAction* m_previous = nullptr;
     QAction* m_like = nullptr;
+    QAction* m_hide = nullptr;
 };
 
 } // namespace olivia::ui

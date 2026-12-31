@@ -17,6 +17,7 @@
 #include "ui/look.h"
 #include "ui/parts/places.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/tray.h"
 #include "ui/small/small_player.h"
 
 #include <QApplication>
@@ -33,6 +34,7 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QProcess>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -244,6 +246,48 @@ private Q_SLOTS:
         m_window->close();
         QTest::qWait(300);
         QCOMPARE(m_messages.titles.size(), 1);
+    }
+
+    void aClickByTheClockHidesTheWindowAndBringsItBack()
+    {
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_desktop->toggleWindow();
+        QVERIFY(!m_window->isVisible());
+        m_desktop->toggleWindow();
+        QVERIFY(m_window->isVisible());
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+
+        // The panel takes the keyboard as it is clicked.
+        QWidget panel;
+        panel.show();
+        panel.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&panel));
+        m_desktop->toggleWindow();
+        QVERIFY(!m_window->isVisible());
+        m_desktop->toggleWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+
+        // Behind another window for a while, it comes to the front.
+        panel.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&panel));
+        QTest::qWait(700);
+        m_desktop->toggleWindow();
+        QVERIFY(m_window->isVisible());
+    }
+
+    void theTrayMenuHidesTheWindow()
+    {
+        ui::Tray tray(*m_music);
+        const auto hide = [&tray] {
+            const QList<QAction*> all = tray.menu().actions();
+            return *std::ranges::find_if(all, [](const QAction* one) { return one->text() == u"Hide the window"_s; });
+        };
+        QSignalSpy asked(&tray, &ui::Tray::hideAsked);
+        hide()->trigger();
+        QCOMPARE(asked.size(), 1);
+        tray.setWindowShown(false);
+        QVERIFY(!hide()->isVisible());
     }
 
     void aStartHandsItsWishesOver()

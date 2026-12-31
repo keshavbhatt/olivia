@@ -35,6 +35,9 @@ public:
     /// Null on a desktop without a place for it.
     [[nodiscard]] ui::Tray* tray() const { return m_tray.get(); }
 
+    /// A click on the icon by the clock: hides the window in front, or brings it.
+    void toggleWindow();
+
 Q_SIGNALS:
     /// Something to open that the desktop handed over.
     void openAsked(const QString& address);
@@ -52,7 +55,7 @@ private:
     /// Whether the window may go while Olivia stays.
     [[nodiscard]] bool staysWithout() const;
     void leaveWindow();
-    void toggleWindow();
+    void hideWindow();
 
     ui::Music m_music;
     ui::MainWindow& m_window;
@@ -61,6 +64,8 @@ private:
     platform::Notifier m_notifier;
     std::unique_ptr<ui::Tray> m_tray;
     QTimer* m_telling;
+    /// Since the window was last in front.
+    QElapsedTimer m_left;
     int m_track = 0;
     QString m_song;
     QString m_told;

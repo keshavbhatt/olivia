@@ -84,7 +84,14 @@ void Tray::fill()
             &Tray::smallPlayerAsked);
     connect(addMenuItem(&m_menu, u"app-window"_s, tr("Open Olivia")), &QAction::triggered, this,
             &Tray::openAsked);
+    m_hide = addMenuItem(&m_menu, u"eye-off"_s, tr("Hide the window"));
+    connect(m_hide, &QAction::triggered, this, &Tray::hideAsked);
     connect(addMenuItem(&m_menu, u"power"_s, tr("Quit")), &QAction::triggered, qApp, &QCoreApplication::quit);
+}
+
+void Tray::setWindowShown(bool shown)
+{
+    m_hide->setVisible(shown);
 }
 
 void Tray::refresh()
