@@ -16,6 +16,17 @@ namespace olivia::ui {
 using services::Playback;
 using services::Player;
 
+namespace {
+
+QString named(const core::Song& song)
+{
+    QStringList parts{song.title, song.artistNames()};
+    parts.removeAll(QString());
+    return parts.join(u" - "_s);
+}
+
+} // namespace
+
 Transport::Transport(Playback& playback, QWidget* parent)
     : QWidget(parent)
     , m_playback(playback)
@@ -51,6 +62,7 @@ Transport::Transport(Playback& playback, QWidget* parent)
     connect(&playback.player(), &Player::stateChanged, this, &Transport::refresh);
     connect(&playback.player(), &Player::songChanged, this, &Transport::refresh);
     connect(&playback, &Playback::queueChanged, this, &Transport::refresh);
+    connect(&playback.player(), &Player::positionChanged, this, &Transport::nameSkips);
     refresh();
 }
 
@@ -96,9 +108,29 @@ void Transport::refresh()
     m_play->setPlaying(wantsSound);
     m_play->setBusy(wantsSound && player.state() != Player::State::Playing);
     m_next->setEnabled(!m_playback.queue().coming().isEmpty());
+    nameSkips();
     const auto tone = [](bool on) { return on ? tk::ui::Tone::Accent : tk::ui::Tone::Muted; };
     tk::ui::setButtonIcon(m_shuffle, u"shuffle"_s, tone(m_playback.queue().isShuffled()));
     tk::ui::setButtonIcon(m_repeat, u"repeat"_s, tone(m_playback.isRepeating()));
+}
+
+void Transport::nameSkips()
+{
+    const auto tell = [](QToolButton* button, const QString& words, Qt::Key key) {
+        const QString tip = tk::ui::tipWithKey(words, QKeySequence(Qt::CTRL | key));
+        if (button->toolTip() != tip) {
+            button->setToolTip(tip);
+        }
+    };
+    const QList<core::Song> coming = m_playback.queue().coming();
+    tell(m_next, coming.isEmpty() ? tr("Next") : tr("Next: %1").arg(named(coming.first())), Qt::Key_Right);
+    const std::optional<core::Song> before = m_playback.before();
+    const bool some = !m_playback.player().song().id.isEmpty();
+    tell(m_previous,
+         before ? tr("Previous: %1").arg(named(*before))
+         : some ? tr("Back to the start of this song")
+                : tr("Previous"),
+         Qt::Key_Left);
 }
 
 } // namespace olivia::ui

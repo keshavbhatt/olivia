@@ -165,11 +165,21 @@ void Playback::next()
 
 void Playback::previous()
 {
-    if ((m_player.position() > kJustBegun && !m_player.isLive()) || !m_queue.previous()) {
+    if (!before()) {
         m_player.seek(0ms);
         return;
     }
+    m_queue.previous();
     start();
+}
+
+std::optional<core::Song> Playback::before() const
+{
+    const bool wellUnderWay = m_player.position() > kJustBegun && !m_player.isLive();
+    if (wellUnderWay || m_queue.played().isEmpty()) {
+        return std::nullopt;
+    }
+    return m_queue.played().last();
 }
 
 void Playback::hint(const Song& song)

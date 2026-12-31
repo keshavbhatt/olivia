@@ -34,6 +34,8 @@ private:
     void toggleShuffle();
     void toggleRepeat();
     void refresh();
+    /// Their tooltips say which song they lead to.
+    void nameSkips();
 
     services::Playback& m_playback;
     Look m_look = Look::Bar;

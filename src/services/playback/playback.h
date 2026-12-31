@@ -44,6 +44,8 @@ public:
     void next();
     /// The song from its start, or the one before when it has only just begun.
     void previous();
+    /// The song previous() goes back to; none while it starts the current one again.
+    [[nodiscard]] std::optional<core::Song> before() const;
     /// The pointer rests on this song: it may be wanted next.
     void hint(const core::Song& song);
 
