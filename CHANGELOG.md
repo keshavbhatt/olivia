@@ -4,12 +4,14 @@ All notable changes to Olivia are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [2.0.1] - unreleased
+## [2.0.1] - 2026-12-31
 
 ### Fixed
 
 - **Long playlists play to their end**: Play, Shuffle and a click on a song now go on with every song of
   the playlist, not only the first ones (#116).
+- **The song in the taskbar**: the window and the small player are named after the song and its artist,
+  so the taskbar and the window switcher say what is on.
 
 ## [2.0.0] - 2026-12-25
 

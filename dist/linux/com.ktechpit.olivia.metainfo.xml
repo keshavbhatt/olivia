@@ -150,6 +150,15 @@
   </screenshots>
 
   <releases>
+    <release version="2.0.1" date="2026-12-31">
+      <description>
+        <p>Long playlists play to their end, and the taskbar names the song.</p>
+        <ul>
+          <li>Play, Shuffle and a click on a song go on with every song of a long playlist</li>
+          <li>The taskbar and the window switcher show the song and its artist</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-25">
       <description>
         <p>Olivia, written anew for music.</p>

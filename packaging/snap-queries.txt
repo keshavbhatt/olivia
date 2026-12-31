@@ -25,3 +25,18 @@ crossfade
 sleep timer
 music charts
 mpris
+play music
+media keys
+local music
+music stats
+playlist maker
+tray icon
+album covers
+artist radio
+search songs
+offline songs
+gapless playback
+new albums
+top songs
+flac files
+backup and restore
