@@ -41,6 +41,7 @@
 #include "ui/shell/queue_column.h"
 #include "ui/shell/search_box.h"
 #include "ui/shell/top_bar.h"
+#include "ui/shell/window_title.h"
 #include "ui/small/small_player.h"
 
 #include <QAbstractButton>
@@ -109,7 +110,7 @@ MainWindow::MainWindow(const Music& music, Look& look, QWidget* parent)
     , m_top(new TopBar(music))
     , m_queue(new QueueColumn(music))
 {
-    setWindowTitle(QGuiApplication::applicationDisplayName());
+    nameAfterSong(this, music.playback);
     const auto fitLeast = [this] {
         // Larger text needs a larger window, as far as most screens have room for one.
         setMinimumSize((QSizeF(kLeastSize) * tk::ui::textScale()).toSize().boundedTo(kLeastLarge));

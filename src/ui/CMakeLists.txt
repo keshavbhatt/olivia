@@ -186,6 +186,8 @@ qt_add_library(olivia_ui STATIC
     shell/tray.h
     shell/volume_menu.cpp
     shell/volume_menu.h
+    shell/window_title.cpp
+    shell/window_title.h
 )
 olivia_set_warnings(olivia_ui)
 target_link_libraries(olivia_ui PUBLIC olivia_platform olivia_services Qt6::Widgets ktechpit::style ktechpit_apps)

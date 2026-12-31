@@ -135,6 +135,22 @@ private Q_SLOTS:
         m_look.reset();
     }
 
+    void bothWindowsAreNamedAfterTheSong()
+    {
+        QCOMPARE(m_window->windowTitle(), u"Olivia"_s);
+        play();
+        QCOMPARE(m_window->windowTitle(), u"Lantern Season - Mira Vale - Olivia"_s);
+        open();
+        QCOMPARE(small()->windowTitle(), m_window->windowTitle());
+
+        Song file;
+        file.id = u"b"_s;
+        file.title = u"Field\nrecording"_s;
+        m_playback->play(file);
+        QTRY_COMPARE(m_window->windowTitle(), u"Field recording - Olivia"_s);
+        QCOMPARE(small()->windowTitle(), m_window->windowTitle());
+    }
+
     void takesThePlaceOfTheWindow()
     {
         play();

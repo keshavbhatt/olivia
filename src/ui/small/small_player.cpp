@@ -4,6 +4,7 @@
 #include "services/playback/playback.h"
 #include "tk/ui/style.h"
 #include "ui/shell/player_keys.h"
+#include "ui/shell/window_title.h"
 #include "ui/small/slim_body.h"
 #include "ui/small/small_body.h"
 #include "ui/small/small_menu.h"
@@ -42,7 +43,7 @@ SmallPlayer::SmallPlayer(const Music& music, QWidget* parent)
     , m_veil(new Veil(this))
 {
     setObjectName(u"smallPlayer"_s);
-    setWindowTitle(QGuiApplication::applicationDisplayName());
+    nameAfterSong(this, music.playback);
     setAccessibleName(tr("Small player"));
     setAttribute(Qt::WA_TranslucentBackground);
     applyOnTop();
