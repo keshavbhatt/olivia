@@ -53,8 +53,6 @@ qt_add_library(olivia_ui STATIC
     parts/lyrics_view.h
     parts/mood_grid.cpp
     parts/mood_grid.h
-    parts/other_apps.cpp
-    parts/other_apps.h
     parts/play_button.cpp
     parts/play_button.h
     parts/band_slider.cpp

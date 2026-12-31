@@ -842,19 +842,15 @@ private Q_SLOTS:
 
     void liveRadioLeadsToRadiobox()
     {
-        const QStringList ways{u"snap"_s, u"https"_s};
-        for (const QString& way : ways) {
-            QDesktopServices::setUrlHandler(way, this, "onAddress");
-        }
+        QDesktopServices::setUrlHandler(u"https"_s, this, "onAddress");
         m_window->openBrowse(ui::BrowsePage::Radio);
         const auto get = [this] { return m_window->findChild<QPushButton*>(u"getRadiobox"_s); };
         QTRY_VERIFY(get() != nullptr && get()->isVisible());
         noFaults();
         get()->click();
-        QVERIFY2(m_address.toString().contains(u"radiobox"_s), qPrintable(m_address.toString()));
-        for (const QString& way : ways) {
-            QDesktopServices::unsetUrlHandler(way);
-        }
+        QCOMPARE(m_address,
+                 QUrl(u"https://ktechpit.com/USS/public/product.php?slug=radiobox&ref=olivia-radio"_s));
+        QDesktopServices::unsetUrlHandler(u"https"_s);
     }
 
     void chartsThatDoNotComeCanBeAskedForAgain()

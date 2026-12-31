@@ -17,7 +17,6 @@
 #include "ui/parts/head_fold.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/motion.h"
-#include "ui/parts/other_apps.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -26,10 +25,12 @@
 #include "ui/parts/song_list.h"
 
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -48,6 +49,8 @@ namespace {
 /// What was read this long ago is asked for again.
 constexpr auto kFresh = 6h;
 constexpr int kCountryWidth = 124;
+constexpr QStringView kRadiobox =
+    u"https://ktechpit.com/USS/public/product.php?slug=radiobox&ref=olivia-radio";
 
 QWidget* waiting(const QString& words)
 {
@@ -89,7 +92,8 @@ QWidget* radioboxNote()
     QPushButton* get =
         button(BrowsePage::tr("Get Radiobox"), tk::ui::Kind::Default, Size::Small, u"external-link"_s);
     get->setObjectName(u"getRadiobox"_s);
-    QObject::connect(get, &QPushButton::clicked, get, [] { getOtherApp(u"radiobox"_s, u"radio"_s); });
+    QObject::connect(get, &QPushButton::clicked, get,
+                     [] { QDesktopServices::openUrl(QUrl(kRadiobox.toString())); });
     column->addWidget(get, 0, Qt::AlignLeading);
     return note;
 }
