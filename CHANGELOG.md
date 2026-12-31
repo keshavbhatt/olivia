@@ -6,6 +6,11 @@ All notable changes to Olivia are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **More radio**: Live radio in Browse leads to Radiobox, our internet radio app with more than 60,000
+  stations. The full radio of the first Olivia lives on there.
+
 ### Fixed
 
 - **Home after playing your own files**: songs from your music folders no longer bring up "Could not get

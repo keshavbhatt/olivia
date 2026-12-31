@@ -11,11 +11,13 @@
 #include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "tk/ui/text.h"
 #include "ui/parts/country.h"
 #include "ui/parts/failed.h"
 #include "ui/parts/head_fold.h"
 #include "ui/parts/mood_grid.h"
 #include "ui/parts/motion.h"
+#include "ui/parts/other_apps.h"
 #include "ui/parts/places.h"
 #include "ui/parts/play_actions.h"
 #include "ui/parts/scrolled.h"
@@ -69,6 +71,27 @@ QWidget* makeMoodShelf(const Music& music, const QString& title, const QList<cor
     column->addWidget(new ShelfHead(title));
     column->addWidget(new MoodGrid(music, moods));
     return shelf;
+}
+
+/// The list is short on purpose: a radio with everything is an app of its own.
+QWidget* radioboxNote()
+{
+    using namespace tk::ui;
+    auto* note = new QWidget;
+    auto* column = new QVBoxLayout(note);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(gap::groups());
+    QLabel* words = label(BrowsePage::tr("A short list. Radiobox, also from Ktechpit, plays more than 60,000 "
+                                         "stations and records them."),
+                          Role::Small, Tone::Muted);
+    words->setWordWrap(true);
+    column->addWidget(words);
+    QPushButton* get =
+        button(BrowsePage::tr("Get Radiobox"), tk::ui::Kind::Default, Size::Small, u"external-link"_s);
+    get->setObjectName(u"getRadiobox"_s);
+    QObject::connect(get, &QPushButton::clicked, get, [] { getOtherApp(u"radiobox"_s, u"radio"_s); });
+    column->addWidget(get, 0, Qt::AlignLeading);
+    return note;
 }
 
 } // namespace
@@ -326,9 +349,12 @@ QWidget* BrowsePage::makeRadio()
 {
     using namespace tk::ui;
     auto* body = new QWidget;
-    auto* column = new QVBoxLayout(body);
-    column->setContentsMargins(0, 0, 0, 0);
+    auto* all = new QVBoxLayout(body);
+    all->setContentsMargins(0, 0, 0, 0);
+    all->setSpacing(gap::sections());
+    auto* column = new QVBoxLayout;
     column->setSpacing(gap::tight());
+    all->addLayout(column);
     QList<services::Station> stations = services::stations();
     std::ranges::stable_partition(
         stations, [this](const services::Station& station) { return m_music.library.isLiked(station.id); });
@@ -347,6 +373,7 @@ QWidget* BrowsePage::makeRadio()
         show();
         column->addWidget(row);
     }
+    addInLine(all, radioboxNote());
     return body;
 }
 

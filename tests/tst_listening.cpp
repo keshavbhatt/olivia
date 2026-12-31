@@ -44,6 +44,7 @@
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QCursor>
+#include <QDesktopServices>
 #include <QEnterEvent>
 #include <QImage>
 #include <QLineEdit>
@@ -101,6 +102,9 @@ public:
 class ListeningTest : public QObject
 {
     Q_OBJECT
+
+public Q_SLOTS:
+    void onAddress(const QUrl& url) { m_address = url; }
 
 private Q_SLOTS:
     void initTestCase()
@@ -836,6 +840,23 @@ private Q_SLOTS:
         QVERIFY(!row()->isSelected());
     }
 
+    void liveRadioLeadsToRadiobox()
+    {
+        const QStringList ways{u"snap"_s, u"https"_s};
+        for (const QString& way : ways) {
+            QDesktopServices::setUrlHandler(way, this, "onAddress");
+        }
+        m_window->openBrowse(ui::BrowsePage::Radio);
+        const auto get = [this] { return m_window->findChild<QPushButton*>(u"getRadiobox"_s); };
+        QTRY_VERIFY(get() != nullptr && get()->isVisible());
+        noFaults();
+        get()->click();
+        QVERIFY2(m_address.toString().contains(u"radiobox"_s), qPrintable(m_address.toString()));
+        for (const QString& way : ways) {
+            QDesktopServices::unsetUrlHandler(way);
+        }
+    }
+
     void chartsThatDoNotComeCanBeAskedForAgain()
     {
         m_catalogue->charts.error = CatalogueError::Refused;
@@ -1095,6 +1116,7 @@ private:
     std::unique_ptr<services::SongLyrics> m_lyrics;
     ui::Places m_places;
     OtherParts m_others;
+    QUrl m_address;
     std::unique_ptr<ui::MainWindow> m_window;
 };
 

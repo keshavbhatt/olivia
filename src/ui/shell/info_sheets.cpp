@@ -8,6 +8,7 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "ui/parts/app_mark.h"
+#include "ui/parts/other_apps.h"
 #include "ui/support/credits_sheet.h"
 #include "ui/support/support_sheets.h"
 
@@ -43,27 +44,6 @@ void openAddress(const QUrl& url)
     if (url.scheme() == u"https"_s) {
         QDesktopServices::openUrl(url);
     }
-}
-
-ktechpit::Package package()
-{
-    if (qEnvironmentVariableIsSet("SNAP")) {
-        return ktechpit::Package::Snap;
-    }
-    if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
-        return ktechpit::Package::Flatpak;
-    }
-    return qEnvironmentVariableIsSet("APPIMAGE") ? ktechpit::Package::AppImage : ktechpit::Package::Native;
-}
-
-ktechpit::AppCatalog& otherAppsCatalog()
-{
-    ktechpit::CatalogConfig config;
-    config.hostAppId = u"olivia"_s;
-    config.source = u"olivia"_s;
-    config.package = package();
-    ktechpit::AppCatalog::init(config);
-    return *ktechpit::AppCatalog::instance();
 }
 
 tk::ui::OtherApp rowFor(const ktechpit::AppInfo& app, const QString& place, bool installed)
@@ -281,14 +261,8 @@ void InfoSheets::openMoreApps()
             sheet->setStatus(tr("Could not reach ktechpit.com. The list is as it was."));
         }
     });
-    connect(sheet, &tk::ui::MoreAppsSheet::getRequested, &catalog, [&catalog](const QString& id) {
-        const QList<ktechpit::AppInfo> apps = catalog.allApps();
-        const auto app =
-            std::find_if(apps.begin(), apps.end(), [&id](const auto& one) { return one.id == id; });
-        if (app != apps.end()) {
-            ktechpit::AppLinks::openGet(*app, u"menu"_s);
-        }
-    });
+    connect(sheet, &tk::ui::MoreAppsSheet::getRequested, &catalog,
+            [](const QString& id) { getOtherApp(id, u"menu"_s); });
     connect(sheet, &tk::ui::MoreAppsSheet::linkActivated, this, &openAddress);
     sheet->open(m_window);
 }
