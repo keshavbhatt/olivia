@@ -1,6 +1,7 @@
 #include "services/home/home_music.h"
 
 #include "core/music/picks.h"
+#include "services/catalogue/match.h"
 #include "services/library/library.h"
 
 #include <QSet>
@@ -218,7 +219,7 @@ void HomeMusic::askNext()
     }
     const Wanted wanted = m_wanted.takeFirst();
     m_asking = wanted.name;
-    m_catalogue.songsLike(wanted.seed.id).then(this, [this, wanted](const SongPage& page) {
+    songsLike(m_catalogue, wanted.seed, this).then(this, [this, wanted](const SongPage& page) {
         onSongs(wanted, page);
     });
 }

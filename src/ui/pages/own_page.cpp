@@ -1,5 +1,6 @@
 #include "ui/pages/own_page.h"
 
+#include "services/catalogue/match.h"
 #include "services/library/library.h"
 #include "services/playback/playback.h"
 #include "tk/ui/buttons.h"
@@ -295,8 +296,9 @@ void OwnPage::findOffers()
     const QList<Song>& songs = m_songs->songs();
     if (!songs.isEmpty()) {
         const Song& like = songs.at(QRandomGenerator::global()->bounded(songs.size()));
-        m_music.catalogue.songsLike(like.id).then(
-            this, [this](const services::SongPage& page) { takeOffers(page.songs); });
+        services::songsLike(m_music.catalogue, like, this).then(this, [this](const services::SongPage& page) {
+            takeOffers(page.songs);
+        });
         return;
     }
     const QList<Song> known = m_music.library.known(kMostKnown);

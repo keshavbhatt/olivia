@@ -264,7 +264,9 @@ private Q_SLOTS:
         Q_EMIT about->whatsNewRequested();
         QTRY_VERIFY(qobject_cast<tk::ui::WhatsNewSheet*>(openSheet()) != nullptr);
         auto* news = qobject_cast<tk::ui::WhatsNewSheet*>(openSheet());
-        QVERIFY(news->versionList()->itemText(0).contains(QCoreApplication::applicationVersion()));
+        // While the next version is written, its notes stand above those of this one.
+        QVERIFY(news->versionList()->findText(QCoreApplication::applicationVersion(), Qt::MatchContains) >=
+                0);
         news->requestClose();
         QTRY_VERIFY(openSheet() == nullptr);
     }

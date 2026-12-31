@@ -141,6 +141,31 @@ private Q_SLOTS:
         QCOMPARE(m_home->error(), CatalogueError::None);
     }
 
+    void anOwnFileIsLookedUpByItsName()
+    {
+        m_catalogue->found.songs = {song(u"known"_s, u"Ida Berg"_s)};
+        Song file = m_catalogue->found.songs.first();
+        file.id = u"file:1"_s;
+        m_library->addPlay(file, 60s, QDateTime::currentDateTime());
+        m_home->refresh();
+        QTRY_COMPARE(m_catalogue->asked, QStringList{u"known"_s});
+        answerAll(1);
+        QCOMPARE(m_home->becauseOf(), u"Ida Berg"_s);
+        QCOMPARE(m_home->error(), CatalogueError::None);
+    }
+
+    void anOwnFileNobodyKnowsDoesNotStopTheMixes()
+    {
+        hear();
+        Song file = song(u"file:1"_s, u"Nobody Known"_s);
+        m_library->addPlay(file, 60s, QDateTime::currentDateTime().addSecs(60));
+        m_home->refresh();
+        QTRY_COMPARE(m_catalogue->asked.size(), 1);
+        QVERIFY(!m_catalogue->asked.first().startsWith(u"file:"_s));
+        QCOMPARE(m_home->error(), CatalogueError::None);
+        QVERIFY(m_home->isWaitingForMixes());
+    }
+
     void oneArtistIsNotAShelfOfMixes()
     {
         m_library->addPlay(song(u"a"_s, u"Mira Vale"_s), 60s, QDateTime::currentDateTime());

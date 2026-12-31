@@ -4,6 +4,13 @@ All notable changes to Olivia are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Home after playing your own files**: songs from your music folders no longer bring up "Could not get
+  new music", and the mixes made from them are found by their name.
+
 ## [2.0.1] - 2026-12-31
 
 ### Added
