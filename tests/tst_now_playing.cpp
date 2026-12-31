@@ -46,6 +46,8 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QComboBox>
+#include <QEnterEvent>
+#include <QGraphicsOpacityEffect>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -54,6 +56,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QNetworkAccessManager>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -81,6 +84,29 @@ QByteArray picture(const QColor& colour)
     image.save(&buffer, "PNG");
     return png;
 }
+
+/// Where the cover was when all of the page under it was last drawn.
+class PaintWatch : public QObject
+{
+public:
+    explicit PaintWatch(const QWidget* cover)
+        : m_cover(cover)
+    {
+    }
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        const auto* page = static_cast<QWidget*>(watched);
+        if (event->type() == QEvent::Paint &&
+            static_cast<QPaintEvent*>(event)->rect().contains(page->rect())) {
+            last = QRect(m_cover->mapTo(page, QPoint()), m_cover->size());
+        }
+        return false;
+    }
+    QRect last;
+
+private:
+    const QWidget* m_cover;
+};
 
 } // namespace
 
@@ -199,12 +225,78 @@ private Q_SLOTS:
         QTRY_COMPARE(lines()->current(), 1);
     }
 
-    void aSongWithoutWordsSaysSoAndOthersCanBeChosen()
+    void otherLyricsAreOfferedToThePointerAndTheKeyboard()
+    {
+        play();
+        m_window->setNowPlayingOpen(true);
+        QTRY_VERIFY(part<QPushButton>(u"otherLyrics"_s) != nullptr);
+        auto* other = part<QPushButton>(u"otherLyrics"_s);
+        const auto* seen = qobject_cast<QGraphicsOpacityEffect*>(other->graphicsEffect());
+        QVERIFY(seen != nullptr);
+        QCOMPARE(seen->opacity(), 0.0);
+        QWidget* side = other->parentWidget();
+        QEnterEvent enter({5, 5}, {5, 5}, {5, 5});
+        QCoreApplication::sendEvent(side, &enter);
+        QCOMPARE(seen->opacity(), 1.0);
+        QEvent leave(QEvent::Leave);
+        QCoreApplication::sendEvent(side, &leave);
+        QCOMPARE(seen->opacity(), 0.0);
+        for (int i = 0; i < 60 && !other->hasFocus(); ++i) {
+            press(Qt::Key_Tab);
+        }
+        QVERIFY(other->hasFocus());
+        QCOMPARE(seen->opacity(), 1.0);
+        noFaults();
+    }
+
+    void theShadowGoesWithTheCover()
+    {
+        play();
+        m_window->setNowPlayingOpen(true);
+        auto* cover = now()->findChild<ui::Cover*>();
+        QTRY_VERIFY(!cover->image().isNull());
+        QTest::qWait(300);
+        PaintWatch watch(cover);
+        now()->installEventFilter(&watch);
+        for (const QSize& size : {QSize(1500, 900), QSize(1000, 640), QSize(1280, 800)}) {
+            m_window->resize(size);
+            // As on Wayland, the window is drawn before the parts in it have their new places.
+            m_window->repaint();
+            QTest::qWait(60);
+            // The last time the whole ground was drawn, the cover was where it is now.
+            QCOMPARE(watch.last, QRect(cover->mapTo(now(), QPoint()), cover->size()));
+        }
+    }
+
+    void theSkipButtonsNameTheirSongs()
+    {
+        play();
+        const auto tip = [this](const QString& start) {
+            const QList<QToolButton*> all = m_window->findChildren<QToolButton*>();
+            return std::ranges::any_of(all, [&start](const QToolButton* one) {
+                return one->isVisible() && one->toolTip().contains(start);
+            });
+        };
+        QTRY_VERIFY(tip(u"Next: Lantern Season - Mira Vale"_s));
+        QVERIFY(tip(u"Back to the start of this song"_s));
+        m_playback->next();
+        QTRY_COMPARE(m_player->song().id, u"b"_s);
+        QTRY_VERIFY(tip(u"Previous: Lantern Season - Mira Vale"_s));
+        QCOMPARE(m_playback->before()->id, u"a"_s);
+        m_player->seek(20s);
+        QTRY_VERIFY(tip(u"Back to the start of this song"_s));
+        QVERIFY(!m_playback->before());
+        m_playback->previous();
+        QCOMPARE(m_player->song().id, u"b"_s);
+    }
+
+    void aSongWithoutWordsLeadsToTheSearchAndOthersCanBeChosen()
     {
         sing({});
         play();
         m_window->setNowPlayingOpen(true);
-        QTRY_VERIFY(part<QWidget>(u"noLyrics"_s) != nullptr);
+        QTRY_VERIFY(part<QPushButton>(u"lyricsWay"_s) != nullptr);
+        QVERIFY(part<QWidget>(u"noLyrics"_s) == nullptr);
         noFaults();
         sing({version(100, {}, u"Only the words\nof it"_s), version(238, u"[00:01.00] With times"_s)});
         part<QPushButton>(u"lyricsWay"_s)->click();

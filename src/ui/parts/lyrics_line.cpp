@@ -74,8 +74,7 @@ void LyricsLine::refresh()
         words = tr("Looking for the lyrics...");
         break;
     case SongLyrics::State::None:
-        words = m_music.lyrics.lyrics(song).instrumental ? tr("This song has no words.")
-                                                         : tr("No lyrics found for this song.");
+        words = m_music.lyrics.lyrics(song).instrumental ? tr("This song has no words.") : QString();
         break;
     case SongLyrics::State::Offline:
         words = tr("Its lyrics are not kept here, and Olivia is offline.");

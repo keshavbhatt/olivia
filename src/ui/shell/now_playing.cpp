@@ -10,11 +10,15 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/parts/cover.h"
+#include "ui/parts/cover_shadow.h"
 #include "ui/parts/lyrics_sheet.h"
 #include "ui/parts/lyrics_view.h"
 #include "ui/parts/visualizer_view.h"
 #include "ui/shell/queue_column.h"
 
+#include <QApplication>
+#include <QEnterEvent>
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPushButton>
@@ -46,6 +50,51 @@ constexpr int kVisualizerLow = 72;
 constexpr int kLowBelow = 560;
 constexpr int kBars = 96;
 constexpr int kMostSide = 760;
+
+/// The lyrics, and under them a button that is seen only with the pointer or the keyboard there.
+class TimedLyrics : public QWidget
+{
+public:
+    TimedLyrics(QWidget* lines, QWidget* quiet)
+        : m_quiet(quiet)
+        , m_seen(new QGraphicsOpacityEffect(quiet))
+    {
+        setObjectName(u"timedLyrics"_s);
+        auto* column = new QVBoxLayout(this);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(tk::ui::gap::items());
+        column->addWidget(lines, 1);
+        column->addWidget(quiet, 0, Qt::AlignLeading);
+        // Hidden, it could not be reached with the Tab key.
+        quiet->setGraphicsEffect(m_seen);
+        connect(qApp, &QApplication::focusChanged, this, &TimedLyrics::showQuiet);
+        showQuiet();
+    }
+
+protected:
+    void enterEvent(QEnterEvent* event) override
+    {
+        QWidget::enterEvent(event);
+        m_hover = true;
+        showQuiet();
+    }
+    void leaveEvent(QEvent* event) override
+    {
+        QWidget::leaveEvent(event);
+        m_hover = false;
+        showQuiet();
+    }
+
+private:
+    void showQuiet()
+    {
+        m_seen->setOpacity(m_hover || tk::ui::showsFocusRing(m_quiet) ? 1 : 0);
+    }
+
+    QWidget* m_quiet;
+    QGraphicsOpacityEffect* m_seen;
+    bool m_hover = false;
+};
 
 } // namespace
 
@@ -80,6 +129,8 @@ NowPlaying::NowPlaying(const Music& music, QWidget* parent)
     connect(&music.settings, &Settings::visualizerChanged, this, &NowPlaying::arrange);
     connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &NowPlaying::arrange);
     connect(m_cover, &Cover::imageChanged, this, qOverload<>(&QWidget::update));
+    m_cover->installEventFilter(this);
+    m_body->installEventFilter(this);
 }
 
 NowPlaying::~NowPlaying() = default;
@@ -196,15 +247,17 @@ QWidget* NowPlaying::makeWithout(const QString& words, const QString& icon, cons
     using namespace tk::ui;
     QWidget* part = makeSong();
     auto* column = static_cast<QVBoxLayout*>(part->layout());
-    auto* why = new Paragraph(words);
-    why->setObjectName(u"noLyrics"_s);
-    setTone(why, Tone::Muted);
     QPushButton* on = button(action, Kind::Default, Size::Default, icon);
     on->setObjectName(u"lyricsWay"_s);
     connect(on, &QPushButton::clicked, this, way);
     const int end = column->count() - 1;
-    column->insertWidget(end, why);
-    column->insertWidget(end + 1, on, 0, Qt::AlignLeading);
+    column->insertWidget(end, on, 0, Qt::AlignLeading);
+    if (!words.isEmpty()) {
+        auto* why = new Paragraph(words);
+        why->setObjectName(u"noLyrics"_s);
+        setTone(why, Tone::Muted);
+        column->insertWidget(end, why);
+    }
     return part;
 }
 
@@ -219,8 +272,7 @@ QWidget* NowPlaying::makeLyrics()
     case SongLyrics::State::Looking:
         return busyLine(tr("Looking for the lyrics..."));
     case SongLyrics::State::None:
-        return makeWithout(lyrics.instrumental ? tr("This song has no words.")
-                                               : tr("No lyrics found for this song."),
+        return makeWithout(lyrics.instrumental ? tr("This song has no words.") : QString(),
                            u"search"_s, tr("Search for its lyrics"), &NowPlaying::searchLyrics);
     case SongLyrics::State::Offline:
         return makeWithout(tr("Its lyrics are not kept here, and Olivia is offline."), u"refresh-cw"_s,
@@ -234,11 +286,6 @@ QWidget* NowPlaying::makeLyrics()
     if (!lyrics.timed) {
         return makeUntimed();
     }
-    auto* part = new QWidget;
-    part->setObjectName(u"timedLyrics"_s);
-    auto* column = new QVBoxLayout(part);
-    column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(gap::items());
     auto* lines = new LyricsView(player);
     lines->setLyrics(lyrics);
     QPushButton* other = button(tr("Other lyrics"), Kind::Flat, Size::Small, u"search"_s);
@@ -247,9 +294,7 @@ QWidget* NowPlaying::makeLyrics()
     connect(other, &QPushButton::clicked, this, &NowPlaying::searchLyrics);
     // In line with the icon of the flat button under them.
     lines->setContentsMargins(pad::control(), 0, 0, 0);
-    column->addWidget(lines, 1);
-    column->addWidget(other, 0, Qt::AlignLeading);
-    return part;
+    return new TimedLyrics(lines, other);
 }
 
 QWidget* NowPlaying::makeUntimed()
@@ -292,6 +337,15 @@ void NowPlaying::lookAgain()
     m_music.lyrics.look(m_music.playback.player().song());
 }
 
+bool NowPlaying::eventFilter(QObject* watched, QEvent* event)
+{
+    // The shadow is drawn here, around the cover: it goes where the layout puts the cover.
+    if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+        update();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void NowPlaying::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
@@ -324,7 +378,7 @@ void NowPlaying::paintEvent(QPaintEvent* /*event*/)
     }
     QPainter p(this);
     const QRect box(m_cover->mapTo(this, QPoint(0, 0)), m_cover->size());
-    tk::ui::paintShadow(&p, box, tk::ui::radius::card());
+    paintCoverShadow(p, box);
 }
 
 } // namespace olivia::ui

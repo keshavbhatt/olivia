@@ -41,6 +41,7 @@ Q_SIGNALS:
     void sideChanged();
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
@@ -51,7 +52,7 @@ private:
     [[nodiscard]] QWidget* makeSide();
     [[nodiscard]] QWidget* makeSong();
     [[nodiscard]] QWidget* makeLyrics();
-    /// The song with a line about its lyrics, and a way on.
+    /// The song with a line about its lyrics, unless `words` is empty, and a way on.
     [[nodiscard]] QWidget* makeWithout(const QString& words, const QString& icon, const QString& action,
                                        void (NowPlaying::*way)());
     [[nodiscard]] QWidget* makeUntimed();

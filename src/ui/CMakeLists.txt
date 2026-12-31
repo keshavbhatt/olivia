@@ -39,6 +39,8 @@ qt_add_library(olivia_ui STATIC
     parts/country.h
     parts/cover.cpp
     parts/cover.h
+    parts/cover_shadow.cpp
+    parts/cover_shadow.h
     parts/engine_words.cpp
     parts/engine_words.h
     parts/failed.cpp
