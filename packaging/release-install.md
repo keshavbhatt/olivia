@@ -10,6 +10,17 @@ sudo snap install olivia      # install
 sudo snap refresh olivia      # update now (snaps also update by themselves)
 ```
 
+### Linux: Flathub
+
+[![Get it on Flathub](https://flathub.org/api/badge?svg&locale=en)](https://flathub.org/apps/com.ktechpit.olivia)
+
+```sh
+flatpak install flathub com.ktechpit.olivia      # install
+flatpak update com.ktechpit.olivia               # update
+```
+
+Flathub publishes a new version a little later than the Snap Store.
+
 ### Linux: AppImage
 
 Download `olivia-${VERSION}-x86_64.AppImage` below, then:
